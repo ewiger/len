@@ -52,13 +52,13 @@ cards
 | [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | no          |
 | [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | partially   |
 | [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | partially   |
-| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted             | no          |
-| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted             | no          |
+| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | implemented in part | partially   |
+| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | implemented in part | partially   |
 | [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted             | no          |
 | [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | implemented in part | partially   |
 | [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | implemented in part | partially   |
-| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | drafted             | no          |
-| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted             | no          |
+| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | implemented in part | partially   |
+| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | implemented in part | partially   |
 | [[LEN-0014]] | The command-line interface                                                                            | implemented in part | partially   |
 | [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | no          |
 | [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | partially   |

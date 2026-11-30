@@ -1,6 +1,6 @@
 # LEN-0007: The knowledge state: an event ledger, an artifact store and Git
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [persistent knowledge state](../../notes/len-design/05-knowledge-state.md)
 **Depends on**: [[LEN-0006]]
@@ -268,3 +268,8 @@ publish AncestryTransitivity to kb {
 
 - 2026-11-29: drafted
 - 2026-11-30: marked as overtaken in part by [[LEN-0013]]
+- 2026-11-30: implemented in part: the content-addressed artifact store
+  (`crates/len-state`). It is kept in the target, under the target's root, and
+  not beside the local state: a fresh working copy must find the artifacts a
+  record cites ([[LEN-0013]]). The run record drafted here is not built; a
+  result is an entry in the record of its claim

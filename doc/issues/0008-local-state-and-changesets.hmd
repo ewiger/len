@@ -14,9 +14,17 @@ pending results, saved plans and the lock; `.len/config.toml` and
 `.len/local.toml` outside it; the content-addressed artifact store of
 [[LEN-0007]]. No ledger, no commit, no `len state` command.
 
+## Actual
+
+`crates/len-state` holds the artifact store, pending results under
+`.len/state/pending/`, the lock and `len init`. The store is kept in the
+target, not beside the state ([[LEN-0013]], "What is built"). There is no
+cache of evaluated declarations, no saved plan and no `.len/local.toml`
+reader.
+
 ## Done when
 
-- [ ] Deleting `.len/state/` at any point leaves every command working.
+- [x] Deleting `.len/state/` at any point leaves every command working.
 - [ ] A write of one result to the cache is atomic under an injected crash.
-- [ ] `len init` ignores `.len/state/` and `.len/local.toml` in Git, and
+- [x] `len init` ignores `.len/state/` and `.len/local.toml` in Git, and
   nothing else under `.len/`.

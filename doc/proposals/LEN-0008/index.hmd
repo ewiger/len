@@ -1,6 +1,6 @@
 # LEN-0008: Lineage, freshness and maintenance policies
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [epistemic lineage and freshness](../../notes/len-design/06-freshness.md)
 **Depends on**: [[LEN-0007]]
@@ -200,3 +200,9 @@ policy MembershipFreshness {
 - 2026-11-30: `len run` replaced by `len plan` and `len apply`, following [[LEN-0013]]
 - 2026-11-30: trigger goals are written inside a `goal` block, following
   [[LEN-0006]]; whether a policy body is one too is open there
+- 2026-11-30: implemented in part: the fingerprint of one run. It is the
+  SHA-256 of the obligation, the claim's atom, the context's fields, the
+  constants in scope, the selected facts, the `define` and `formal` bodies and
+  the backend's name and version, and a recorded result is current while the
+  declarations still give it ([[LEN-0013]]). Propagation, the other freshness
+  dimensions and policies are not built

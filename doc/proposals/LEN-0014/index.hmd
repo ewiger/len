@@ -53,9 +53,9 @@ SOURCES (read sources; write nothing, except render --in-place and fmt into the 
   len fmt     [PATH...]              format LEN source in place, in files and in cells
 
 KNOWLEDGE BASE (targets declared in .len/config.toml)
-  len plan    [--target T] [--out FILE]
+  len plan    [PATH...] [--target T] [--out FILE]
                                      list the runs and the writes an apply would perform
-  len apply   [PLAN] [--target T] [--yes] [--run-only] [--replace RESOURCE]
+  len apply   [PATH...|PLAN] [--target T] [--yes] [--run-only] [--replace RESOURCE]
                                      run the backends, then write the resources
   len import  --target T PATH as RESOURCE
                                      take an existing card or region under LEN's ownership
@@ -162,3 +162,8 @@ flowchart LR
   `state` group removed; `lint` and `import` added; `apply` is the only
   command that runs a backend; configuration moves to `.len/config.toml`
 - 2026-11-30: implemented in part: `len check`, `--ontology-only`, `--envelope json`, the exit statuses; the other commands are listed and not implemented
+- 2026-11-30: `len init`, `len plan` and `len apply` are built. `plan` and
+  `apply` take `[PATH...]` as `check` does, the whole project when none is
+  given: a project that also holds rejected examples could not be planned
+  otherwise. `--project`, `--out`, `apply PLAN`, `--run-only`, `--replace` and
+  `--detailed-exitcode` are not built

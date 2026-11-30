@@ -149,6 +149,11 @@ define ancestor in GenealogyFixedPoint {
   frontend supports. In plain FOL it is an error.
 - Neither `formal` nor `define` is evidence. A claim with a formal
   representation and no evaluation is open ([[LEN-0006]]).
+- In a `horn` context, `least_fixed_point` is the default `semantics`. A
+  `formal` body that is one ground atom is a query against the least model of
+  the context's definitions and selected facts. In a body, a constant the
+  context uses by name, or of a type it uses, is a constant; any other
+  identifier is a variable.
 
 ### Object languages
 
@@ -249,11 +254,17 @@ different types. A context's logic decides what its results are.
   probability?
 - How does a result cross from a `boolean` context to a `four_valued` one: is
   a checked proof evidence for the claim there, by a declared translation?
-- What does a `formal` body mean in a `horn` context? `examples/formal/ancestry.len`
-  writes a clause and reads it as "this clause holds in the least model of the
-  context's definitions", which a Horn engine cannot check by itself and a
-  proof assistant can. Is that the reading, and is a ground atom
-  (`ancestor(Alice, Carol).`) the other admissible body?
+- What does a `formal` body that is a clause mean in a `horn` context?
+  `examples/formal/ancestry.len` writes one and reads it as "this clause holds
+  in the least model of the context's definitions", which a Horn engine cannot
+  check by itself and a proof assistant can. The built-in backend answers a
+  ground atom only, and shows a clause, or a constraint such as those of
+  `examples/formal/crate-layering.len`, as not runnable.
+- What is an `assume` in a `horn` context: more clauses of the program? The
+  built-in backend does not read it, and shows a run in such a context as not
+  runnable.
+- Which constants are in scope in a body when they come from another module?
+  Only the constants a module declares itself reach a run today.
 - How do contexts compose? Does a context inherit another's `use`, premises and
   definitions (`context B extends A`), and how are conflicts resolved?
 - What is the exact syntax for selecting the facts a context accepts?
@@ -273,3 +284,7 @@ different types. A context's logic decides what its results are.
 - 2026-11-30: a context declares its truth values with `truth`; `boolean` for
   `fol` and `horn`, `four_valued` for a context that weighs evidence
 - 2026-11-30: implemented in part: `context`, `define`, `formal` and `assume` are parsed and name-checked (`LEN-CONTEXT-001` to `007`, `LEN-FORMAL-001` to `006`); bodies are kept as written and read by no frontend yet
+- 2026-11-30: a ground-atom `formal` in a `horn` context is a query against
+  the least model; `least_fixed_point` is the default; constants of a used
+  type are in scope in a body. The built-in backend of [[LEN-0013]] reads
+  bodies this way; `len check` still reads none

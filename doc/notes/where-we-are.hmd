@@ -84,8 +84,8 @@ flowchart TD
     classDef partial fill:#fff3c4,stroke:#b58900,color:#4a3800
     classDef missing fill:#f1f1f1,stroke:#888,color:#333,stroke-dasharray: 4 3
     class S built
-    class M,W partial
-    class E,P,R,C,K,U,X missing
+    class M,W,P,R,C,K,X partial
+    class E,U missing
 ```
 
 | Stage | Words | State on 2026-11-30 |
@@ -94,15 +94,15 @@ flowchart TD
 | Evidenced | `evidence` | delimited, not read |
 | Given meaning | `context` `define` `formal` `assume` | parsed and name-checked; bodies are kept as written and not yet read by a frontend |
 | Wanted | `goal`, `needs`, the verbs of work | parsed and name-checked |
-| Planned | `len plan` | stub |
-| Evaluated | `len apply`, a backend | stub; no backend exists |
-| Concluded | `justify` `conclude` | no behaviour |
-| Recorded | records, stamps | not started |
+| Planned | `len plan` | built for `prove` and for `conclude` in a boolean context: lists the runs with their backends, what is not runnable, and the writes |
+| Evaluated | `len apply`, a backend | built for `prove` in a `horn` context: the built-in backend runs and its artifact is kept |
+| Concluded | `justify` `conclude` | `conclude` in a boolean context is `true` on a checked proof; `justify` and weighing have no behaviour |
+| Recorded | records, stamps | one record for each claim, with its stamp, and the manifest; no cards |
 | Relied on | none: no word lets a context take a result as a premise | not designed |
-| Stale | stamps | not started |
+| Stale | stamps | a changed input of a run lists the run again; nothing propagates |
 
-The colours in the diagram follow the table: green is checked, yellow is read and
-name-checked with nothing run, grey is missing.
+The colours in the diagram follow the table: green is checked, yellow is built
+in part, grey is missing.
 
 ## Next steps: one claim through the whole cycle
 
@@ -129,14 +129,17 @@ yet.
 | `conclude` | in a boolean context, `true` on a checked proof and no conclusion otherwise | the record holds the conclusion |
 | Unchanged and stale | a second apply does nothing; removing a fact lists the run again | the lifecycle test |
 
-The first two rows are built: the formal level is read by `len check`, and
-the evaluator is the crate `len-horn`. The evaluator, the state and the records
-touch separate files and can be built side by side; everything from the
-backend interface on is sequential.
+Every row is built, and `crates/len-cli/tests/lifecycle.rs` runs them in
+order on a copy of the example. The plan of the example reads "2 to run, 1 not
+runnable, 1 to create"; the record holds the proof's digest and the
+conclusion `true` in `Family`.
 
 ### Decisions the slice needs
 
-Each is the smallest decision that unblocks a step. None is in a proposal yet.
+Each is the smallest decision that unblocked a step. They are now recorded
+where they belong: the first three in [[LEN-0005]], the others in
+[[LEN-0013]] under "What is built", with the further decisions the build
+needed.
 
 - In a `horn` context a `formal` body that is one ground atom is a query
   against the least model. A body that is a clause is not runnable on `horn`
@@ -171,18 +174,19 @@ Found by an audit of the proposals, the examples and the checker on
 | Group | Words | State |
 | --- | --- | --- |
 | Ontology | `import` `from` `as` `type` `const` `rel` `form` `fact` `claim` `private` | checked |
-| Modules | `import` `from` `as` work; `mod.len`, module roots, `*`, `except`, cycles and ambiguity do not | designed in [[LEN-0016]], issue 0023 |
+| Modules | `module`, `import` `from` `as` work; module roots, an import of `mod.len`, `*`, `except`, cycles and ambiguity do not | designed in [[LEN-0016]], issue 0023 |
 | Ontology, undecided | `rule` (three candidate meanings), `query` and `?`, `except` | `rule` is refused; `query` is skipped without a word; `except` is unknown |
 | Context and its fields | `context` `logic` `truth` `semantics` `use` `facts` | parsed and name-checked; `semantics` and the syntax of `facts` have no rule in [[LEN-0005]] |
 | Verbs of meaning | `define` `formal` `assume` | parsed and name-checked |
 | Goal | `goal` `needs` `in` `for` `against` `using` `backend` `reason` | parsed and name-checked; `needs` is not settled as the word |
-| Verbs of work with a design | `prove` `justify` `conclude` `evaluate` | reserved, no behaviour |
+| Verbs of work with behaviour | `prove`; `conclude` in a boolean context | planned and applied |
+| Verbs of work with a design | `justify` `evaluate`; `conclude` that weighs | reserved, no behaviour |
 | Verbs of work that are a table row and nothing more | `derive` `disprove` `discover` `explain` `estimate` `compare` `act` `reject` `retract` `decide` `verify` `validate` `observe` `accept` `challenge` `review` `revise` `resolve` | reserved, no syntax, no behaviour |
 | Other nouns | `evidence` `method` `model` `policy` `card` and their fields | delimited, not read |
 | Used in examples, in no proposal | `implement`, `witnessed`, the context fields `code` `toolchain` `crates` `surface`, the logics `type_theory` `real_analysis` `statistics` | unknown; issue 0016 is to decide them |
 
 Eighteen of the twenty-two verbs of work are reserved words with nothing
-behind them. The slice above gives behaviour to `prove` and `conclude` only.
+behind them. The slice above gave behaviour to `prove` and `conclude` only.
 
 ### Where the sources disagree
 

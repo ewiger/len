@@ -13,9 +13,20 @@ drift, conflict and retire per resource, without running anything; `len apply`
 running the listed actions and then writing, as a saga with per-step digest
 checks and atomic writes; `len apply --run-only`; `len import`.
 
+## Actual
+
+`len plan` and `len apply` carry one claim to a record through the built-in
+`horn` backend (`crates/len-cli/tests/lifecycle.rs`): run actions with their
+backends, what is not runnable, create, update, unchanged, drift and deleted
+for a record, per-step digest checks and atomic writes, stamps and the
+manifest. Not built: `card` declarations, conflict and retire, saved plans,
+`--run-only`, `len import`, `--detailed-exitcode`. [[LEN-0013]] lists the
+rest under "What is built".
+
 ## Done when
 
 - [ ] Every scenario of the [[LEN-0013]] test plan passes against a temporary
   vault.
-- [ ] `len plan` invokes no backend.
+- [x] `len plan` invokes no backend: it asks a backend only whether it admits
+  a run, which parses and runs nothing.
 - [ ] `len plan --detailed-exitcode` exits `5` with actions and `6` with drift.

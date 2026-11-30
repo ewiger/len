@@ -1,6 +1,6 @@
 # LEN-0012: Reflection: `conclude`, `challenge`, `review` and `revise`
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md),
 [complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);
@@ -93,6 +93,12 @@ goal MembershipSettled {
   `unresolved`, in a `fol` context. That mixed two things: `unresolved`
   stood for `both` and for `neither` at once, and a two-valued context was
   asked to hold a third value.
+- In a `boolean` context nothing is weighed. A `conclude` there MUST name no
+  justification: one that does (`using J1, J2`) is an error, as `justify` is
+  ([[LEN-0005]]). Its conclusion is drawn from the proof of the claim in that
+  context: `true` when a proof was checked, and otherwise no conclusion at
+  all. A proof that was not found is not `false`, and a boolean context has no
+  third value to give.
 - An outcome is the value the evidence gives the claim in that context. It is
   not a statement that the claim is true of the world.
 - A conclusion MUST depend on every justification it considered, so new
@@ -185,9 +191,12 @@ To be planned once the open questions are settled.
 
 ## Open Questions
 
-- What is a conclusion in a `boolean` context: `true` when the proof was
-  checked and `false` when a refutation was, and otherwise no conclusion at
-  all, since there is no third value?
+- In a `boolean` context, is a conclusion `false` when a refutation was
+  checked? `true` on a checked proof, and no conclusion otherwise, is decided
+  and built; no backend refutes yet.
+- Does a `conclude` in a boolean context need a `prove` of the same claim in
+  the same context to be written beside it? Today it starts no run of its
+  own: with no such `prove`, there is no proof and so no conclusion.
 - What is the interface of a method that does weigh, moving a `both` to
   `true` or `false` by the strength or the date of the evidence?
 - Can a person conclude without a method (an authored conclusion with a reason),
@@ -208,3 +217,8 @@ To be planned once the open questions are settled.
 - 2026-11-30: the outcome of a conclusion is a truth value of its context;
   four values in a context that weighs evidence, replacing `warranted`,
   `unwarranted` and `unresolved`
+- 2026-11-30: implemented in part: `conclude` in a boolean context, naming no
+  justification, is `true` on a checked proof and otherwise draws no
+  conclusion; the conclusion is written into the claim's record with the
+  digest of the proof ([[LEN-0013]]). `LEN-GOAL-005` now refuses only a
+  `conclude` that names justifications in a boolean context

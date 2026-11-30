@@ -1,6 +1,6 @@
 # LEN-0013: Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: design discussions of 2026-11-29 and 2026-11-30: borrow the
 declarative state model of Terraform, and take it literally. Declarations say
@@ -477,6 +477,56 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   ([[LEN-0010]]).
 - `crates/len-cli`: `len plan`, `len apply`, `len import` ([[LEN-0014]]).
 
+### What is built
+
+One claim is carried from its statement to a record: `AliceAncestorOfCarol` of
+`examples/formal/contexts.len`, by the test `crates/len-cli/tests/lifecycle.rs`.
+
+- `len-core`: the backend interface. An obligation becomes a run with the
+  digest of its inputs; a backend answers `satisfied`, `unsatisfied` or
+  `inconclusive`, with an artifact.
+- `len-horn`: the first backend, built in. It settles `prove` in a context
+  with `logic: horn`.
+- `len-state`: the content-addressed artifact store, pending results under
+  `.len/state/pending/`, the lock, and what `len init` creates.
+- `len-sync`: the record of a claim, its stamp, the manifest.
+- `len-cli`: `len init`, `len plan` and `len apply`.
+
+The decisions taken to build it, where this record was silent:
+
+- **A project that declares no target is its own knowledge base.** The target
+  is then named `local`, its vault is the project root and its root is `len/`.
+- **The built-in `horn` backend needs no declaration** in `.len/config.toml`.
+  A backend a goal asks for with `backend` and the build does not have is
+  shown as not runnable.
+- **A record is one file for each claim**, `<root>/claims/<module path>/<Claim>.record.yaml`,
+  and the resource is named `claim/<module>.<Claim>`. It holds the claim's
+  atom, one result for each run, and the conclusions. This stands until cards
+  are read; records then move beside the cards they are about.
+- **The artifact store is in the target**, under `<root>/artifacts/`, and not
+  in the state, so that a fresh working copy finds what a record cites and
+  plans nothing. [[LEN-0007]] put the store beside the local state.
+- **The stamp's `inputs` digest** of a record is taken over the resource, the
+  claim's atom, each obligation with the digest of its run, and each
+  conclusion wanted. A result inside a record carries the digest of its own
+  run, and is current while the declarations still give that digest and the
+  artifact it cites is in the store.
+- **An `unsatisfied` result is recorded**, with its artifact, and is not run
+  again until an input changes. An `inconclusive` run leaves no result: the
+  write that waits for it is skipped and the next plan lists the run again.
+- **A record that was edited, was deleted, or is not a record** gets no action,
+  and neither do the runs it would hold.
+- **`len plan` and `len apply` take the sources as `len check` does**: paths,
+  or the whole project when none is given.
+- **`len apply` computes its plan, prints it and asks**; only `yes` is a yes,
+  and `--yes` answers it.
+
+Not built: `card` declarations, owned cards and managed regions; saved plans
+and `len apply PLAN`; `--run-only` and `--replace`; `len import`; `retire`;
+conflicts (a record is never both edited and stale to LEN: an edited record is
+drift); the evaluated-declarations cache; `plan --detailed-exitcode`; budgets;
+goals that wait for the goals they `needs`.
+
 ## Test Plan
 
 - `len plan` starts no backend, in any project: a backend that records its
@@ -517,7 +567,16 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   permissions and its default budget?
 - What is the format of a record, and how is the file beside the card named?
   Does it live next to the card, or under the vault's `.hmd/`, where
-  HyperMarkDown lets tools keep data about the vault?
+  HyperMarkDown lets tools keep data about the vault? Until cards are read, a
+  record is one YAML file for each claim under the target's root.
+- A record's `applied` time is part of its stamp and not of its content, so
+  two working copies that apply the same declarations write the same content
+  and different stamps. Is that the intent, or should `applied` leave the
+  stamp?
+- When a claim's obligations are all removed, its record stays, unlisted by
+  any plan, because a plan made for some paths cannot tell a removed
+  declaration from one in a file it was not given. Does `retire` need the
+  whole project to be planned?
 - Can an owned card also be a LEN constant or type, as an authored card can
   ([[LEN-0004]])?
 - Is the manifest one file per target, or one per folder? Two working copies
@@ -551,3 +610,6 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   after apply. `apply` runs the backends and then writes; `--run-only` is
   added and `plan --no-run` removed. Backends include test runners, so a unit
   test is a formal check like a proof
+- 2026-11-30: implemented in part: `len init`, `len plan` and `len apply`
+  carry one claim to a record through the built-in `horn` backend. The
+  decisions taken on the way are listed under "What is built"

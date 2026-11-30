@@ -51,14 +51,14 @@ cards
 | [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | implemented in part | 3    |
 | [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | implemented in part | 4    |
 | [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted             | 4    |
-| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted             | 5    |
+| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | implemented in part | 5    |
 | [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | 5    |
-| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted             | 6    |
-| [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | 6    |
-| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | drafted             | 7    |
+| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | implemented in part | 6    |
 | [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | 8    |
-| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | 9    |
+| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | implemented in part | 8    |
+| [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | 8    |
 | [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | 10   |
+| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | 11   |
 | [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | 13   |
-| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted             | 14   |
+| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | implemented in part | 16   |
 <!-- /hql:output -->
