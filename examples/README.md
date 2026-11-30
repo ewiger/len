@@ -16,6 +16,9 @@ The formal examples, in reading order:
 | --- | --- |
 | `formal/contexts.len` | what `context`, `logic`, `use`, `facts`, `assume`, `define`, `formal` and `goal` each do: one claim in three contexts |
 | `formal/ancestry.len` | a claim about a relation, unprovable in one context and provable in another |
+| `formal/crate-layering.len` | a software use: architecture rules over this workspace's crate dependencies, provable when the manifests are read as complete |
+| `formal/sorting-program.len` | a program as the answer to a claim: one claim as a sentence, a type and a Rust signature, with a build and a run as methods; `code`, `inhabited` and `implement` are not specified yet |
+| `formal/order-states.len` | a claim the types of a program carry in full, so the build alone establishes it |
 | `formal/membership-inquiry.len` | conflicting evidence, two justifications and a conclusion wanted |
 | `formal/model-comparison.len` | models, a method and evaluations; documentation only |
 

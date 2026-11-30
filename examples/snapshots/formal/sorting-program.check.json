@@ -1,0 +1,59 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "OneCaseSorts": "sorts(Shuffled, Ordered)",
+      "SortExists": "total(sorts)"
+    },
+    "constants": {
+      "Ordered": "Seq",
+      "Shuffled": "Seq"
+    },
+    "facts": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "sorted(s: Seq)"
+      },
+      {
+        "forms": {},
+        "relation": "permutation(a: Seq, b: Seq)"
+      },
+      {
+        "forms": {},
+        "relation": "sorts(input: Seq, output: Seq)"
+      },
+      {
+        "forms": {},
+        "relation": "total(r: Rel(Seq, Seq))"
+      }
+    ],
+    "types": [
+      "Seq"
+    ],
+    "unchecked": [
+      "context",
+      "define",
+      "formal",
+      "context",
+      "define",
+      "formal",
+      "context",
+      "formal",
+      "define",
+      "define",
+      "formal",
+      "method",
+      "method",
+      "evidence",
+      "context",
+      "goal",
+      "goal",
+      "goal",
+      "goal"
+    ]
+  },
+  "module": "formal.sorting_program",
+  "path": "formal/sorting-program.len",
+  "status": "ok"
+}

@@ -1,0 +1,349 @@
+# Programs as proofs: type theory, and what LEN takes from it
+
+Status: research recorded on 2026-11-30, from the design discussion on whether
+the subject of a LEN inquiry can be a program, and whether its result can be
+code instead of a proof. Nothing here is implemented. The syntax is a
+candidate. Where a proposal as drafted disagrees or is silent, the difference
+is listed under
+[what the proposals do not yet say](#what-the-proposals-do-not-yet-say).
+
+The archived LEN specified programs so that they could be generated. The
+current LEN states claims and records how they are established
+([[LEN-0001]]). This card argues that the two are one design seen from two
+sides, and that type theory is the joint between them.
+
+## The idea in one sentence
+
+**A statement is a type, a proof of it is a program of that type, and checking
+the proof is checking the type: so a claim about software can be answered by a
+program, and LEN can record that answer as it records a proof.**
+
+## Where the idea comes from
+
+Three lines of work met in the same place.
+
+| Line | Who | What it showed |
+| --- | --- | --- |
+| The meaning of constructive proof | Brouwer, Heyting, Kolmogorov | a proof of "A implies B" is a method that turns any proof of A into a proof of B; a proof of "there is an x" hands over the x |
+| Formulae as types | Curry, then Howard | the rules of a logic and the typing rules of a small functional language are the same rules, written twice |
+| A language for all of it | Martin-Löf | one formal system that is a logic and a programming language at once, with types that may mention values |
+
+Martin-Löf's intuitionistic type theory is the system most later tools grew
+from or answered to: Agda and Idris follow it closely, and Rocq (formerly Coq)
+and Lean are built on a neighbouring system, the calculus of constructions.
+Haskell and the ML family are the same idea with the dependent part left out:
+their types cannot mention values, so they can state less.
+
+## The correspondence
+
+| Logic | Type theory | In a program |
+| --- | --- | --- |
+| a proposition | a type | a type or a signature |
+| a proof | a term of the type | a value or a function body |
+| A implies B | function type `A -> B` | a function from `A` to `B` |
+| A and B | pair type `A * B` | a struct or a tuple |
+| A or B | sum type `A + B` | an enum with two variants |
+| true | the unit type | `()` |
+| false | the empty type | an enum with no variants |
+| for every x, P(x) | dependent function `(x : A) -> P x` | a function whose result type mentions its argument |
+| there is an x with P(x) | dependent pair `Sigma (x : A), P x` | a value packed with a proof about it |
+| checking a proof | checking a type | compiling |
+| simplifying a proof | evaluating a term | running |
+
+The last two rows are the ones LEN uses. Compiling is proof checking, and
+running is a way to prove.
+
+## There is no truth, only something that works
+
+A logic of the usual kind assigns a sentence a truth value. Type theory does
+not. Its basic statement is a **judgment**: this term has this type. A
+proposition is established by showing a term of it, and for no other reason. A
+type that has a term is called **inhabited**.
+
+Three consequences matter for LEN.
+
+- **A proof of existence contains the thing.** A term of
+  `Sigma (o : Seq), sorts i o` is an output together with the proof that it
+  sorts the input. A proof of "every input has a sorted output" is therefore a
+  sorting function.
+- **Not proved is not false.** An uninhabited-looking type may only be waiting
+  for its term. This is the reading LEN already gives an open obligation
+  ([[LEN-0006]]): a failed attempt is not a refutation.
+- **Running proves small statements.** For particular values, a statement such
+  as "sorting 3, 1, 2 gives 1, 2, 3" is settled by computing both sides. The
+  run is the proof. For a statement about every input, no number of runs is a
+  term of the type.
+
+```mermaid#show
+flowchart LR
+    S[sentence<br/>forall i exists o: sorts i o] -->|read as a type| T[type<br/>i : Seq -> Sigma o, sorts i o]
+    T -->|inhabit| M[term<br/>a function and its proof]
+    M -->|erase the proof| P[program<br/>a function]
+    T -->|erase the proof| G[signature<br/>Seq -> Seq]
+    P -->|compile| G
+    P -->|run on one input| W[one instance, proved]
+```
+
+## How much a type can say
+
+A programming language keeps the function and drops some or all of the proof.
+What is dropped is what the compiler no longer checks.
+
+| Language | What its types can state | What a successful build establishes |
+| --- | --- | --- |
+| Python | almost nothing; hints are optional | that the file parses |
+| Go, Java | the shapes of data and of calls | that shapes agree |
+| Rust | shapes, exhaustive cases, ownership and lifetimes, states encoded as type parameters | shapes agree, memory is used safely, and any rule written into the types holds |
+| Haskell | as Rust without ownership, plus purity: a signature also says what a function cannot do | the same, and that a function has no effects its type omits |
+| Haskell with refinement types | properties of values, discharged by a solver | the stated properties |
+| Agda, Idris, Lean, Rocq | any statement of the logic | the whole statement |
+
+Two cautions apply to every row above the last.
+
+- **A general programming language proves only up to failure.** A function that
+  loops forever or panics has any type at all, so read as a logic such a
+  language is inconsistent. A build establishes "if this returns, the result
+  has this type". Languages in the last row require functions to terminate,
+  which is what lets their types be read as statements.
+- **A generic signature says more than a concrete one.**
+  `fn sort(input: &[i32]) -> Vec<i32>` allows a body that returns any numbers.
+  `fn sort<T: Ord + Clone>(input: &[T]) -> Vec<T>` does not: the body knows
+  nothing about `T` except how to compare and copy it, so every element of the
+  output came from the input. This is a result of the signature alone.
+
+## What LEN takes from it
+
+LEN needs no new machinery for this, and three new words.
+
+```mermaid#show
+flowchart TB
+    C[claim] --> F1[formal in a logic context<br/>a sentence]
+    C --> F2[formal in a type context<br/>a type]
+    C --> F3[formal in a code context<br/>a signature or an assertion]
+    F2 -.->|translation: erasure<br/>preserves, does not reflect| F3
+
+    F3 -->|implement| P[program<br/>recorded artifact]
+    P -->|evaluate: build| B[binary]
+    B -->|evaluate: run| R[report]
+
+    B --> E1[establishes the signature]
+    R --> E2[establishes each instance that ran]
+    R --> E3[evidence for the general claim]
+    R --> E4[a failing case refutes the general claim]
+    F2 -->|prove| M[term]
+    M --> E5[establishes the whole claim]
+    M -.->|erase| P
+
+    E1 --> K[conclude, in a context that weighs evidence]
+    E2 --> K
+    E3 --> K
+    E5 --> K
+```
+
+### The three new words
+
+| Word | Kind | Stands where | Meaning |
+| --- | --- | --- | --- |
+| `code` | context field | `logic` | names the programming language of everything written `in` the context |
+| `inhabited` | value of `truth` | `boolean` | a statement is established by an artifact of its type; there is no value for "false" |
+| `implement` | verb of work | `prove` | a program of the formal's type is wanted; its result is a program artifact |
+
+### The wiring
+
+Each existing construct has a reading in a code context. Nothing below changes
+what the construct means in a logic context.
+
+| Construct | In a logic context | In a type context | In a code context |
+| --- | --- | --- | --- |
+| `context` | a logic and its premises | a type theory and its axioms | a language, a toolchain and the crates it may use |
+| `use` | the names the context interprets | the same | the same |
+| `define` a type | a sort | a type | a type of the language |
+| `define` a constant | a term | a term | a value |
+| `define` a relation | a formula | a type family | a function that decides it, where there is one |
+| `assume`, `facts` | premises | axioms | dependencies taken on trust |
+| `formal` of a general claim | a sentence | a type | a signature |
+| `formal` of an instance | a ground sentence | an equation between terms | an assertion |
+| what establishes it | a proof | a term | a body, checked by a build; an assertion, checked by a run |
+| `method` | a procedure with typed inputs | the same | the build, and the run |
+| translation | between logics | between theories | erasure, from a type to a signature |
+
+- A code context MUST name its language with `code` and MUST NOT also name a
+  `logic`. The frontend for a `code` context only delimits bodies and hands
+  them to the toolchain, as the `lean` adapter does ([[LEN-0005]]).
+- A `formal` in a code context MUST be a declaration without a body: a
+  signature, a set of signatures, or an assertion. A body is never a `formal`.
+  It is a `define`, when its author states it as meaning, or the result of
+  `implement`, when it is wanted.
+- The result of `implement` MUST be a program artifact, addressed by its
+  content like any other ([[LEN-0007]]). An obligation that names a source file
+  is resolved by its author.
+- A build MUST be recorded as establishing the formal it was checked against,
+  and nothing wider. Where the formal is a signature weaker than the claim,
+  the build MUST NOT satisfy a `prove` of the claim.
+- A run MUST be recorded as a proof of each instance it computed, and as
+  evidence, never proof, for a general claim. A failing instance MUST be
+  recorded as a counterexample, which satisfies `disprove` of the general
+  claim.
+- A general claim supported only by runs MUST be concluded in a context that
+  weighs evidence, not in the `inhabited` context where the runs happened.
+- Erasure from a type context to a code context is a translation that
+  preserves and does not reflect: a term of the type gives a program of the
+  signature, and a program of the signature gives no term. A result MUST NOT
+  travel from the code context to the type context through it.
+- A code context MUST state what its builds assume. At least: the toolchain,
+  the dependencies, whether the public surface is closed, and whether
+  functions are taken to terminate. A change to any of these changes the
+  context's revision, and every result in it goes stale ([[LEN-0008]]).
+
+### Redefining the program
+
+Changing which program is wanted is changing a `claim`, a `define` or a
+`formal`. The recorded program then answers an older question. It is kept,
+marked stale, and the `implement` obligation is open again. This is the
+specification-first loop of the archived design, with the record of evidence
+and revision it lacked.
+
+## Examples
+
+All three are in the example corpus. Their ontology level is checked by
+`len check`; the formal level is delimited and not read. The Rust programs
+were built and run, and the Lean term was checked, by hand.
+
+### A claim the signature barely states
+
+[`sorting-program.len`](../../../examples/formal/sorting-program.len) states
+"every input has a sorted output" three ways.
+
+```len
+context Types {
+    logic: type_theory
+    truth: inhabited
+    use Seq, sorted, permutation, sorts
+}
+
+formal SortExists in Types {
+    (i : Seq) -> Sigma (o : Seq), sorts i o
+}
+
+context Impl {
+    code: rust
+    truth: inhabited
+    toolchain: "1.98"
+    crates: std
+    use Seq, sorts, Shuffled, Ordered
+}
+
+formal SortExists in Impl {
+    fn sort(input: &[i32]) -> Vec<i32>;
+}
+
+formal OneCaseSorts in Impl {
+    assert_eq!(sort(&Shuffled), Ordered);
+}
+```
+
+| Result | From | Establishes |
+| --- | --- | --- |
+| a build of [`sort.rs`](../../../examples/fixtures/sort.rs) | `evaluate` with the build method | the signature |
+| a run on [`sort-cases.csv`](../../../examples/fixtures/sort-cases.csv) | `evaluate` with the run method | `OneCaseSorts`, as a proof; `SortExists`, as evidence |
+| the term in [`Sort.lean`](../../../examples/fixtures/Sort.lean) | `prove SortExists in Types` | `SortExists`, in full |
+
+The Lean term is the function and its proof in one object:
+
+```lean
+def sort : (i : List Int) → { o : List Int // Sorts i o }
+  | [] => ⟨[], trivial, List.Perm.refl _⟩
+  | x :: rest =>
+    let ⟨o, hs, hp⟩ := sort rest
+    ⟨place x o, place_sorted x o hs,
+      List.Perm.trans (place_perm x o) (List.Perm.cons x hp)⟩
+```
+
+### A claim the types state in full
+
+[`order-states.len`](../../../examples/formal/order-states.len) states "an
+order is never shipped before it is paid". The states are types of the program,
+and the formal is the public surface.
+
+```len
+formal PaidBeforeShipped in Impl {
+    pub fn place(id: u64) -> Order<Placed>;
+    pub fn pay(order: Order<Placed>) -> Order<Paid>;
+    pub fn ship(order: Order<Paid>) -> Order<Shipped>;
+}
+```
+
+Read as logic, each signature is an implication, and the three leave one route
+to a shipped order. The build of
+[`order.rs`](../../../examples/fixtures/order.rs) is the proof, and a program
+that calls `ship(place(7))` is rejected with mismatched types. The proof rests
+on the context declaring its surface closed: what is not declared does not
+exist.
+
+### A claim about a structure, decided by a logic program
+
+[`crate-layering.len`](../../../examples/formal/crate-layering.len) states two
+architecture rules over this workspace's crate dependencies. It has no code
+context, and belongs here for the contrast: a Horn definition is already a
+program, and running it to a fixed point is the proof.
+
+## What the proposals do not yet say
+
+- [[LEN-0001]] lists "LEN does not generate application code" as a non-goal,
+  and rejects the archived design because it had no account of evidence,
+  revision or conclusion. This card keeps the rejection of a generation
+  *level* and proposes a program as one more kind of result. The non-goal
+  would have to be restated.
+- [[LEN-0002]] allows no third level. None is needed: a programming language
+  is one more object language of a context.
+- [[LEN-0005]] names a context's language with `logic` or `foundation`, and
+  defines two sets of truth values, `boolean` and `four_valued`. It has no
+  `code` field, no `inhabited`, and no rule for a context where nothing is
+  ever false.
+- [[LEN-0005]] leaves open how a translation is declared and how its
+  guarantees are stated. Erasure needs both.
+- [[LEN-0005]] asks whether a context can extend another. The three examples
+  each restate the meaning of the same symbols in several contexts, which is
+  the cost of having no answer.
+- [[LEN-0006]] reserves the verbs of work, and `implement` is not among them.
+  Adding it is a breaking change for any program that uses the word as a name.
+- [[LEN-0006]] derives a result's type from the verb and the context's logic.
+  It does not say what `prove` returns in a code context, where the examples
+  let a build or a run satisfy it.
+- [[LEN-0006]] lets an `implementation` name an external adapter and does not
+  say how one is named or configured. The examples write `tool::rustc::build`
+  and `tool::process::run`.
+- No proposal says how the many results of one run become one proof for each
+  instance, which [[inquiry-lifecycle]] also requires.
+
+## Open questions
+
+- Is `inhabited` one set of truth values for type contexts and code contexts
+  alike, when only the first can be read as a consistent logic?
+- May a build ever satisfy `prove`, or does it always satisfy a narrower verb
+  (`verify`), leaving `prove` to contexts whose language is total?
+- How does a context state that its functions terminate: as an assumption, or
+  as an obligation of its own?
+- How is the meaning of an ontology type fixed across contexts, so that `Seq`
+  as `List Int` and `Seq` as `Vec<i32>` are known to be the same thing?
+- Who may resolve `implement`: only an author and a deterministic tool, or
+  also a generator whose output differs from run to run?
+- Is a test suite a `formal` (a set of assertions giving the claim meaning) or
+  `evidence` (a source of cases)? The sorting example uses both readings.
+
+## Reading
+
+The discussion started from the first entry. Its title and channel were
+checked; its content was not consulted for this card. The others are listed
+from memory and not checked against the sources.
+
+- Computerphile, ["Propositions as Types"](https://www.youtube.com/watch?v=SknxggwRPzU)
+  (video).
+- Per Martin-Löf, *Intuitionistic Type Theory* (1984), and "Constructive
+  mathematics and computer programming" (1982).
+- Bengt Nordström, Kent Petersson and Jan Smith, *Programming in Martin-Löf's
+  Type Theory: An Introduction* (1990).
+- William Howard, "The formulae-as-types notion of construction" (1980).
+- Simon Thompson, *Type Theory and Functional Programming* (1991).
+- Philip Wadler, "Theorems for free!" (1989), for what a generic signature
+  proves, and "Propositions as types" (2015), for the history.

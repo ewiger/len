@@ -1,0 +1,56 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "CoreIndependentOfCli": "independent_of(Core, Cli)",
+      "NoDependencyCycle": "acyclic(depends_on)"
+    },
+    "constants": {
+      "Cli": "Crate",
+      "Core": "Crate",
+      "Elaborator": "Crate",
+      "Syntax": "Crate"
+    },
+    "facts": [
+      "depends_on(Core, Syntax)",
+      "depends_on(Elaborator, Syntax)",
+      "depends_on(Elaborator, Core)",
+      "depends_on(Cli, Syntax)",
+      "depends_on(Cli, Core)",
+      "depends_on(Cli, Elaborator)"
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "depends_on(a: Crate, b: Crate)"
+      },
+      {
+        "forms": {},
+        "relation": "reaches(a: Crate, b: Crate)"
+      },
+      {
+        "forms": {},
+        "relation": "independent_of(a: Crate, b: Crate)"
+      },
+      {
+        "forms": {},
+        "relation": "acyclic(r: Rel(Crate, Crate))"
+      }
+    ],
+    "types": [
+      "Crate"
+    ],
+    "unchecked": [
+      "context",
+      "define",
+      "formal",
+      "formal",
+      "context",
+      "formal",
+      "goal"
+    ]
+  },
+  "module": "formal.crate_layering",
+  "path": "formal/crate-layering.len",
+  "status": "ok"
+}

@@ -1,0 +1,34 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "PaidBeforeShipped": "preceded_by(Shipped, Paid)"
+    },
+    "constants": {
+      "Paid": "State",
+      "Placed": "State",
+      "Shipped": "State"
+    },
+    "facts": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "preceded_by(later: State, earlier: State)"
+      }
+    ],
+    "types": [
+      "State"
+    ],
+    "unchecked": [
+      "context",
+      "define",
+      "formal",
+      "method",
+      "goal",
+      "goal"
+    ]
+  },
+  "module": "formal.order_states",
+  "path": "formal/order-states.len",
+  "status": "ok"
+}
