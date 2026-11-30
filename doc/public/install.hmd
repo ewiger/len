@@ -1,10 +1,10 @@
 # Install
 
-LEN is built from its source. With Rust installed, two commands do it:
+LEN is on crates.io as `len-lang`. With Rust installed, one command builds it
+and puts the `len` command on your path:
 
 ```sh
-git clone https://github.com/ewiger/len && cd len
-cargo install --path crates/len-cli
+cargo install len-lang
 ```
 
 Then check that it runs:
@@ -14,15 +14,19 @@ len --version
 ```
 
 ```text
-len 0.1.0
+len 0.1.1
 ```
 
-There is no release on crates.io yet and no ready-made binary. Both wait for
-the first release.
+There is no ready-made binary yet. To build the latest source instead:
+
+```sh
+git clone https://github.com/ewiger/len && cd len
+cargo install --path crates/len-cli
+```
 
 ## No Rust yet?
 
-Get it from [rustup.rs](https://rustup.rs). LEN needs Rust 1.80 or newer.
+Get it from [rustup.rs](https://rustup.rs). LEN needs Rust 1.98.1 or newer.
 
 ## A first project
 

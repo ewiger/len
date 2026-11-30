@@ -7,10 +7,10 @@
 **A declarative language for reasoning about knowledge**
 
 [![CI](https://github.com/ewiger/len/actions/workflows/ci.yml/badge.svg)](https://github.com/ewiger/len/actions/workflows/ci.yml)
-[![Website](https://img.shields.io/badge/site-ewiger.github.io%2Flen-b9ff2c)](https://ewiger.github.io/len/)
-[![Version](https://img.shields.io/badge/version-0.1.0-b9ff2c)](Cargo.toml)
-[![Status](https://img.shields.io/badge/status-in%20development-ff6a3d)](doc/public/status.hmd)
-[![Rust](https://img.shields.io/badge/rust-1.80%2B-orange)](Cargo.toml)
+[![Website](https://img.shields.io/badge/site-len--lang.org-b9ff2c)](https://len-lang.org/)
+[![Version](https://img.shields.io/badge/version-0.1.1-b9ff2c)](Cargo.toml)
+[![Status](https://img.shields.io/badge/status-in%20development-ff6a3d)](https://len-lang.org/status/)
+[![Rust](https://img.shields.io/badge/rust-1.98.1%2B-orange)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
@@ -104,8 +104,8 @@ Apply: 1 run, 1 written, 0 skipped, 0 failed.
 Plan again and there is nothing to do. Remove `fact parent(Bob, Carol)`, and
 the proof is listed to run once more, because it rested on that fact.
 
-The output above is shortened. The full output is on the site's front page,
-[doc/public/index.hmd](doc/public/index.hmd).
+The output above is shortened. The full output is on the front page of
+[len-lang.org](https://len-lang.org/).
 
 ## Where the ideas come from
 
@@ -125,7 +125,7 @@ reads.
 
 ## What works today
 
-LEN is at 0.1.0 and is being built. This is how far it reaches:
+LEN is at 0.1.1 and is being built. This is how far it reaches:
 
 | Part | State |
 | --- | --- |
@@ -137,19 +137,19 @@ LEN is at 0.1.0 and is being built. This is how far it reaches:
 | Programs as results: a Rust backend, tests as evidence | design |
 | LEN inside HyperMarkDown cards, and HQL reading the records | design |
 
-The full table is [doc/public/status.hmd](doc/public/status.hmd).
+The full table is on [len-lang.org/status](https://len-lang.org/status/).
 
 ## Install
 
-LEN is built from source. It needs Rust 1.80 or newer.
+LEN is on crates.io as `len-lang`. It needs Rust 1.98.1 or newer.
 
 ```sh
-git clone https://github.com/ewiger/len && cd len
-cargo install --path crates/len-cli
+cargo install len-lang
 len --version
 ```
 
-There is no release on crates.io yet.
+To build the latest source instead, clone the repository and run
+`cargo install --path crates/len-cli`.
 
 ## Two levels
 
@@ -166,13 +166,16 @@ len --ontology-only check examples/ontology/membership.len
 
 | Where | What |
 | --- | --- |
-| [doc/public/book/](doc/public/book/index.hmd) | The LEN Book, in three chapters: the language, verification by design, advanced reasoning. Mostly outline so far. |
+| [len-lang.org](https://len-lang.org/) | The website: install, the Book and the state of the language. |
+| [The LEN Book](https://len-lang.org/book/) | The LEN Book, in three chapters: the language, verification by design, advanced reasoning. Mostly outline so far. |
 | [examples/](examples/README.md) | The example corpus. The tests run every example. |
 | [doc/proposals/](doc/proposals/index.hmd) | The design, one proposal for each decision. |
 | [doc/issues/](doc/issues/index.hmd) | The work in flight, as a Kanban board. |
 | [doc/status/](doc/status/index.hmd) | Status pages computed from the proposals and the issues. |
 
-The website is built from `doc/public/` with MkDocs:
+The website is built from `doc/public/` with MkDocs and published to
+[len-lang.org](https://len-lang.org/) on every push to `main`. To preview it
+locally:
 
 ```sh
 uv run mkdocs serve -a 127.0.0.1:8001

@@ -1,0 +1,240 @@
+name: Release
+
+# A tag `vX.Y.Z` cuts a release: binaries for four targets on a GitHub
+# release, notes from CHANGELOG.md, and the crates on crates.io.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The existing tag to build a release from
+        required: true
+      dry_run:
+        description: Check and build only; publish nothing
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # A release is cut from a commit CI has tested on Linux, macOS and Windows,
+  # so the build jobs below do not test it again. This job waits for CI's
+  # verdict on the tagged commit: a tag pushed right after the merge finds
+  # CI still running. It runs beside the builds, and nothing is published
+  # until it passes.
+  tested:
+    name: CI passed on the tagged commit
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          # 45 minutes for a run to finish, 5 for one to appear.
+          for minute in $(seq 1 45); do
+            state=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$sha" --jq '
+              if any(.workflow_runs[]; .conclusion == "success") then "passed"
+              elif any(.workflow_runs[]; .status != "completed") then "running"
+              elif (.workflow_runs | length) > 0 then "failed"
+              else "none" end')
+            case "$state" in
+              passed) echo "CI passed on $sha"; exit 0 ;;
+              failed) echo "CI failed on $sha; it is not released" >&2; exit 1 ;;
+              none)
+                if [ "$minute" -ge 5 ]; then
+                  echo "CI never ran on $sha; release a commit CI has tested" >&2
+                  exit 1
+                fi ;;
+            esac
+            sleep 60
+          done
+          echo "CI on $sha did not finish within 45 minutes" >&2
+          exit 1
+
+  # The tag names the version every crate carries: the workspace sets one
+  # version for all of them.
+  version:
+    name: The tag names the manifest's version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Compare
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          manifest=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          if [ "${tag#v}" != "$manifest" ]; then
+            echo "tag $tag does not name version $manifest from Cargo.toml" >&2
+            exit 1
+          fi
+          if ! grep -q "^## \[${manifest}\]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no section for $manifest" >&2
+            exit 1
+          fi
+
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          # Cross-compiled from the Apple silicon runner: the `macos-13` image
+          # that ran x86_64 natively is retired, and a job asking for it queues
+          # forever rather than failing.
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    # One shell on every runner: the steps below are written for it.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings
+        if: ${{ runner.os == 'Windows' }}
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install the pinned toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release -p len-lang --target ${{ matrix.target }}
+      - name: Package
+        id: package
+        run: |
+          version="${{ inputs.tag || github.ref_name }}"
+          name="len-${version}-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          # The Windows binary is `len.exe`. Its archive is a `.tar.gz` like
+          # the others, so one reader unpacks every target.
+          binary=len
+          if [ "${{ runner.os }}" = Windows ]; then binary=len.exe; fi
+          cp "target/${{ matrix.target }}/release/$binary" "dist/$name/"
+          cp README.md CHANGELOG.md LICENSE "dist/$name/"
+          tar -czf "dist/$name.tar.gz" -C dist "$name"
+          # `sha256sum` marks a file read in binary mode with `*` on Windows;
+          # the sidecar has one form on every target, `<digest>  <name>`.
+          digest=$(sha256sum "dist/$name.tar.gz" 2>/dev/null || shasum -a 256 "dist/$name.tar.gz")
+          echo "${digest%% *}  $name.tar.gz" > "dist/$name.tar.gz.sha256"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish the GitHub release
+    needs: [tested, version, build]
+    # A dry run stops here; `crates-io` needs this job, so it is skipped
+    # with it.
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Take the release notes from the changelog
+        run: |
+          version="${{ inputs.tag || github.ref_name }}"
+          awk -v v="${version#v}" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]: / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "CHANGELOG.md has no section for ${version#v}" >&2
+            exit 1
+          fi
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ inputs.tag || github.ref_name }}"
+          gh release create "$version" \
+            --title "$version" \
+            --notes-file notes.md \
+            dist/*
+
+  # Last, because it is the one step that cannot be undone: a GitHub release
+  # can be deleted and cut again, a published crate version stays published.
+  crates-io:
+    name: Publish to crates.io
+    needs: release
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      # Trusted publishing: GitHub mints a short-lived OIDC token that crates.io
+      # exchanges for a publish token, so no registry secret is stored anywhere.
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      # A crate whose version is already on crates.io is left out, so a run
+      # that stopped halfway, or a tag for a version published by hand, can
+      # be run again.
+      - name: Leave out what is already published
+        id: published
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          exclude=""
+          left=0
+          for crate in $(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name'); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' \
+              -A "len-release (https://github.com/${{ github.repository }})" \
+              "https://crates.io/api/v1/crates/$crate/$version")
+            if [ "$status" = 200 ]; then
+              echo "$crate $version is already published"
+              exclude="$exclude --exclude $crate"
+            else
+              left=$((left + 1))
+            fi
+          done
+          echo "exclude=$exclude" >> "$GITHUB_OUTPUT"
+          echo "left=$left" >> "$GITHUB_OUTPUT"
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.published.outputs.left != '0'
+        id: auth
+      # `cargo publish` packages and builds every crate before uploading, in
+      # dependency order, so a crate that does not build from its own `.crate`
+      # file never reaches the registry.
+      - name: Publish
+        if: steps.published.outputs.left != '0'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --workspace ${{ steps.published.outputs.exclude }}

@@ -4,12 +4,15 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Records, stamps and manifests that LEN writes into a knowledge base"
 
 [lints]
 workspace = true
 
 [dependencies]
-len-core = { path = "../len-core" }
-len-state = { path = "../len-state" }
+len-core.workspace = true
+len-state.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_yaml_ng = "0.10"

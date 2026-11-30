@@ -1,0 +1,6 @@
+# One exact compiler for CI and releases, so clippy and the release binaries
+# do not change under a project that did not change. It is also the
+# `rust-version` floor in Cargo.toml: keep the two equal.
+[toolchain]
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]

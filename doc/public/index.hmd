@@ -23,11 +23,10 @@ conclusions no longer stand.
 <p class="len-actions" markdown>[[install|Install]]{ .md-button .md-button--primary } [[book/index|Read the book]]{ .md-button }</p>
 
 ```sh
-git clone https://github.com/ewiger/len && cd len
-cargo install --path crates/len-cli
+cargo install len-lang
 ```
 
-LEN is at 0.1.0 and is being built. [[status|What works today]] says how far
+LEN is at 0.1.1 and is being built. [[status|What works today]] says how far
 each part reaches.
 
 </div>
