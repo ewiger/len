@@ -7,8 +7,9 @@ Related: `crates/len-syntax`, `crates/len-elaborator`, `crates/len-cli`,
 
 ## Expected
 
-A module is found under a module root and named by its path; `mod.len` names
-its folder; `import a.b` binds `b` and `from a.b import x` binds `x`, with
+A module is found under a module root and named by its path; a `.len` file
+opens with `module <name>`, checked against that path; `mod.len` names its
+folder; `import a.b` binds `b` and `from a.b import x` binds `x`, with
 `as`, `*` and `except`; a module's own name wins over an imported one; a name
 two imports bind is ambiguous where it is used; imports form no cycle;
 `private` is checked wherever it is written.
@@ -17,13 +18,16 @@ two imports bind is ambiguous where it is used; imports form no cycle;
 
 `import m`, `from m import a, b` and `as` parse. A module is searched for in
 the importing file's folder and the folders above it, with no roots. `import
-a.b` does not bind `b`. There is no `mod.len`, no `*`, no `except`, no cycle
+a.b` does not bind `b`. There is no `module` statement, no `mod.len`, no `*`, no `except`, no cycle
 check, and `private` before `fact` or `import` is dropped without a word.
 
 ## Done when
 
 - [ ] Module roots come from the project, `[modules] roots`, `--modules` and
   `$LEN_PATH`, and `len context` lists them.
+- [ ] A `.len` file without its `module` line, or with one that names another
+  module, is an error; a `module` line in a card's cell is an error; every
+  example file carries its line.
 - [ ] `mod.len` is the module of its folder; `a.len` beside `a/mod.len`, and a
   module under two roots, are errors.
 - [ ] `import a.b` binds `b`; `as`, `*` and `except` work.

@@ -13,8 +13,9 @@ mechanism (HQL-0060).
 A LEN module is a file of declarations with a name. A `.len` file under a
 **module root** is a module, named by its path under the root; `mod.len` in a
 folder is the module named by the folder. The `len#eval` cells of a card are
-one module, named by the card's path in the vault. No module states its own
-name: LEN has no `module` line. `import m` binds the module's name and
+one module, named by the card's path in the vault. A `.len` file opens with
+its name, `module a.b`, which is checked against its path; a card has no such
+line. `import m` binds the module's name and
 `from m import a` binds the names it lists, with `as`, `*` and `except`, as in
 HQL. Every declaration is public unless marked `private`. A name resolves
 through the module's own declarations first and its own imports second; two
@@ -91,23 +92,34 @@ The roots say where a module is looked for.
   `[modules] roots` in `~/.len/config.toml`, and from `$LEN_PATH`. These are
   HQL's three, with `len` for `hql`.
 - `len context` MUST list the roots in force ([[LEN-0014]]).
-- A file outside every root is a module named by its file name alone. It can
-  import, and nothing can import it. This lets `len check one-file.len` work
-  with no project.
+- A file outside every root is a module named by its file name alone, and
+  declares that name. It can import, and nothing can import it. This lets
+  `len check one-file.len` work with no project.
 
-### No module states its name
+### A module file states its name
 
-A LEN source has no `module` line.
+Every `.len` file opens with its name. This is HQL's rule.
 
-- A module's name MUST come from its path and from nothing else.
-- `module` MUST be a reserved word, so that a later decision to add the line
-  breaks no program.
+```len
+module ontology.genealogy
 
-HQL requires `module a.b` as the first line of every module file and checks it
-against the path, to catch a file that was moved or copied. LEN leaves the
-line out: a card cannot sensibly open with one, and one rule for files and
-cards is worth more than the check. A moved file is still caught, at the first
-import that no longer finds it.
+type Person
+rel parent(x: Person, y: Person)
+```
+
+- The first statement of a `.len` file MUST be `module <name>`, before every
+  import. A file without it is an error at its first line, and the diagnostic
+  gives the line to write.
+- The name MUST be the one the file's path gives. A declaration that names
+  another module is an error that shows both names. This catches a file that
+  was moved or copied, at the file itself and not at some import far away.
+- `mod.len` declares the name of its folder: `ontology/mod.len` opens with
+  `module ontology`.
+- A file MUST NOT declare its name twice.
+- `module` MUST be a reserved word.
+- A card MUST NOT hold a `module` line. Its `len#eval` cells are fenced code
+  inside a card, and the card's path names the module. A `module` line in a
+  cell is an error that says so.
 
 ### A card is a module
 
@@ -241,7 +253,7 @@ A module's **contract** is its public declarations. These are HQL's rules.
 
 | HQL | LEN | Why |
 | --- | --- | --- |
-| `module a.b` opens every module file | no `module` line; the word is reserved | a card cannot open with one |
+| `module a.b` opens every module file | the same for a `.len` file; a card has no such line | a card's cells are fenced code, named by the card |
 | a program is a unit that nothing imports, and `private` is refused in it | every source is a module; a card may be imported and may hold `private` | LEN has no programs |
 | `module m for T`, type selectors, patterns | none | LEN has no receivers |
 | receivers reached by `import` | forms reached by `import` | the same idea, for notation |
@@ -251,9 +263,11 @@ A module's **contract** is its public declarations. These are HQL's rules.
 
 ## Alternatives considered
 
-- **Keep the `module` line.** One to one with HQL, and it catches a moved
-  file. Rejected: it gives files and cards two rules, and the path already
-  says the name.
+- **No `module` line anywhere.** One rule for files and cards. Tried in the
+  first draft and withdrawn: a moved or copied file would be caught only at
+  the first import that no longer finds it.
+- **A `module` line in a card.** Rejected: a cell is a fragment of a card, the
+  card already has a path, and several cells would need to agree on one line.
 - **`import m` binds the full path, `ontology.genealogy.parent`.**
   [[LEN-0003]] as drafted can be read this way. Rejected: HQL binds the last
   segment, and atoms written with full paths are unreadable.
@@ -272,12 +286,16 @@ missing module, a missing name and a private name are reported
 (LEN-IMPORT-001, LEN-IMPORT-002, LEN-IMPORT-003), and a module exports only
 what it declares. The rest is to build.
 
-- `len-syntax`: `*`, `except (…)`; `module` and `internal` reserved; an import
+- `len-syntax`: the `module` statement; `*`, `except (…)`; `internal`
+  reserved; an import
   after a declaration is an error; `private` before `import` and before `fact`
   is reported, where today it is dropped without a word.
-- `len-elaborator`: `import a.b` binds `b`; own names win; ambiguity at the
+- `len-elaborator`: the declared name checked against the path; `import a.b`
+  binds `b`; own names win; ambiguity at the
   use; forms reached through `import`; the two signature rules of visibility;
   cycle detection across the loader.
+- Every `.len` file under `examples/` gains its `module` line, and the
+  snapshots are blessed again.
 - `len-cli`: module roots from the project, the configuration, `--modules` and
   `$LEN_PATH`, replacing the search of ancestor folders; `mod.len`; a module
   under two roots; `len context` lists the roots.
@@ -304,6 +322,8 @@ Rejected, each with one diagnostic, under `examples/reject/`:
 | a public relation over a private type | a private type in a public signature |
 | an import after a declaration | imports come first |
 | `private import m` | an import is already private |
+| a `.len` file with no `module` line | the line to write |
+| `module a.b` in a file whose path gives `a.c` | both names |
 
 ## Open Questions
 
@@ -318,10 +338,12 @@ Rejected, each with one diagnostic, under `examples/reject/`:
   (`m.Outer.Inner`), or is only the outer goal importable?
 - Should `len check` warn about an import that binds nothing the module uses?
   That is a lint ([[LEN-0015]]).
-- Is the missing `module` line right, or should a `.len` file be allowed to
-  carry one as an optional check?
+- A card's module may later be read from a file LEN writes, such as an
+  extracted `.len` copy. Does that copy carry a `module` line?
 
 ## Changelog
 
+- 2026-11-30: a `.len` file states its name with `module`, as in HQL; only a
+  card's cells do not. The first draft had no `module` line at all.
 - 2026-11-30: drafted. Replaces "Modules, imports and visibility" in
   [[LEN-0003]].

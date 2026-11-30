@@ -42,7 +42,8 @@ order a reader needs it, and points at the proposal that holds each decision.
 11. **Modules are HQL's.** A `.len` file under a module root is a module named
     by its path, `mod.len` names its folder, and a card's `len#eval` cells are
     that card's module. `import` and `from` bind as in HQL, everything is
-    public unless `private`, and no source states its own name
+    public unless `private`. A `.len` file opens with `module a.b`; a card
+    does not
     ([[LEN-0016]]).
 
 Two things were tried and withdrawn: renaming every verb to a noun
