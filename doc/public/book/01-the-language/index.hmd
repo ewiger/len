@@ -4,25 +4,36 @@ This chapter describes the language as built. Every program in it was
 checked, and where a program is planned or applied, the output shown is what
 `len` printed.
 
-A LEN program says four kinds of thing and asks one, and the language keeps
-them apart.
+A LEN program takes three positions on what it states, and the language
+keeps them apart.
 
-| It says | With | Mood |
+| It says | With | The proposition is |
 | --- | --- | --- |
-| what exists and what is asserted | `type` `const` `rel` `fn` `fact` | asserted: it is so |
-| how more follows from that | `rule` | governs derivation |
-| what is put forward | `claim` | open: somebody said it |
-| what is wanted | `goal` | desired, and has not happened |
-| what is asked | `?-` | answered, and not kept |
+| what exists and what is asserted | `type` `const` `rel` `fn` `fact` | given: it is so |
+| what is put forward | `claim` | proposed: open until something settles it |
+| what is wanted | `goal` | sought: requested, and has not happened |
 
-A Prolog program has the first two and the last: facts and rules that are
-in force, and a query at the prompt. LEN has those, and `len check` answers
-the query. What LEN adds is the middle of the table. A claim is a sentence
-with a name and nothing more: it is in the file and not in force. It becomes
-a premise only where a resolver says it assumes it, and it becomes a result
-only when a goal asks and a backend answers. A rule and a claim may state
-the very same formula. They are still two declarations, because a rule is
-for deriving with and a claim is for judging, and the keyword says which.
+Two more words take no position at all.
+
+| It does | With | So it is |
+| --- | --- | --- |
+| says how more follows from what is given | `rule` | an inference principle: applied, or not |
+| asks what follows | `?-` | answered, and not kept |
+
+A rule is something else than a fact, a claim or a goal. Those three are
+about a proposition: it is given, it is proposed, it is sought. A rule is
+about the step from one proposition to another. It is neither true nor open
+nor wanted, and the only question about it is who applies it. A query
+applies every rule in scope. A resolver applies the rules it selects.
+
+A Prolog program has facts and rules that are in force, and a query at the
+prompt. LEN has those, and `len check` answers the query. What LEN adds is
+the claim and the goal. A claim is a sentence with a name and nothing more:
+it is in the file and not in force. It becomes a premise only where a
+resolver says it assumes it, and it becomes a result only when a goal asks
+and a backend answers. A rule and a claim may be written with the very same
+formula. They are still two declarations, because a rule is for deriving
+with and a claim is for judging, and the keyword says which.
 
 ## Two levels
 

@@ -37,9 +37,10 @@ asks a question about each that Prolog does not ask.
 | a query | answered by whom, from what? | a `?-` query at the ontology level, answered from the facts and rules in scope; and a `goal`, routed to a resolver that names a backend, its premises and its rules |
 | `true.` | and tomorrow? | a record with the outcome, the proof and a digest of every input |
 
-In Prolog a rule in the file is the law of the file. In LEN a rule is
-declared, with a name and an identity of its own, and declaring it applies
-it nowhere. A query at the ontology level applies the rules in scope. A
+In Prolog a rule in the file is the law of the file. In LEN a rule is an
+inference principle, declared with a name and an identity of its own. It is
+not a statement that is true or open: it is a way of getting from statements
+to statements, and what matters is who applies it. A query at the ontology level applies the rules in scope. A
 resolver applies only the rules it selects, so two resolvers may read one
 file and select different rules, and each result says which. What is put up
 for judgment is a `claim`: nobody has to believe it until work settles it.

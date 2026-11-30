@@ -4,8 +4,9 @@ This card describes the language as built. Every program in it was checked
 with `len check`, and the output shown is what `len` printed.
 
 So far every statement has been about named things: Ada, the readers. A rule
-is a statement about all things of a kind, and it says how new statements
-follow from the ones we have. A query asks what follows. Both are still L0:
+is not one more statement. It is an inference principle: it ranges over all
+things of a kind, and it says how new statements follow from the ones we
+have. A query asks what follows. Both are still L0:
 `len check --ontology-only` reads the rules and answers the queries.
 
 ## The rule everyone knows
@@ -208,7 +209,8 @@ claim AncestryTransitive {
 
 It has the shape of a rule and it is not one. Nobody proposes to derive
 ancestors with it. The question is whether it already follows from `Direct`
-and `Through`, and a sentence whose truth is in question is a claim. In
+and `Through`, and a sentence whose truth is in question is a claim. A rule
+has no truth in question: it is applied, or it is not. In
 Prolog you could add that clause, and you would have changed the program.
 You could not ask whether it was already true. Claims are L1 and belong to
 the [[goals-and-resolvers|next card]], and this one needs a proof by
@@ -217,7 +219,7 @@ induction, which is work for Lean and the subject of
 
 ## One body, one proposition
 
-A rule states one proposition. Two lines in a body are not an implicit
+The body of a rule is one proposition. Two lines in a body are not an implicit
 conjunction, and the checker says how to write what was meant:
 
 ```len
@@ -251,7 +253,7 @@ reject/quantifier-two-parts.len:9:9: error[LEN-CLAIM-001]: a quantified body is 
 
 | Word | Says | In Prolog |
 | --- | --- | --- |
-| `rule` | this is a way of deriving, under a name | `Head :- Body.` |
+| `rule` | this is how more follows, under a name: an inference principle, not a statement | `Head :- Body.` |
 | `forall x: T { … }` | for every thing of this type | a capital letter |
 | `exists x: T { … }` | for at least one | nothing |
 | `and` `or` `not` `implies` | the connectives, in that order of binding | `,` `;` and `:-` |
