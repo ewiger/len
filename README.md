@@ -185,4 +185,4 @@ its documentation are on the `archive/main` branch.
 
 ## License
 
-[MIT](LICENSE), the same as HQL.
+[MIT](LICENSE)
