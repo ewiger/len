@@ -1,11 +1,29 @@
 # Relational L1 experiment
 
-The branch implements the central hypothesis in a finite, executable fragment:
-**L0 supplies vocabulary; L1 composes, derives and requests relations.**
-[LEN-0017](../../proposals/LEN-0017/index.hmd) specifies the new grammar and
-runtime contract. This is a breaking replacement of the earlier L1 grammar.
-The [L0 assessment](assessment.md) remains the historical measurement of the
-preceding experiment; this report updates its rule, scope and execution gaps.
+The branch implements the central hypothesis in an executable fragment:
+**L0 supplies vocabulary; L1 composes it into propositions and requests
+them; extensions implement the vocabulary natively.**
+[LEN-0017](../../proposals/LEN-0017/index.hmd) specifies forms, scopes, goals
+and configured resolution.
+[LEN-0018](../../proposals/LEN-0018/index.hmd) removes `rule`, introduces
+compound claims and adds extensions with a Lean backend. Both are breaking
+replacements of the earlier L1 grammar. The [L0 assessment](assessment.md)
+remains the historical measurement of the preceding experiment.
+
+## Keywords
+
+| Level | Keywords |
+| --- | --- |
+| L0 ontology | `type`, `rel`, `fn`, `const`, `decl`, `claim`, `fact` |
+| L1 mechanisms | `form`, `goal` |
+| Modules | `module`, `import` (`from`, `as`, `except`), `private`; `internal` reserved as in HQL |
+| Proposition syntax | `and`, `or`, `not`, `implies`, `forall`, `exists` |
+
+Every keyword of the earlier grammar (`formal`, `define`, `context`,
+`method`, `evidence`, `model`, `policy`, `card`, `implement`, `interpret`,
+`prove`, `disprove`, `evaluate`, `justify`, `conclude`, `needs`, `assume`,
+`rule`) is an ordinary name now. `query` and context-specific `use` were
+never reintroduced.
 
 ## Measured outcomes
 
@@ -13,86 +31,88 @@ preceding experiment; this report updates its rule, scope and execution gaps.
 | --- | --- | --- |
 | Named forms | Words such as `prove`, `verify`, `interpret`, `context` and `method` are ordinary names; forms can reorder parameters and use call notation | `old_domain_words_are_ordinary_vocabulary`, `forms_can_use_call_syntax_without_declaring_another_relation` |
 | Scoped forms | Any positions can be fixed in a header; rows fill remaining typed arguments | `scope_binds_any_positions_and_only_fact_asserts` |
-| Rules | Explicitly typed, positive clauses execute through the existing Horn engine; scoped forms also work in premises | `typed_rules_compute_closure_and_claims_do_not_supply_premises`, `scoped_rules_and_conjunctive_goals_execute` |
-| Relational goals | Ground atoms, named ground claims and conjunctions resolve without specialized verbs | ancestry lifecycle and relational tests |
-| Configured resolution | Typed resolver/method/adapter objects select execution; TOML and inline declarations yield identical inputs | `toml_and_inline_resolver_objects_produce_identical_inputs_and_results` |
-| Native representations | Typed string contents reach the Horn parser as programs and queries | `native_program_and_query_are_consumed_as_typed_representation_contents` |
-| Knowledge transfer | Both checking and faithfulness must be explicit selected premises; removing either prevents transfer | `tests/knowledge.rs` |
-| Imports and visibility | Rules, forms, objects and claims retain identities through aliases; private forms remain unavailable | relational import/visibility tests |
-| Lifecycle | Plan is read-only; apply records artifacts; unchanged runs stay cached; premise changes invalidate affected runs; edited/deleted records remain protected | `tests/lifecycle.rs` |
-
-The implementation and assertions are in [tests/relational.rs](../../../tests/relational.rs),
-[tests/lifecycle.rs](../../../tests/lifecycle.rs) and
-[tests/knowledge.rs](../../../tests/knowledge.rs). The corpus includes negative
-examples for obsolete syntax, unsafe variables, scoped argument types,
-non-ground goals and declaration collisions. Positive snapshots cannot be
-blessed while their source has errors.
+| Compound claims | Connectives, quantifiers and function application are typed; precedence is `not`, `and`, `or`, `implies`; parameters close universally | `compound_claims_are_typed_and_horn_reads_only_clauses`, `functions_apply_inside_propositions_only` |
+| Rules as assumed claims | A Horn-shaped claim is a premise only of a resolver that assumes it; an unsafe one is not runnable under `horn` | `assumed_claims_compute_closure_and_unassumed_claims_supply_nothing` |
+| Goals over claims | A claim's name stands for its proposition, so `not C` requests a refutation | `goals_compose_claims_as_propositions` |
+| Configured resolution | Typed resolver/backend objects select execution; TOML and inline declarations yield identical inputs | `toml_and_inline_resolver_objects_produce_identical_inputs_and_results` |
+| Extension allow-list | An extension named in the ontology but not in `.len/config.toml` is never read | `opaque_resolvers_and_unconfigured_extensions_do_not_execute`, `an_extension_the_project_does_not_allow_is_never_read` |
+| Bindings | An unbound symbol makes a goal not runnable, naming the symbol; a binding to a missing declaration is an error of `len extensions` | `a_missing_binding_makes_a_goal_not_runnable`, `len_extensions_lists_bindings_and_rejects_ones_the_module_lacks` |
+| Lean | Three interval goals translate, are proved by Lean with no axioms, are cached, and rerun when a proof changes; a rejected proof is unsatisfied; `sorry` is inconclusive | `claims_are_translated_proved_cached_and_rechecked_when_a_proof_changes` |
+| Horn extensions | Extension programs supply clauses, and bindings rename relations to native predicates | `assumed_claims_and_extension_programs_derive_the_goal` |
+| Knowledge transfer | Both checking and faithfulness must be explicit selected premises | `tests/knowledge.rs` |
+| Documentation | `///` above a declaration documents it; `len check` and `len extensions` show it | `doc_comments_attach_to_the_declaration_below` |
+| Lifecycle | Plan is read-only; apply records artifacts; unchanged runs stay cached; premise changes invalidate affected runs | `tests/lifecycle.rs` |
 
 ## A complete runnable example
 
-[contexts.len](../../../examples/formal/contexts.len) gives one vocabulary three
-resolver configurations. `Family` selects facts and two typed ancestry rules;
-`Bare` selects neither; `FamilyFol` requests an unavailable adapter. Planning
-reports two Horn runs and one non-runnable request. Applying produces one
-satisfied and one unsatisfied result, without asserting the claim body.
+[interval.len](../../../examples/mathematics/interval.len) declares intervals
+and three claims, and says nothing about implementation.
+[investigation.len](../../../examples/mathematics/investigation.len) composes
+it with a `lean` backend, a context and the `intervals` extension.
+[The extension](../../../examples/extensions/intervals/extension.toml) binds
+seven declarations to Lean and supplies three proofs. Planning lists three
+Lean runs. Applying proves `SubsetPreservesMembership`, refutes
+`OverlappingIntervals` by proving its negation, and proves `BoundsOrdered`,
+which applies the functions `lower` and `upper`. None of the claims is
+implemented in the extension: each is translated through the bindings.
 
-The standard library is compiled through ordinary imports and is bundled into
-the binary. No project copies of `std` are required. To try the example in a
-fresh directory, copy it to `formal/contexts.len`, run `len init`, then run
-`len plan` and `len apply --yes`.
+```text
+$ len extensions
+intervals  0.1.0  backend lean  extensions/intervals
+  mathematics.interval: 7 of 7 declarations bound
+    relation  contains    Intervals.contains
+                          // A point lies within the interval, bounds included.
+```
 
-Native definitions and propositions now use `k.Representation` objects with
-`language` and `source` fields, attached through `r.program` and `r.query`.
-The migrated ancestry, layering, sorting and typestate examples preserve their
-native expressions as data. Universal theorems, denials and Rust signatures
-remain non-runnable with the installed ground Horn adapter. Merely accepting
-their strings is not verification.
+[contexts.len](../../../examples/formal/contexts.len) is the Horn example.
+`Family` assumes two ancestry claims and selects the parent facts, `Bare`
+assumes nothing, and `FamilyFol` names a backend this build lacks. Planning
+reports two Horn runs and one non-runnable request.
 
 ## Expressibility versus computation
 
-The vocabulary can describe methods, proof validity, contextual truth,
-translation or implementation guidance. This does not decide those claims or
-execute the named methods. The current evaluator computes a finite positive
-Horn fixed point over named objects. It cannot search for a new witness,
-construct a program, decide arbitrary first-order propositions or establish
-that an interpretation is faithful.
+The vocabulary can describe methods, proof validity, contextual truth or
+implementation. That does not decide those claims. `horn` computes a finite
+positive Horn fixed point. `lean` checks a supplied proof and finds none
+itself. A proof establishes the proposition under the extension's
+definitions; whether those definitions are faithful to the ontology is a
+separate claim, which LEN can state and does not check.
 
-Scoped syntax only supplies arguments. It does not select a logic, install
-premises, establish facts, execute a method or bind unknown output objects.
-All row applications are type checked after matching. A scoped `fact` asserts
-its rows; the same scope in a `goal` requests them. Nested and composite form
-macros are explicitly rejected in this experiment.
+Results are goal records with artifacts and provenance. A Lean artifact is
+the generated theorem with Lean's version and its axiom report. Records are
+not new facts and not `Judgment` objects.
 
-Only `horn` / `derive` executes. Unknown adapter names are allowed as
-configuration data and reported by planning. Native query mappings are
-explicit author-supplied interpretations; successful native execution does
-not independently prove their correspondence to the requested relation.
+## Evolution III backlog
 
-Results are goal records with evidence and provenance. They are not new LEN
-facts or automatically constructed `Judgment` objects. Automatic judgment
-construction and cross-goal result reuse remain separate runtime experiments.
-No old `conclude` behavior silently assigns Boolean truth.
-
-`decl` has a concrete role here: it supplies the resolver, method, adapter,
-context and representation contents the runtime consumes. `const` provides
-identity only and cannot substitute for those contents. Additional language
-implementation hints can use user-defined schemas, but no consumer or special
-grammar for them is claimed.
+| Item | State |
+| --- | --- |
+| Remove `formal` | done |
+| Review legacy keywords | done: the keyword table above |
+| Module signature | done in part: `len extensions` lists a module's public declarations with kind and docs; a separate signature export is open |
+| Extension manifest | done: `extension.toml` |
+| Extension discovery | done in part: local directories allowed by `.len/config.toml`; registries and versions open |
+| Function binding | done for Lean (translation); Rust invocation open, it needs value terms |
+| Relation binding | done for Lean and Horn |
+| Lean extension | done |
+| Compound claims | done |
+| Goal resolution | done: typed propositions submitted to the selected backend |
+| Context selection | done in part: several resolvers can use different extensions for one module; comparing their results is open |
+| Composition configuration | decided: a composition is an ordinary LEN module; no separate file format yet |
+| Documentation comments | done: `///`, as in HQL |
+| Introspection | done for the CLI (`len extensions`); LSP open |
+| Truth interoperability | done in part: axioms and `sorry` are recorded; truth-value mapping open |
+| Knowledge feedback | open: records are not yet judgments |
+| Relational forms | done in part (LEN-0017); composite forms open |
 
 ## Boundaries intentionally retained
 
-- Claims still name one atom. Goals and rule premises support conjunction.
-- Rule variables are explicit and must occur in a premise. No existential
-  goals, unknown outputs, negation, function application or general quantifiers.
-- Scoped forms have one row pattern and one scope level. No composite expansion
-  or declaration-producing macro.
-- The resolver's method, adapter and context are supplied by named object
-  references. Arbitrary embedded records remain legal L0 data but are not
-  interpreted as runtime object identities.
-- No task dependency scheduler, remote process adapter, HMD code-cell loader,
-  resource fetching, or empirical evidence weighing has been added.
-- Goal records replace active claim-record generation. Historical records
-  remain readable; they are not implicitly migrated or deleted.
+- A claim names one proposition. Facts are atoms over names; asserting a
+  function application needs term equality, which LEN does not have.
+- There are no literals in propositions, and no output-bearing goals.
+- A scoped form has one row pattern and one scope level.
+- An extension is a local directory. No package registry, version
+  requirement or lock exists yet.
+- No Rust backend: it would load a cdylib as HQL's packages do.
 
 ## Validation
 
@@ -100,12 +120,10 @@ grammar for them is claimed.
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo package --allow-dirty
 ```
 
-Validation on 2026-11-30: 103 tests passed, including the corpus and lifecycle;
-formatting and Clippy passed; the crate packaged and verified offline; the
-strict MkDocs build passed. The README example was also checked, planned,
-applied successfully and applied again with no changes in a fresh project.
-No completeness or universal decidability claim follows from these finite
-experiments.
+Validation on 2026-11-30: 110 tests passed, including the corpus, the
+lifecycle and the Lean runs against Lean 4.36.0; formatting and Clippy
+passed. The README example was checked, planned, applied and planned again
+with no changes in a fresh project. No completeness or decidability claim
+follows from these finite experiments.

@@ -1,4 +1,0 @@
-module reject.rule_unbound_variable
-type T
-rel p(x:T)
-rule R(x:T,y:T) { p(x) implies p(y) }

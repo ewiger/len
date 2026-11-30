@@ -1,5 +1,5 @@
 //! The elaborated program: the declarations and canonical atoms of the
-//! ontology level, plus typed relational rules and requests.
+//! ontology level, plus the compound propositions and requests of L1.
 
 pub mod backend;
 pub mod digest;
@@ -7,7 +7,7 @@ pub mod resolution;
 
 use std::fmt;
 
-pub use crate::syntax::{Body, Diagnostic, Level, Pos, Severity, Verbatim};
+pub use crate::syntax::{Diagnostic, Level, Pos, Severity};
 
 /// The type of a parameter or of an argument.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,7 +17,6 @@ pub enum Type {
     ClaimRef,
     /// Identity of a type declaration, without a universe or subtype relation.
     TypeRef,
-    RuleRef,
     GoalRef,
     RelationRef,
     String,
@@ -35,7 +34,6 @@ impl fmt::Display for Type {
             Type::Named(name) => f.write_str(name),
             Type::ClaimRef => f.write_str("ClaimRef"),
             Type::TypeRef => f.write_str("TypeRef"),
-            Type::RuleRef => f.write_str("RuleRef"),
             Type::GoalRef => f.write_str("GoalRef"),
             Type::RelationRef => f.write_str("RelationRef"),
             Type::String => f.write_str("String"),
@@ -160,13 +158,237 @@ impl Relation {
     }
 }
 
+/// An argument of a proposition: a bound variable, a declaration's
+/// identity, or a function applied to arguments (L1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Term {
+    Var(String),
+    Const(String),
+    Apply(String, Vec<Term>),
+}
+
+impl fmt::Display for Term {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Term::Var(name) | Term::Const(name) => f.write_str(name),
+            Term::Apply(function, args) => write!(f, "{function}({})", join(args)),
+        }
+    }
+}
+
+/// A relation applied to terms in signature order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Application {
+    pub relation: String,
+    pub args: Vec<Term>,
+}
+
+impl Application {
+    /// The application as an L0 atom, when every argument is a name.
+    pub fn atom(&self) -> Option<Atom> {
+        let args = self
+            .args
+            .iter()
+            .map(|term| match term {
+                Term::Var(name) | Term::Const(name) => Some(name.clone()),
+                Term::Apply(..) => None,
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(Atom {
+            relation: self.relation.clone(),
+            args,
+        })
+    }
+}
+
+impl From<&Atom> for Application {
+    /// Reads an atom whose arguments are all identities.
+    fn from(atom: &Atom) -> Self {
+        Application {
+            relation: atom.relation.clone(),
+            args: atom.args.iter().cloned().map(Term::Const).collect(),
+        }
+    }
+}
+
+impl fmt::Display for Application {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}({})", self.relation, join(&self.args))
+    }
+}
+
+/// A proposition over the vocabulary. An L0 claim is one atom; L1 composes
+/// atoms with connectives and quantifiers. A proposition names its question;
+/// it asserts nothing and selects no method.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Prop {
+    Atom(Application),
+    Not(Box<Prop>),
+    And(Vec<Prop>),
+    Or(Vec<Prop>),
+    Implies(Box<Prop>, Box<Prop>),
+    Forall(Vec<(String, Type)>, Box<Prop>),
+    Exists(Vec<(String, Type)>, Box<Prop>),
+}
+
+impl Prop {
+    /// Every relation the proposition applies, in order of first use.
+    pub fn relations(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        self.visit(&mut |app| {
+            if !found.contains(&app.relation) {
+                found.push(app.relation.clone());
+            }
+        });
+        found
+    }
+
+    /// Calls `f` on every application, left to right.
+    pub fn visit(&self, f: &mut dyn FnMut(&Application)) {
+        match self {
+            Prop::Atom(app) => f(app),
+            Prop::Not(inner) | Prop::Forall(_, inner) | Prop::Exists(_, inner) => inner.visit(f),
+            Prop::And(parts) | Prop::Or(parts) => parts.iter().for_each(|p| p.visit(f)),
+            Prop::Implies(a, b) => {
+                a.visit(f);
+                b.visit(f);
+            }
+        }
+    }
+
+    /// The ground atoms of a conjunction of ground atoms, which is what a
+    /// finite relational resolver answers.
+    pub fn ground_atoms(&self) -> Option<Vec<Atom>> {
+        match self {
+            Prop::Atom(app) => {
+                let atom = app.atom()?;
+                app.args
+                    .iter()
+                    .all(|t| matches!(t, Term::Const(_)))
+                    .then(|| vec![atom])
+            }
+            Prop::And(parts) => {
+                let mut atoms = Vec::new();
+                for part in parts {
+                    atoms.extend(part.ground_atoms()?);
+                }
+                Some(atoms)
+            }
+            _ => None,
+        }
+    }
+
+    /// The proposition as an importer names it: every identity declared in
+    /// the module at `path` gains that path; bound variables do not.
+    pub fn qualified(&self, path: &str) -> Prop {
+        fn id(path: &str, name: &str) -> String {
+            if name.contains('.') {
+                name.to_string()
+            } else {
+                format!("{path}.{name}")
+            }
+        }
+        fn ty(path: &str, t: &Type) -> Type {
+            match t {
+                Type::Named(name) => Type::Named(id(path, name)),
+                Type::Rel(args) => Type::Rel(args.iter().map(|a| ty(path, a)).collect()),
+                Type::Fn(args, result) => Type::Fn(
+                    args.iter().map(|a| ty(path, a)).collect(),
+                    Box::new(ty(path, result)),
+                ),
+                other => other.clone(),
+            }
+        }
+        fn term(path: &str, t: &Term) -> Term {
+            match t {
+                Term::Var(name) => Term::Var(name.clone()),
+                Term::Const(name) => Term::Const(id(path, name)),
+                Term::Apply(f, args) => {
+                    Term::Apply(id(path, f), args.iter().map(|a| term(path, a)).collect())
+                }
+            }
+        }
+        let vars = |vars: &[(String, Type)]| {
+            vars.iter()
+                .map(|(n, t)| (n.clone(), ty(path, t)))
+                .collect::<Vec<_>>()
+        };
+        match self {
+            Prop::Atom(app) => Prop::Atom(Application {
+                relation: id(path, &app.relation),
+                args: app.args.iter().map(|a| term(path, a)).collect(),
+            }),
+            Prop::Not(inner) => Prop::Not(Box::new(inner.qualified(path))),
+            Prop::And(parts) => Prop::And(parts.iter().map(|p| p.qualified(path)).collect()),
+            Prop::Or(parts) => Prop::Or(parts.iter().map(|p| p.qualified(path)).collect()),
+            Prop::Implies(a, b) => {
+                Prop::Implies(Box::new(a.qualified(path)), Box::new(b.qualified(path)))
+            }
+            Prop::Forall(vs, body) => Prop::Forall(vars(vs), Box::new(body.qualified(path))),
+            Prop::Exists(vs, body) => Prop::Exists(vars(vs), Box::new(body.qualified(path))),
+        }
+    }
+
+    /// The universal closure over the given parameters.
+    pub fn closed(self, params: &[(String, Type)]) -> Prop {
+        if params.is_empty() {
+            self
+        } else {
+            Prop::Forall(params.to_vec(), Box::new(self))
+        }
+    }
+}
+
+impl fmt::Display for Prop {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fn binders(vars: &[(String, Type)]) -> String {
+            vars.iter()
+                .map(|(name, ty)| format!("{name}: {ty}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+        fn part(prop: &Prop) -> String {
+            match prop {
+                Prop::Atom(_) | Prop::Not(_) | Prop::Forall(..) | Prop::Exists(..) => {
+                    prop.to_string()
+                }
+                _ => format!("({prop})"),
+            }
+        }
+        match self {
+            Prop::Atom(app) => write!(f, "{app}"),
+            Prop::Not(inner) => write!(f, "not {}", part(inner)),
+            Prop::And(parts) => {
+                f.write_str(&parts.iter().map(part).collect::<Vec<_>>().join(" and "))
+            }
+            Prop::Or(parts) => {
+                f.write_str(&parts.iter().map(part).collect::<Vec<_>>().join(" or "))
+            }
+            Prop::Implies(a, b) => write!(f, "{} implies {}", part(a), part(b)),
+            Prop::Forall(vars, body) => write!(f, "forall {} {{ {body} }}", binders(vars)),
+            Prop::Exists(vars, body) => write!(f, "exists {} {{ {body} }}", binders(vars)),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Claim {
     pub name: String,
     pub params: Vec<(String, Type)>,
-    /// `None` when the body did not elaborate.
+    /// The single atom of an L0 claim; `None` for a compound proposition or
+    /// a body that did not elaborate.
     pub atom: Option<Atom>,
+    /// The body, without the closure over `params`. `None` when it did not
+    /// elaborate.
+    pub prop: Option<Prop>,
     pub private: bool,
+}
+
+impl Claim {
+    /// The proposition the claim names: its body, closed over its parameters.
+    pub fn proposition(&self) -> Option<Prop> {
+        self.prop.clone().map(|p| p.closed(&self.params))
+    }
 }
 
 /// An uninterpreted mapping. Function application is deliberately not an L0 atom.
@@ -224,25 +446,76 @@ pub struct Module {
     pub functions: Vec<Function>,
     pub facts: Vec<Atom>,
     pub claims: Vec<Claim>,
-    pub rules: Vec<Rule>,
     pub requests: Vec<Request>,
+    /// Doc comments, by the name of the declaration they document.
+    pub docs: std::collections::BTreeMap<String, String>,
     /// Checked dependencies retained for resolver object/rule lookup. Imports
     /// do not re-export these names into the source language.
     pub dependencies: Vec<Module>,
 }
 
+/// A definite Horn clause read from an assumed claim of the form
+/// `forall xs { p1 and ... implies q }`. It is not syntax: a resolver
+/// derives it from a claim it selects as a premise.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
+    /// The identity of the claim it was read from.
     pub name: String,
     pub params: Vec<(String, Type)>,
     pub body: Vec<Atom>,
     pub head: Atom,
-    pub private: bool,
 }
 
+impl Rule {
+    /// The clause a claim's proposition denotes, or why it is not one.
+    pub fn from_claim(name: &str, prop: &Prop) -> Result<Rule, String> {
+        let (params, body) = match prop {
+            Prop::Forall(params, body) => (params.clone(), body.as_ref()),
+            other => (Vec::new(), other),
+        };
+        let atom = |p: &Prop| match p {
+            Prop::Atom(app) => app.atom().ok_or_else(|| {
+                format!("claim `{name}` applies a function, which a Horn clause cannot")
+            }),
+            _ => Err(format!(
+                "claim `{name}` is not a Horn clause: write `forall xs {{ p and q implies r }}`"
+            )),
+        };
+        let (premises, head) = match body {
+            Prop::Implies(premises, head) => {
+                let premises = match premises.as_ref() {
+                    Prop::And(parts) => parts.iter().map(atom).collect::<Result<Vec<_>, _>>()?,
+                    single => vec![atom(single)?],
+                };
+                (premises, atom(head)?)
+            }
+            single => (Vec::new(), atom(single)?),
+        };
+        if let Some((var, _)) = params
+            .iter()
+            .find(|(var, _)| !premises.iter().any(|a| a.args.contains(var)))
+        {
+            return Err(format!(
+                "claim `{name}` is not range-restricted: `{var}` occurs in no premise"
+            ));
+        }
+        Ok(Rule {
+            name: name.to_string(),
+            params,
+            body: premises,
+            head,
+        })
+    }
+}
+
+/// A goal after elaboration: the proposition it requests.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
     pub name: String,
+    /// The requested proposition, with named claims replaced by theirs.
+    pub prop: Prop,
+    /// The ground atoms, when the proposition is a conjunction of them.
     pub atoms: Vec<Atom>,
+    /// The claim requested, when the goal requests exactly one.
     pub claim: Option<String>,
 }

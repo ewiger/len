@@ -19,7 +19,6 @@
         "relation": "located(person: modules.Person, place: modules.places.Place)"
       }
     ],
-    "rules": [],
     "types": []
   },
   "module": "modules.inquiry",

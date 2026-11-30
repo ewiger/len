@@ -9,7 +9,7 @@ use len::elaborator::check_file;
 
 mod cli;
 
-use cli::{apply, context, modules, plan};
+use cli::{apply, context, extensions, modules, plan};
 
 use modules::{module_path, FileLoader};
 use serde_json::{json, Map, Value};
@@ -76,6 +76,8 @@ enum Command {
     Init,
     /// Show the project, vault, level and targets in force.
     Context,
+    /// List the extensions the project allows and what each binds.
+    Extensions,
 }
 
 impl Command {
@@ -90,6 +92,7 @@ impl Command {
             Command::Import { .. } => "import",
             Command::Init => "init",
             Command::Context => "context",
+            Command::Extensions => "extensions",
         }
     }
 }
@@ -116,6 +119,7 @@ fn main() -> ExitCode {
     match &cli.command {
         Command::Check { paths } => run_check(paths, level, json),
         Command::Context => context::run(level, json),
+        Command::Extensions => extensions::run(json),
         // These exist only to do what an ontology-only run forbids.
         Command::Plan { .. } | Command::Apply { .. } | Command::Import { .. }
             if level == Level::OntologyOnly =>
@@ -169,7 +173,17 @@ fn takes_a_value(option: &str) -> bool {
 
 fn is_command(word: &str) -> bool {
     [
-        "check", "lint", "render", "fmt", "plan", "apply", "import", "init", "context", "help",
+        "check",
+        "lint",
+        "render",
+        "fmt",
+        "plan",
+        "apply",
+        "import",
+        "init",
+        "context",
+        "extensions",
+        "help",
     ]
     .contains(&word)
 }
@@ -329,8 +343,8 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
         .claims
         .iter()
         .map(|claim| {
-            let atom = claim.atom.as_ref().map(ToString::to_string);
-            (claim.name.clone(), json!(atom))
+            let prop = claim.proposition().as_ref().map(ToString::to_string);
+            (claim.name.clone(), json!(prop))
         })
         .collect();
     let mut result = json!({
@@ -344,14 +358,8 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
             "relations": relations,
             "facts": module.facts.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "claims": claims,
-            "rules": module.rules.iter().map(|r| json!({
-                "name": r.name,
-                "parameters": r.params.iter().map(|(n,t)| (n.clone(), t.to_string())).collect::<std::collections::BTreeMap<_,_>>(),
-                "premises": r.body.iter().map(ToString::to_string).collect::<Vec<_>>(),
-                "conclusion": r.head.to_string(),
-            })).collect::<Vec<_>>(),
             "goals": module.requests.iter().map(|r| json!({ "name": r.name, "claim": r.claim,
-                "expressions": r.atoms.iter().map(ToString::to_string).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+                "proposition": r.prop.to_string() })).collect::<Vec<_>>(),
         },
     });
     if !module.functions.is_empty() {
@@ -362,6 +370,9 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
                 json!({ "name": function.name, "signature": function.signature().to_string() })
             })
             .collect::<Vec<_>>());
+    }
+    if !module.docs.is_empty() {
+        result["elaborated"]["docs"] = json!(module.docs);
     }
     if !module.objects.is_empty() {
         result["elaborated"]["objects"] = json!(module

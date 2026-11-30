@@ -15,10 +15,8 @@
     "goals": [
       {
         "claim": "VanDerWaalsBetter",
-        "expressions": [
-          "better_predicts(VanDerWaals, IdealGas)"
-        ],
-        "name": "PredictionsCompared"
+        "name": "PredictionsCompared",
+        "proposition": "better_predicts(VanDerWaals, IdealGas)"
       }
     ],
     "objects": [
@@ -75,7 +73,6 @@
         "relation": "better_predicts(a: PhysicalModel, b: PhysicalModel)"
       }
     ],
-    "rules": [],
     "types": [
       "PhysicalModel",
       "ExperimentalDomain"

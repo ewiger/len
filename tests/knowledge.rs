@@ -106,7 +106,7 @@ fn function_signatures_are_checked_without_implementations() {
         ("private type A\nfn f() -> A", "LEN-VIS-001"),
         (
             "type A\nconst a: A\nfn f(x: A) -> A\nrel p(x: A)\nfact p(f(a))",
-            "LEN-NAME-001",
+            "LEN-SPEC-001",
         ),
     ] {
         rejects(source, rule);
@@ -333,7 +333,12 @@ fn proof_transfer_requires_both_checking_and_faithfulness_premises() {
             &NoImports,
         );
         assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
-        let inputs = Inputs::for_goal(&result.module, "TransferReview").unwrap();
+        let inputs = Inputs::for_goal(
+            &result.module,
+            "TransferReview",
+            &len::extension::NoExtensions,
+        )
+        .unwrap();
         assert!(!inputs.facts.iter().any(|f| f.relation == "proposition"));
         let result = len::horn::HornBackend.run(&inputs).unwrap();
         assert_eq!(result.outcome, outcome);

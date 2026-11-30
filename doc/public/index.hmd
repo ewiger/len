@@ -48,20 +48,21 @@ each part reaches.
     fact parent(Bob, Carol)
     claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-    rule Direct(x: Person, y: Person) {
-        parent(x, y) implies ancestor(x, y)
+    claim Direct {
+        forall x, y: Person { parent(x, y) implies ancestor(x, y) }
     }
-    rule Transitive(x: Person, y: Person, z: Person) {
-        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    claim Transitive {
+        forall x, y, z: Person {
+            parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+        }
     }
 
-    decl Horn: k.Adapter { name: "horn" }
-    decl Derive: k.Method { adapter: Horn operation: "derive" }
+    decl Horn: r.Backend { name: "horn" }
     decl World: k.Context { description: "Family relationships" }
-    decl Family: r.Resolver { method: Derive context: World }
+    decl Family: r.Resolver { backend: Horn context: World }
     fact r.premises(Family, parent)
-    fact r.uses_rule(Family, Direct)
-    fact r.uses_rule(Family, Transitive)
+    fact r.assumes(Family, Direct)
+    fact r.assumes(Family, Transitive)
     fact r.handles(Family, ancestor)
 
     goal AncestryOfCarol { AliceAncestorOfCarol }

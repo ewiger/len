@@ -140,7 +140,7 @@ fn one_claim_from_its_statement_to_a_record() {
         written["len"]["resource"],
         "goal/formal.contexts.FamilyReview"
     );
-    assert_eq!(written["atom"], "ancestor(Alice, Carol)");
+    assert_eq!(written["proposition"], "ancestor(Alice, Carol)");
     assert_eq!(written["results"][0]["obligation"], PROVE_FAMILY);
     assert_eq!(written["results"][0]["outcome"], "satisfied");
     assert_eq!(written["results"][0]["resolver"], "Family");

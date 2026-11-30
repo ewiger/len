@@ -1,5 +1,6 @@
 check:
   status: error
   diagnostics:
-    - rule: LEN-GOAL-001
+    - rule: LEN-CLAIM-001
       severity: error
+      line: 9

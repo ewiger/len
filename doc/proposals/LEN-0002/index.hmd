@@ -84,9 +84,9 @@ flowchart TB
 - L1 MUST NOT reinterpret an L0 `fact` or `claim` implicitly. A claim acquires
   formal meaning only through an explicit `formal` declaration in a named
   context ([[LEN-0005]]).
-- Whether `rule` belongs to L0, and what it means, is open ([[LEN-0003]]).
-  Until it is decided, `rule` is a reserved keyword at both levels and is
-  reported as not yet specified, so that either decision breaks no program.
+- [[LEN-0018]] closes the question of `rule`: it is not a keyword. A rule is
+  a claim whose proposition is a universally quantified implication, and it
+  is a premise only of a resolver that assumes it.
 
 ### The executable
 
@@ -176,7 +176,8 @@ error.
 - Does `len check` at the formal level resolve contexts and formal blocks only
   syntactically, or does it invoke an object-language frontend (which may be a
   backend) to check them?
-- Is `rule` an L0 construct ([[LEN-0003]])?
+- Is `rule` an L0 construct ([[LEN-0003]])? Closed by [[LEN-0018]]: no;
+  a rule is an assumed claim.
 
 ## Changelog
 

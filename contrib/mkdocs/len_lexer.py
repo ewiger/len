@@ -33,11 +33,11 @@ __all__ = ["LenLexer"]
 #: What is declared, and the words inside a declaration.
 _DECLARE = (
     "module", "import", "from", "as", "except", "private", "internal",
-    "type", "const", "rel", "fn", "decl", "form", "fact", "claim", "rule", "goal",
+    "type", "const", "rel", "fn", "decl", "form", "fact", "claim", "goal",
 )
-_INTRINSICS = ("ClaimRef", "TypeRef", "RuleRef", "GoalRef", "RelationRef",
+_INTRINSICS = ("ClaimRef", "TypeRef", "GoalRef", "RelationRef",
                "Rel", "Fn", "String", "Integer", "Boolean")
-_LOGIC = ("implies", "and")
+_LOGIC = ("implies", "and", "or", "not", "forall", "exists")
 _VALUES = ("true", "false")
 
 
@@ -49,6 +49,7 @@ class LenLexer(RegexLexer):
 
     tokens = {
         "root": [
+            (r"///[^\n]*", Comment.Special),
             (r"//[^\n]*", Comment.Single),
             (r'"(\\.|[^"\\\n])*"', String.Double),
             (words(_DECLARE, prefix=r"\b", suffix=r"\b"), Keyword.Declaration),

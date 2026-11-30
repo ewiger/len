@@ -1,5 +1,0 @@
-module reject.rule_wrong_type
-type T
-type U
-rel p(x:T)
-rule R(x:U) { p(x) implies p(x) }

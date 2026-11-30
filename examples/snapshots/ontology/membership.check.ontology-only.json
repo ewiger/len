@@ -22,7 +22,6 @@
         "relation": "member(person: Person, organization: Organization)"
       }
     ],
-    "rules": [],
     "types": [
       "Person",
       "Organization"

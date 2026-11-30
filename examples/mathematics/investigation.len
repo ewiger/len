@@ -1,0 +1,21 @@
+/// Which implementation answers which question about intervals. The
+/// vocabulary stays in `mathematics.interval`; this module composes it with
+/// a backend, a context and an extension the project allows to load.
+module mathematics.investigation
+import mathematics.interval as i
+import std.knowledge as k
+import std.resolution as r
+
+decl Lean: r.Backend { name: "lean" }
+decl Mathematical: k.Context { description: "Intervals of natural numbers, as Lean defines them" }
+decl Intervals: r.Extension { name: "intervals" }
+decl Proofs: r.Resolver { backend: Lean context: Mathematical }
+fact r.uses(Proofs, Intervals)
+fact r.handles(Proofs, i.contains)
+fact r.handles(Proofs, i.subset)
+fact r.handles(Proofs, i.less_equal)
+
+goal MembershipProof { i.SubsetPreservesMembership }
+/// A proof of the negation, not a failure to prove the claim, refutes it.
+goal OverlapRefuted { not i.OverlappingIntervals }
+goal Bounds { i.BoundsOrdered }

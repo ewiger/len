@@ -186,7 +186,6 @@
         "relation": "reviewable(ctx: std.knowledge.Context)"
       }
     ],
-    "rules": [],
     "types": [
       "Toolchain",
       "Environment"

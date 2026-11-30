@@ -1,0 +1,52 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "BoundsOrdered": "forall i: Interval, x: Number { contains(i, x) implies less_equal(lower(i), upper(i)) }",
+      "OverlappingIntervals": "forall a: Interval, b: Interval { exists x: Number { contains(a, x) and contains(b, x) } }",
+      "SubsetPreservesMembership": "forall a: Interval, b: Interval, x: Number { (subset(a, b) and contains(a, x)) implies contains(b, x) }"
+    },
+    "constants": {},
+    "docs": {
+      "BoundsOrdered": "The bounds of a nonempty interval are ordered.",
+      "OverlappingIntervals": "Any two intervals share a point. This is false of real intervals.",
+      "SubsetPreservesMembership": "Membership is preserved by inclusion.",
+      "contains": "A point lies within the interval, bounds included.",
+      "module": "Intervals of numbers and the relations between them. This module is\nvocabulary only: it says nothing about how intervals are implemented.\nThe `intervals` extension implements it in Lean.",
+      "subset": "Every point of `a` lies within `b`."
+    },
+    "facts": [],
+    "functions": [
+      {
+        "name": "lower",
+        "signature": "Fn(Interval) -> Number"
+      },
+      {
+        "name": "upper",
+        "signature": "Fn(Interval) -> Number"
+      }
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "contains(i: Interval, x: Number)"
+      },
+      {
+        "forms": {},
+        "relation": "subset(a: Interval, b: Interval)"
+      },
+      {
+        "forms": {},
+        "relation": "less_equal(a: Number, b: Number)"
+      }
+    ],
+    "types": [
+      "Number",
+      "Interval"
+    ]
+  },
+  "module": "mathematics.interval",
+  "path": "mathematics/interval.len",
+  "status": "ok"
+}

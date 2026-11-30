@@ -1,6 +1,7 @@
 # What works today
 
-This page describes the relational L1 source experiment as of 2026-11-30.
+This page describes the relational L1 and extension source experiments as of
+2026-11-30.
 Published 0.1.1 packages may still use the previous grammar.
 
 **L0 defines the vocabulary. L1 supplies universal mechanisms over it.**
@@ -10,27 +11,31 @@ Published 0.1.1 packages may still use the previous grammar.
 | L0 declarations | Types, relations, functions, constants, claims, asserted facts, typed `decl` objects and TOML object supply |
 | Standard library | Bundled LEN modules: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` |
 | Forms | Alternative notation and scoped argument binding; no implicit assertions |
-| Rules | Explicit typed variables, positive premises and one relational conclusion |
-| Goals | Ground relational applications, named ground claims and conjunctions |
-| Resolution | Typed resolver/method/adapter objects; explicit or relation-based routing |
-| Native representations | Typed source strings consumed as Horn programs and ground queries |
-| Plan and apply | Read-only planning, Horn execution, artifacts and records per goal |
+| Claims | One atom at L0; at L1 a compound proposition with `not`, `and`, `or`, `implies`, `forall`, `exists` and function application |
+| Premises | Facts selected by relation; claims a resolver assumes. There is no `rule` keyword |
+| Goals | Propositions; a claim's name stands for its proposition, so `not C` requests a refutation |
+| Resolution | Typed resolver/backend objects; explicit or relation-based routing |
+| Extensions | `extension.toml` binds declarations to native symbols; `.len/config.toml` allows them; `len extensions` shows coverage |
+| Plan and apply | Read-only planning; `horn` derivation and `lean` proof checking; artifacts and records per goal |
 | Maintenance | Input digests, cached results, stale-input detection, protection of edited/deleted records |
-| Other adapters | Lean, FOL, Rust and HQL execution remain unimplemented |
-| Further formalism | Composite forms, nested binding scopes, existential/output goals, negation and general quantification remain open |
+| Other backends | Rust and HQL execution remain unimplemented |
+| Further formalism | Composite forms, nested binding scopes, output goals, term equality and literals remain open |
 | Knowledge feedback | Typed judgment construction, dependency scheduling and cross-goal result reuse remain open |
 | HMD integration | Cards and code cells remain unimplemented |
 
-`context`, `method`, `evidence`, `formal`, `define`, `prove`, `verify` and
-`conclude` are no longer specialized grammar. A project can declare those
+`context`, `method`, `evidence`, `formal`, `define`, `prove`, `verify`,
+`conclude` and `rule` are no longer specialized grammar. A project can declare those
 words as types, relations or forms. Old specialized blocks are rejected.
 
-The installed `horn` adapter supports `derive`: finite positive Horn inference.
-Successful execution records derivability under the selected inputs. Failure
-to derive is not falsity, and a representation mapping is not independently
-verified for faithfulness. `apply` does not implicitly assert a truth judgment.
+The `horn` backend performs finite positive Horn inference. A satisfied run
+records derivability under the selected inputs; failure to derive is not
+falsity. The `lean` backend translates a proposition through an extension's
+bindings and has Lean check the extension's proof; a rejected proof is not a
+refutation, and a proof establishes the proposition under the extension's
+definitions, not their faithfulness. `apply` does not assert a truth judgment.
 
 The repository contains the
 [contract](https://github.com/ewiger/len/blob/main/doc/proposals/LEN-0017/index.hmd),
+[extension contract](https://github.com/ewiger/len/blob/main/doc/proposals/LEN-0018/index.hmd),
 [measured assessment](https://github.com/ewiger/len/blob/main/doc/notes/knowledge-ontology/relational-l1.md)
-and executable examples under `examples/formal/`.
+and executable examples under `examples/formal/` and `examples/mathematics/`.

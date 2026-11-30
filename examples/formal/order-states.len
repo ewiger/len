@@ -1,5 +1,6 @@
-// Native representations are typed data. Only ground Horn queries execute.
-// Other adapters, universal propositions and code generation remain open.
+// A typestate property stated as a claim. A Rust extension would bind the
+// states to types and `preceded_by` to the transitions; this build has no
+// `rust` backend, so planning reports the goal as not runnable.
 module formal.order_states
 import std.knowledge as k
 import std.resolution as r
@@ -13,15 +14,11 @@ claim PaidBeforeShipped {
     preceded_by(Shipped, Paid)
 }
 
-decl ImplContext: k.Context { description: "Impl interpretation" }
-decl ImplAdapter: k.Adapter { name: "rust" }
-decl ImplMethod: k.Method { adapter: ImplAdapter operation: "derive" }
-decl Impl: r.Resolver { method: ImplMethod context: ImplContext }
+decl Rust: r.Backend { name: "rust" }
+decl Typestate: k.Context { description: "Order states as Rust types" }
+decl Orders: r.Extension { name: "orders" }
+decl Impl: r.Resolver { backend: Rust context: Typestate }
+fact r.uses(Impl, Orders)
 
-decl ImplProgram1: k.Representation { language: "rust" source: "pub struct Placed;\n    pub struct Paid;\n    pub struct Shipped;\n    pub struct Order<State> { id: u64, state: State }" }
-fact r.program(Impl, ImplProgram1)
-
-decl Expression1: k.Representation { language: "rust" source: "pub fn place(id: u64) -> Order<Placed>;\n    pub fn pay(order: Order<Placed>) -> Order<Paid>;\n    pub fn ship(order: Order<Paid>) -> Order<Shipped>;" }
-goal Review1 { PaidBeforeShipped }
-fact r.resolves_with(Review1, Impl)
-fact r.query(Review1, Expression1)
+goal Review { PaidBeforeShipped }
+fact r.resolves_with(Review, Impl)

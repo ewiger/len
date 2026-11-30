@@ -2,27 +2,31 @@
   "diagnostics": [],
   "elaborated": {
     "claims": {
-      "AliceAncestorOfCarol": "ancestor(Alice, Carol)"
+      "AliceAncestorOfCarol": "ancestor(Alice, Carol)",
+      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+      "Transitive": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
     },
     "constants": {
       "Alice": "Person",
       "Bare": "std.resolution.Resolver",
       "Bob": "Person",
       "Carol": "Person",
-      "Derive": "std.knowledge.Method",
       "Family": "std.resolution.Resolver",
       "FamilyFol": "std.resolution.Resolver",
-      "Fol": "std.knowledge.Adapter",
-      "FolDerive": "std.knowledge.Method",
-      "Horn": "std.knowledge.Adapter",
+      "Fol": "std.resolution.Backend",
+      "Horn": "std.resolution.Backend",
       "World": "std.knowledge.Context"
+    },
+    "docs": {
+      "Direct": "A parent is an ancestor.",
+      "Transitive": "An ancestor of a parent's child is an ancestor."
     },
     "facts": [
       "parent(Alice, Bob)",
       "parent(Bob, Carol)",
       "std.resolution.premises(Family, parent)",
-      "std.resolution.uses_rule(Family, Direct)",
-      "std.resolution.uses_rule(Family, Transitive)",
+      "std.resolution.assumes(Family, Direct)",
+      "std.resolution.assumes(Family, Transitive)",
       "std.resolution.resolves_with(FamilyReview, Family)",
       "std.resolution.resolves_with(FolReview, FamilyFol)",
       "std.resolution.resolves_with(BareReview, Bare)"
@@ -30,30 +34,24 @@
     "goals": [
       {
         "claim": null,
-        "expressions": [
-          "ancestor(Alice, Carol)"
-        ],
-        "name": "FamilyReview"
+        "name": "FamilyReview",
+        "proposition": "ancestor(Alice, Carol)"
       },
       {
         "claim": "AliceAncestorOfCarol",
-        "expressions": [
-          "ancestor(Alice, Carol)"
-        ],
-        "name": "FolReview"
+        "name": "FolReview",
+        "proposition": "ancestor(Alice, Carol)"
       },
       {
         "claim": null,
-        "expressions": [
-          "ancestor(Alice, Carol)"
-        ],
-        "name": "BareReview"
+        "name": "BareReview",
+        "proposition": "ancestor(Alice, Carol)"
       }
     ],
     "objects": [
       {
         "name": "Horn",
-        "type": "std.knowledge.Adapter",
+        "type": "std.resolution.Backend",
         "value": {
           "name": {
             "kind": "string",
@@ -63,39 +61,11 @@
       },
       {
         "name": "Fol",
-        "type": "std.knowledge.Adapter",
+        "type": "std.resolution.Backend",
         "value": {
           "name": {
             "kind": "string",
             "value": "fol"
-          }
-        }
-      },
-      {
-        "name": "Derive",
-        "type": "std.knowledge.Method",
-        "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "Horn"
-          },
-          "operation": {
-            "kind": "string",
-            "value": "derive"
-          }
-        }
-      },
-      {
-        "name": "FolDerive",
-        "type": "std.knowledge.Method",
-        "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "Fol"
-          },
-          "operation": {
-            "kind": "string",
-            "value": "derive"
           }
         }
       },
@@ -113,13 +83,13 @@
         "name": "Family",
         "type": "std.resolution.Resolver",
         "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
           "context": {
             "kind": "ref",
             "value": "World"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "Derive"
           }
         }
       },
@@ -127,13 +97,13 @@
         "name": "Bare",
         "type": "std.resolution.Resolver",
         "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
           "context": {
             "kind": "ref",
             "value": "World"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "Derive"
           }
         }
       },
@@ -141,13 +111,13 @@
         "name": "FamilyFol",
         "type": "std.resolution.Resolver",
         "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Fol"
+          },
           "context": {
             "kind": "ref",
             "value": "World"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "FolDerive"
           }
         }
       }
@@ -163,32 +133,6 @@
           "statement": "x is ancestor of y"
         },
         "relation": "ancestor(x: Person, y: Person)"
-      }
-    ],
-    "rules": [
-      {
-        "conclusion": "ancestor(x, y)",
-        "name": "Direct",
-        "parameters": {
-          "x": "Person",
-          "y": "Person"
-        },
-        "premises": [
-          "parent(x, y)"
-        ]
-      },
-      {
-        "conclusion": "ancestor(x, z)",
-        "name": "Transitive",
-        "parameters": {
-          "x": "Person",
-          "y": "Person",
-          "z": "Person"
-        },
-        "premises": [
-          "parent(x, y)",
-          "ancestor(y, z)"
-        ]
       }
     ],
     "types": [

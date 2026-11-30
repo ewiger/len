@@ -24,7 +24,7 @@ claim Accepted { q.establishes(Candidate, Meaning, Review) }
 
 This checks a declaration of an open claim. It does not verify `Candidate`.
 Knowledge concepts and predicates are library definitions, not compiler
-keywords. `ClaimRef`, `TypeRef`, `RuleRef`, `GoalRef`, `RelationRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
+keywords. `ClaimRef`, `TypeRef`, `GoalRef`, `RelationRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
 scalar types are compiler primitives.
 
 `src/library.rs` lists the bundled sources. Add a module there when extending
@@ -38,9 +38,10 @@ The vocabulary is experimental on this branch; its semantics and limitations
 are documented in the [assessment](../doc/notes/knowledge-ontology/assessment.md).
 
 The experimental runtime consumes `std.resolution` facts during `plan` and
-`apply`. Its parser remains unaware of the library's names. The only installed
-adapter is `horn` with operation `derive`; `Method` names alone do not execute
-external tools. `Adapter` now has a `name: String` schema and `Representation`
-has `language: String` and `source: String`. Opaque `const` identities remain
-legal but provide no executable contents. See
-[the relational L1 contract](../doc/proposals/LEN-0017/index.hmd).
+`apply`. Its parser remains unaware of the library's names. A `Resolver`
+names a `Backend` (`horn` or `lean`) and a context; `assumes` selects claims
+as premises, `premises` selects facts, and `uses` selects an `Extension` that
+`.len/config.toml` allows. `std.knowledge` names such as `Method` and
+`Representation` are descriptive vocabulary and execute nothing. Opaque
+`const` identities remain legal but provide no executable contents. See
+[the extension contract](../doc/proposals/LEN-0018/index.hmd).

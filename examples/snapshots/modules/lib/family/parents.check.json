@@ -18,7 +18,6 @@
         "relation": "parent(x: modules.Person, y: modules.Person)"
       }
     ],
-    "rules": [],
     "types": []
   },
   "module": "family.parents",

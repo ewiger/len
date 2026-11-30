@@ -58,7 +58,6 @@
         "relation": "applicable_assumption(property: std.knowledge.Property, phenomenon: std.knowledge.Phenomenon)"
       }
     ],
-    "rules": [],
     "types": []
   },
   "module": "ontology.knowledge.science",

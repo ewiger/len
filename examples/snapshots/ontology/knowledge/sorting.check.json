@@ -107,7 +107,6 @@
         "relation": "realizes(f: Fn(Seq) -> Seq, r: Rel(Seq, Seq))"
       }
     ],
-    "rules": [],
     "types": [
       "Seq"
     ]

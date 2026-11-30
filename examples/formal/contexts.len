@@ -1,4 +1,5 @@
-// One vocabulary, three explicitly configured attempts. Only Horn executes.
+// One vocabulary, three configured resolvers. Only `horn` is attempted here:
+// `Bare` assumes nothing and `FamilyFol` names a backend this build lacks.
 module formal.contexts
 import std.knowledge as k
 import std.resolution as r
@@ -14,24 +15,26 @@ fact parent(Alice, Bob)
 fact parent(Bob, Carol)
 claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-rule Direct(x: Person, y: Person) {
-    parent(x, y) implies ancestor(x, y)
+/// A parent is an ancestor.
+claim Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
 }
-rule Transitive(x: Person, y: Person, z: Person) {
-    parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+/// An ancestor of a parent's child is an ancestor.
+claim Transitive {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
 }
 
-decl Horn: k.Adapter { name: "horn" }
-decl Fol: k.Adapter { name: "fol" }
-decl Derive: k.Method { adapter: Horn operation: "derive" }
-decl FolDerive: k.Method { adapter: Fol operation: "derive" }
+decl Horn: r.Backend { name: "horn" }
+decl Fol: r.Backend { name: "fol" }
 decl World: k.Context { description: "Family relationships" }
-decl Family: r.Resolver { method: Derive context: World }
-decl Bare: r.Resolver { method: Derive context: World }
-decl FamilyFol: r.Resolver { method: FolDerive context: World }
+decl Family: r.Resolver { backend: Horn context: World }
+decl Bare: r.Resolver { backend: Horn context: World }
+decl FamilyFol: r.Resolver { backend: Fol context: World }
 fact r.premises(Family, parent)
-fact r.uses_rule(Family, Direct)
-fact r.uses_rule(Family, Transitive)
+fact r.assumes(Family, Direct)
+fact r.assumes(Family, Transitive)
 
 goal FamilyReview { Alice is ancestor of Carol }
 goal FolReview { AliceAncestorOfCarol }

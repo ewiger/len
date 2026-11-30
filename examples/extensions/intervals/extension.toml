@@ -1,0 +1,27 @@
+# Implements the vocabulary of `mathematics.interval` in Lean. The claims of
+# that module are not implemented here: they are translated into Lean
+# propositions through these bindings, and the proofs below answer them.
+[extension]
+name = "intervals"
+version = "0.1.0"
+backend = "lean"
+description = "Closed intervals of natural numbers"
+sources = ["Intervals.lean"]
+
+[modules."mathematics.interval".types]
+Number = "Intervals.Number"
+Interval = "Intervals.Interval"
+
+[modules."mathematics.interval".functions]
+lower = "Intervals.Interval.lower"
+upper = "Intervals.Interval.upper"
+
+[modules."mathematics.interval".relations]
+contains = "Intervals.contains"
+subset = "Intervals.subset"
+less_equal = "Intervals.lessEqual"
+
+[proofs]
+"mathematics.interval.SubsetPreservesMembership" = { file = "proofs/SubsetPreservesMembership.lean" }
+"mathematics.interval.BoundsOrdered" = { file = "proofs/BoundsOrdered.lean" }
+"mathematics.investigation.OverlapRefuted" = { file = "proofs/OverlapRefuted.lean" }

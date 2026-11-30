@@ -3,12 +3,12 @@
   "elaborated": {
     "claims": {
       "Target": "proposition(Meaning)",
-      "Transfer": "licensed(Proof, Meaning, Target, Classical)"
+      "Transfer": "licensed(Proof, Meaning, Target, Classical)",
+      "TransferPolicy": "forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext { (checked(w, i) and faithful(i, c, ctx)) implies licensed(w, i, c, ctx) }"
     },
     "constants": {
       "Classical": "SemanticContext",
-      "Derive": "std.knowledge.Method",
-      "Horn": "std.knowledge.Adapter",
+      "Horn": "std.resolution.Backend",
       "Meaning": "Interpretation",
       "Policy": "std.resolution.Resolver",
       "Proof": "Witness",
@@ -19,40 +19,24 @@
       "faithful(Meaning, Target, Classical)",
       "std.resolution.premises(Policy, checked)",
       "std.resolution.premises(Policy, faithful)",
-      "std.resolution.uses_rule(Policy, TransferPolicy)",
+      "std.resolution.assumes(Policy, TransferPolicy)",
       "std.resolution.handles(Policy, licensed)"
     ],
     "goals": [
       {
         "claim": "Transfer",
-        "expressions": [
-          "licensed(Proof, Meaning, Target, Classical)"
-        ],
-        "name": "TransferReview"
+        "name": "TransferReview",
+        "proposition": "licensed(Proof, Meaning, Target, Classical)"
       }
     ],
     "objects": [
       {
         "name": "Horn",
-        "type": "std.knowledge.Adapter",
+        "type": "std.resolution.Backend",
         "value": {
           "name": {
             "kind": "string",
             "value": "horn"
-          }
-        }
-      },
-      {
-        "name": "Derive",
-        "type": "std.knowledge.Method",
-        "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "Horn"
-          },
-          "operation": {
-            "kind": "string",
-            "value": "derive"
           }
         }
       },
@@ -70,13 +54,13 @@
         "name": "Policy",
         "type": "std.resolution.Resolver",
         "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
           "context": {
             "kind": "ref",
             "value": "Review"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "Derive"
           }
         }
       }
@@ -97,22 +81,6 @@
       {
         "forms": {},
         "relation": "licensed(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext)"
-      }
-    ],
-    "rules": [
-      {
-        "conclusion": "licensed(w, i, c, ctx)",
-        "name": "TransferPolicy",
-        "parameters": {
-          "c": "ClaimRef",
-          "ctx": "SemanticContext",
-          "i": "Interpretation",
-          "w": "Witness"
-        },
-        "premises": [
-          "checked(w, i)",
-          "faithful(i, c, ctx)"
-        ]
       }
     ],
     "types": [

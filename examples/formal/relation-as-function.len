@@ -1,5 +1,6 @@
-// Native representations are typed data. Only ground Horn queries execute.
-// Other adapters, universal propositions and code generation remain open.
+// A relation and a function over one vocabulary. The claims compose both;
+// an extension that binds `Nat`, `quotient`, `divide` and `no_larger` to a
+// native implementation lets a resolver attempt them.
 module formal.relation_as_function
 import std.knowledge as k
 import std.resolution as r
@@ -9,67 +10,31 @@ const Six, Two, Three: Nat
 
 rel nonzero(n: Nat)
 rel no_larger(x: Nat, y: Nat)
+/// `divide(a, b, q)`: `q` is the quotient of `a` by `b`.
 rel divide(a: Nat, b: Nat, result: Nat)
+fn quotient(a: Nat, b: Nat) -> Nat
 
-rel realised(r: Rel(Nat, Nat, Nat))
-
-rel bounded(r: Rel(Nat, Nat, Nat))
-
-claim DivideExists {
-    realised(divide)
+claim DivideTotal {
+    forall a, b: Nat { nonzero(b) implies exists q: Nat { divide(a, b, q) } }
 }
-
+claim QuotientDivides {
+    forall a, b: Nat { nonzero(b) implies divide(a, b, quotient(a, b)) }
+}
 claim DivideBounded {
-    bounded(divide)
+    forall a, b, q: Nat { divide(a, b, q) implies no_larger(q, a) }
 }
+claim OneCaseDivides { divide(Six, Two, Three) }
 
-claim OneCaseDivides {
-    divide(Six, Two, Three)
-}
+decl Lean: r.Backend { name: "lean" }
+decl Arithmetic: k.Context { description: "Natural-number division" }
+decl NatDivision: r.Extension { name: "nat-division" }
+decl Spec: r.Resolver { backend: Lean context: Arithmetic }
+fact r.uses(Spec, NatDivision)
+fact r.handles(Spec, divide)
+fact r.handles(Spec, nonzero)
+fact r.handles(Spec, no_larger)
 
-decl SpecContext: k.Context { description: "Spec interpretation" }
-decl SpecAdapter: k.Adapter { name: "fol" }
-decl SpecMethod: k.Method { adapter: SpecAdapter operation: "derive" }
-decl Spec: r.Resolver { method: SpecMethod context: SpecContext }
-
-decl ImplContext: k.Context { description: "Impl interpretation" }
-decl ImplAdapter: k.Adapter { name: "rust" }
-decl ImplMethod: k.Method { adapter: ImplAdapter operation: "derive" }
-decl Impl: r.Resolver { method: ImplMethod context: ImplContext }
-
-decl ImplProgram1: k.Representation { language: "rust" source: "pub type Nat = u32;" }
-fact r.program(Impl, ImplProgram1)
-
-decl ImplProgram2: k.Representation { language: "rust" source: "#[allow(non_upper_case_globals)]\n    pub const Six: Nat = 6;" }
-fact r.program(Impl, ImplProgram2)
-
-decl ImplProgram3: k.Representation { language: "rust" source: "#[allow(non_upper_case_globals)]\n    pub const Two: Nat = 2;" }
-fact r.program(Impl, ImplProgram3)
-
-decl ImplProgram4: k.Representation { language: "rust" source: "#[allow(non_upper_case_globals)]\n    pub const Three: Nat = 3;" }
-fact r.program(Impl, ImplProgram4)
-
-decl Expression1: k.Representation { language: "fol" source: "forall a, b: Nat { nonzero(b) implies exists r: Nat { divide(a, b, r) } }" }
-goal Review1 { DivideExists }
-fact r.resolves_with(Review1, Spec)
-fact r.query(Review1, Expression1)
-
-decl Expression2: k.Representation { language: "fol" source: "forall a, b, r: Nat { divide(a, b, r) implies no_larger(r, a) }" }
-goal Review2 { DivideBounded }
-fact r.resolves_with(Review2, Spec)
-fact r.query(Review2, Expression2)
-
-decl Expression3: k.Representation { language: "rust" source: "pub fn quotient(a: Nat, b: std::num::NonZeroU32) -> Nat;" }
-goal Review3 { DivideExists }
-fact r.resolves_with(Review3, Impl)
-fact r.query(Review3, Expression3)
-
-decl Expression4: k.Representation { language: "rust" source: "assert!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()) <= Six);" }
-goal Review4 { DivideBounded }
-fact r.resolves_with(Review4, Impl)
-fact r.query(Review4, Expression4)
-
-decl Expression5: k.Representation { language: "rust" source: "assert_eq!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()), Three);" }
-goal Review5 { OneCaseDivides }
-fact r.resolves_with(Review5, Impl)
-fact r.query(Review5, Expression5)
+goal Total { DivideTotal }
+goal Computed { QuotientDivides }
+goal Bounded { DivideBounded }
+goal Example { OneCaseDivides }

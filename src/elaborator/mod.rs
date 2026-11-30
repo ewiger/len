@@ -161,6 +161,8 @@ fn check_module(
         imported_forms: Vec::new(),
         relations: HashMap::new(),
         schemas: HashMap::new(),
+        imported_claims: HashMap::new(),
+        level,
     };
     elaborator.run(&syntax, level, loader, session);
     for diagnostic in &mut elaborator.diagnostics {
@@ -192,9 +194,8 @@ enum Entity {
     Const(String),
     Relation(Relation),
     Function(Function),
-    /// A claim with its atom, if the body elaborated.
-    Claim(Option<Atom>, bool),
-    Rule,
+    /// A claim; its proposition is held by the module that declares it.
+    Claim,
     Goal,
 }
 
@@ -254,8 +255,7 @@ impl Entity {
             Entity::Const(_) => "a constant",
             Entity::Relation(_) => "a relation",
             Entity::Function(_) => "a function",
-            Entity::Claim(_, _) => "a claim",
-            Entity::Rule => "a rule",
+            Entity::Claim => "a claim",
             Entity::Goal => "a goal",
         }
     }
@@ -273,6 +273,9 @@ struct Elaborator {
     /// The relations forms belong to, by identity.
     relations: HashMap<String, Relation>,
     schemas: HashMap<String, Record>,
+    /// The propositions of imported claims, by identity.
+    imported_claims: HashMap<String, crate::core::Prop>,
+    level: Level,
 }
 
 impl Elaborator {
@@ -524,14 +527,8 @@ impl Elaborator {
             }
         }
         for item in &syntax.items {
-            match item {
-                Item::Rule { name, .. } => {
-                    self.bind(name, Entity::Rule);
-                }
-                Item::Goal { name, .. } => {
-                    self.bind(name, Entity::Goal);
-                }
-                _ => {}
+            if let Item::Goal { name, .. } = item {
+                self.bind(name, Entity::Goal);
             }
         }
         // Prebind identities independently of bodies. References (including
@@ -539,7 +536,7 @@ impl Elaborator {
         let mut claims = Vec::new();
         for item in &syntax.items {
             if let Item::Claim { name, .. } = item {
-                if self.bind(name, Entity::Claim(None, false)) {
+                if self.bind(name, Entity::Claim) {
                     claims.push(name.pos);
                 }
             }
@@ -556,9 +553,9 @@ impl Elaborator {
                 Item::Claim {
                     name,
                     params,
-                    atoms,
+                    body,
                     private,
-                } if claims.contains(&name.pos) => self.claim(name, params, atoms, *private),
+                } if claims.contains(&name.pos) => self.claim(name, params, body, *private),
                 _ => {}
             }
         }
@@ -584,6 +581,35 @@ impl Elaborator {
             }
         }
         self.relational_level(syntax);
+        self.docs(syntax);
+    }
+
+    /// Attaches each `///` block to the declaration on the line below it.
+    fn docs(&mut self, syntax: &crate::syntax::Module) {
+        let mut names: Vec<&Name> = Vec::new();
+        for item in &syntax.items {
+            match item {
+                Item::Type { name, .. }
+                | Item::Object { name, .. }
+                | Item::Rel { name, .. }
+                | Item::Fn { name, .. }
+                | Item::Claim { name, .. }
+                | Item::Goal { name, .. } => names.push(name),
+                Item::Const { names: all, .. } => names.extend(all),
+                Item::Import(_) | Item::Fact { .. } => {}
+            }
+        }
+        for name in names {
+            if let Some(doc) = syntax.docs.get(&name.pos.line) {
+                self.module.docs.insert(name.text.clone(), doc.clone());
+            }
+        }
+        if let Some(name) = &syntax.name {
+            if let Some(doc) = syntax.docs.get(&name.pos.line) {
+                // `module` is reserved, so it names no declaration.
+                self.module.docs.insert("module".into(), doc.clone());
+            }
+        }
     }
 
     fn import(
@@ -699,6 +725,14 @@ impl Elaborator {
             .any(|m| m.path == imported.path)
         {
             self.module.dependencies.push(imported.clone());
+        }
+        for claim in imported.claims.iter().filter(|c| !c.private) {
+            if let Some(prop) = claim.proposition() {
+                self.imported_claims.insert(
+                    identity(&imported.path, &claim.name),
+                    prop.qualified(&imported.path),
+                );
+            }
         }
         let exports = exports_of(&imported);
         for (_, bound) in &exports {
@@ -904,7 +938,6 @@ impl Elaborator {
                 match name.text.as_str() {
                     "ClaimRef" => return Some(Type::ClaimRef),
                     "TypeRef" => return Some(Type::TypeRef),
-                    "RuleRef" => return Some(Type::RuleRef),
                     "GoalRef" => return Some(Type::GoalRef),
                     "RelationRef" => return Some(Type::RelationRef),
                     "String" => return Some(Type::String),
@@ -1083,76 +1116,101 @@ impl Elaborator {
         &mut self,
         name: &Name,
         params: &[Param],
-        atoms: &[crate::syntax::Expression],
+        body: &[crate::syntax::Prop],
         private: bool,
     ) {
         if !private {
             self.hidden_types(params, "claim", &name.text);
         }
         let params = self.params(params);
-        // A body of several atoms would need a meaning the ontology level
-        // does not have, so only the first is read.
-        if let Some(second) = atoms.get(1).and_then(|expr| expr.tokens.first()) {
-            let message = format!("the body of claim `{}` must be exactly one atom", name.text);
-            self.error("LEN-CLAIM-001", second.pos, message);
+        // A claim names one proposition; parts are joined explicitly.
+        if let Some(second) = body.get(1) {
+            let message = format!(
+                "the body of claim `{}` is one proposition: join its parts with `and`",
+                name.text
+            );
+            self.error("LEN-CLAIM-001", second.pos(), message);
             self.field("claim", &name.text);
         }
-        if atoms.is_empty() {
-            let message = format!("the body of claim `{}` is empty", name.text);
-            self.error("LEN-CLAIM-002", name.pos, message);
-            self.field("claim", &name.text);
+        let compound = body.first().is_some_and(|p| p.leaf().is_none());
+        if compound && self.level == Level::OntologyOnly {
+            let message = format!(
+                "the body of claim `{}` is a compound proposition, which is L1; this run is \
+                 ontology-only",
+                name.text
+            );
+            self.error("LEN-L0-001", body[0].pos(), message)
+                .fields
+                .push(("construct", "compound claim".into()));
         }
-        let atom = match (&params, atoms.first()) {
-            (Some(params), Some(expr)) => self.expression(expr, params).and_then(|mut atoms| {
-                if atoms.len() != 1 {
-                    self.error(
-                        "LEN-CLAIM-001",
-                        name.pos,
-                        "a claim names exactly one relational application".into(),
-                    );
-                    None
-                } else {
-                    atoms.pop()
-                }
-            }),
+        let prop = match (&params, body.first()) {
+            (Some(params), Some(first)) if body.len() == 1 => {
+                self.proposition(first, params, false)
+            }
             _ => None,
         };
+        let atom = match &prop {
+            Some(crate::core::Prop::Atom(app)) => app.atom(),
+            _ => None,
+        };
+        if !compound && prop.is_some() && atom.is_none() && self.level == Level::OntologyOnly {
+            if let Some(first) = body.first() {
+                let message = "function application is L1; this run is ontology-only".to_string();
+                self.error("LEN-L0-001", first.pos(), message)
+                    .fields
+                    .push(("construct", "function application".into()));
+            }
+        }
+        if matches!(&prop, Some(crate::core::Prop::And(_))) && !compound {
+            // A scope in a claim spells several atoms.
+            let message = format!(
+                "the body of claim `{}` spells several atoms: join them with `and`",
+                name.text
+            );
+            self.error("LEN-CLAIM-001", name.pos, message);
+            self.field("claim", &name.text);
+        }
         // A public claim over a private relation says something an importer
         // cannot write (LEN-0016).
-        let hidden = atom.as_ref().filter(|_| !private).and_then(|atom| {
-            let relation = self
-                .module
-                .relations
-                .iter()
-                .find(|r| r.name == atom.relation);
-            relation.filter(|r| r.private).map(|r| r.name.clone())
+        let hidden = prop.as_ref().filter(|_| !private).and_then(|prop| {
+            prop.relations().into_iter().find_map(|id| {
+                self.module
+                    .relations
+                    .iter()
+                    .find(|r| r.name == id && r.private)
+                    .map(|r| r.name.clone())
+            })
         });
-        if let (Some(relation), Some(first)) =
-            (hidden, atoms.first().and_then(|a| a.tokens.first()))
-        {
+        if let Some(relation) = hidden {
+            let pos = body
+                .first()
+                .map(crate::syntax::Prop::pos)
+                .unwrap_or(name.pos);
             let message = format!(
                 "the public claim `{}` is about the private relation `{relation}`, which an \
                  importer cannot name: mark the claim `private`, or make the relation public",
                 name.text
             );
-            self.error("LEN-VIS-002", first.pos, message);
+            self.error("LEN-VIS-002", pos, message);
             self.field("claim", &name.text);
             self.field("relation", &relation);
         }
-        self.scope.own.insert(
-            name.text.clone(),
-            Entity::Claim(atom.clone(), params.as_ref().is_some_and(|p| !p.is_empty())),
-        );
+        self.scope.own.insert(name.text.clone(), Entity::Claim);
         self.module.claims.push(Claim {
             name: name.text.clone(),
             params: params.unwrap_or_default(),
             atom,
+            prop,
             private,
         });
     }
 
     /// Elaborates the tokens of an atom to its canonical application.
-    fn atom(&mut self, tokens: &[Token], params: &[(String, Type)]) -> Option<Atom> {
+    fn application(
+        &mut self,
+        tokens: &[Token],
+        params: &[(String, Type)],
+    ) -> Option<crate::core::Application> {
         let first = tokens.first()?;
         let (relation, args) = match split_canonical(tokens) {
             Some((name, args)) if matches!(self.scope.get(&name), Some(Entity::Relation(_))) => {
@@ -1203,16 +1261,16 @@ impl Elaborator {
             return None;
         }
         let mut complete = true;
-        let mut names = Vec::new();
+        let mut terms = Vec::new();
         for (arg, (_, expected)) in args.iter().zip(&relation.params) {
-            match self.argument(arg, expected, params) {
-                Some(name) => names.push(name),
+            match self.term(arg, expected, params) {
+                Some(term) => terms.push(term),
                 None => complete = false,
             }
         }
-        complete.then(|| Atom {
+        complete.then(|| crate::core::Application {
             relation: relation.name.clone(),
-            args: names,
+            args: terms,
         })
     }
 
@@ -1324,9 +1382,8 @@ impl Elaborator {
                 Some((id, Entity::Const(ty))) => (id, Type::Named(ty)),
                 Some((id, Entity::Relation(relation))) => (id, relation.signature()),
                 Some((id, Entity::Function(function))) => (id, function.signature()),
-                Some((id, Entity::Claim(_, _))) => (id, Type::ClaimRef),
+                Some((id, Entity::Claim)) => (id, Type::ClaimRef),
                 Some((id, Entity::Type(_))) => (id, Type::TypeRef),
-                Some((id, Entity::Rule)) => (id, Type::RuleRef),
                 Some((id, Entity::Goal)) => (id, Type::GoalRef),
                 None => {
                     let written = Name {
@@ -1378,7 +1435,6 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
         ),
         Type::ClaimRef
         | Type::TypeRef
-        | Type::RuleRef
         | Type::GoalRef
         | Type::RelationRef
         | Type::String
@@ -1458,36 +1514,18 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
             }),
         );
     }
-    for rule in module.rules.iter().filter(|r| !r.private) {
-        offer(&rule.name, Entity::Rule);
-    }
     for request in &module.requests {
         offer(&request.name, Entity::Goal);
     }
     for claim in module.claims.iter().filter(|c| !c.private) {
-        // An argument that is a parameter of the claim is not a declaration.
-        let atom = claim.atom.as_ref().map(|atom| Atom {
-            relation: identity(path, &atom.relation),
-            args: atom
-                .args
-                .iter()
-                .map(|arg| {
-                    if claim.params.iter().any(|(name, _)| name == arg) {
-                        arg.clone()
-                    } else {
-                        identity(path, arg)
-                    }
-                })
-                .collect(),
-        });
-        offer(&claim.name, Entity::Claim(atom, !claim.params.is_empty()));
+        offer(&claim.name, Entity::Claim);
     }
     exports
 }
 
 /// Splits `name(a, b)` into the name and its arguments, if the tokens have
 /// that shape. A dotted name (`m.member`) is one name.
-fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token>>)> {
+pub(super) fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token>>)> {
     let open = tokens
         .iter()
         .position(|t| t.text == "(" && t.kind == TokenKind::Symbol)?;
@@ -1621,7 +1659,11 @@ claim Membership {
             [("LEN-FORM-001", 3, 5)]
         );
         assert!(rules("type prove\n").is_empty());
-        assert_eq!(rules("rule r(x) { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+        assert_eq!(rules("goal G { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+        assert_eq!(
+            rules("rule r(x) { a }\ntype P\n"),
+            [("LEN-SYNTAX-001", 1, 1)]
+        );
     }
 
     #[test]

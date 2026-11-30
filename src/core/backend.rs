@@ -9,7 +9,7 @@
 
 use std::fmt::Write as _;
 
-use crate::core::{digest, Atom, Body, Module};
+use crate::core::{digest, Atom, Module, Prop};
 
 /// What a run established about its obligation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,49 +52,84 @@ pub struct Finished {
     pub summary: String,
 }
 
+/// An extension as a run reads it: what it binds and the text of what it
+/// carries, never its directory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsedExtension {
+    pub name: String,
+    pub version: String,
+    /// Native sources, each with its path in the extension and its text.
+    pub sources: Vec<(String, String)>,
+    /// `(kind, identity, native)`, sorted.
+    pub bindings: Vec<(String, String, String)>,
+    pub tactic: Option<String>,
+}
+
 /// Everything one run may depend on. Lists are sorted, so that the order in
 /// which a module declares things decides nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Inputs {
     /// The request identity and its selected resolver.
     pub module: String,
-    pub verb: String,
     pub goal: String,
     pub resolver: String,
     pub context: String,
-    /// All requested atoms, also retained when a native interpretation is selected.
+    /// The engine the resolver names: `horn`, `lean`.
+    pub backend: String,
+    /// The requested proposition. Identities of the checked module are
+    /// unqualified; those of imported modules carry their module path.
+    pub proposition: Prop,
+    /// The ground atoms, when the proposition is a conjunction of them.
     pub requested: Vec<Atom>,
-    /// Adapter inputs. The optional semantic fields are checked by native
-    /// backends; relational resolution sets them only when supported.
-    pub language: (String, String),
-    pub truth: Option<String>,
-    pub semantics: Option<String>,
-    pub uses: Vec<String>,
-    pub assumptions: Vec<String>,
+    /// The configuration objects consumed, each with its serialized fields.
     pub fields: Vec<(String, String)>,
-    /// The constants in scope in a body: those the context uses by name and
-    /// those of a type it uses. Any other identifier in a body is a variable.
+    /// The identities of every constant in scope.
     pub constants: Vec<String>,
-    /// The facts the context selects as premises.
+    /// The asserted facts the resolver selects as premises.
     pub facts: Vec<Atom>,
-    /// Selected native representations: identity, native binders and source.
-    pub definitions: Vec<(String, Vec<String>, Body)>,
-    /// An explicitly selected native query representation.
-    pub formal: Body,
-    /// Typed rules and a direct relational query; native representations use `formal`.
-    pub rules: Vec<crate::core::Rule>,
-    pub query: Option<Vec<Atom>>,
+    /// The claims the resolver assumes, by identity, with their
+    /// propositions.
+    pub assumed: Vec<(String, Prop)>,
+    /// The extensions the resolver uses.
+    pub extensions: Vec<UsedExtension>,
+    /// A proof of the goal, when an extension supplies one.
+    pub proof: Option<String>,
 }
 
 impl Inputs {
     /// A human-readable description of the selected resolution.
     pub fn obligation(&self) -> String {
-        format!("{} {} in {}", self.verb, self.goal, self.resolver)
+        format!("resolve {} in {}", self.goal, self.resolver)
     }
 
-    /// Resolve a checked goal through its declared method and selected premises.
-    pub fn for_goal(module: &Module, goal: &str) -> Result<Inputs, String> {
-        crate::core::resolution::inputs(module, goal)
+    /// Resolve a checked goal through its resolver, with the extensions a
+    /// project allows.
+    pub fn for_goal(
+        module: &Module,
+        goal: &str,
+        extensions: &dyn crate::extension::Registry,
+    ) -> Result<Inputs, String> {
+        crate::core::resolution::inputs(module, goal, extensions)
+    }
+
+    /// The fully qualified identity of a name in these inputs.
+    pub fn identity(&self, id: &str) -> String {
+        if id.contains('.') {
+            id.to_string()
+        } else {
+            format!("{}.{id}", self.module)
+        }
+    }
+
+    /// The native symbol the used extensions bind to a declaration.
+    pub fn native(&self, kind: &str, id: &str) -> Option<&str> {
+        let id = self.identity(id);
+        self.extensions.iter().find_map(|e| {
+            e.bindings
+                .iter()
+                .find(|(k, i, _)| k == kind && *i == id)
+                .map(|(_, _, n)| n.as_str())
+        })
     }
 
     /// The digest of the inputs and of the backend that would read them. Two
@@ -105,36 +140,17 @@ impl Inputs {
         fn line(out: &mut String, key: &str, value: &str) {
             let _ = writeln!(out, "{key} {} {value}", value.len());
         }
-        fn body(out: &mut String, key: &str, body: &Body) {
-            match body {
-                Body::Text(text) => line(out, key, &text.text),
-                Body::External(artifact) => line(out, &format!("{key}-from"), &artifact.text),
-            }
-        }
-        let mut out = String::from("len-run 2\n");
+        let mut out = String::from("len-run 3\n");
         line(&mut out, "backend", backend);
         line(&mut out, "version", version);
         line(&mut out, "module", &self.module);
-        line(&mut out, "verb", &self.verb);
         line(&mut out, "goal", &self.goal);
         line(&mut out, "resolver", &self.resolver);
         line(&mut out, "context", &self.context);
+        line(&mut out, "engine", &self.backend);
+        line(&mut out, "proposition", &self.proposition.to_string());
         for atom in &self.requested {
             line(&mut out, "requested", &atom.to_string());
-        }
-        line(&mut out, "language-field", &self.language.0);
-        line(&mut out, "language", &self.language.1);
-        line(&mut out, "truth", self.truth.as_deref().unwrap_or(""));
-        line(
-            &mut out,
-            "semantics",
-            self.semantics.as_deref().unwrap_or(""),
-        );
-        for used in &self.uses {
-            line(&mut out, "use", used);
-        }
-        for assumption in &self.assumptions {
-            line(&mut out, "assume", assumption);
         }
         for (key, value) in &self.fields {
             line(&mut out, "field", key);
@@ -146,30 +162,29 @@ impl Inputs {
         for fact in &self.facts {
             line(&mut out, "fact", &fact.to_string());
         }
-        for (symbol, params, text) in &self.definitions {
-            line(&mut out, "define", symbol);
-            for param in params {
-                line(&mut out, "parameter", param);
-            }
-            body(&mut out, "body", text);
+        for (id, prop) in &self.assumed {
+            line(&mut out, "assume", id);
+            line(&mut out, "proposition", &prop.to_string());
         }
-        body(&mut out, "formal", &self.formal);
-        for rule in &self.rules {
-            line(&mut out, "rule", &rule.name);
-            for (param, ty) in &rule.params {
-                line(&mut out, "variable", param);
-                line(&mut out, "type", &ty.to_string());
+        for extension in &self.extensions {
+            line(&mut out, "extension", &extension.name);
+            line(&mut out, "extension-version", &extension.version);
+            for (path, text) in &extension.sources {
+                line(&mut out, "source", path);
+                line(&mut out, "text", text);
             }
-            for premise in &rule.body {
-                line(&mut out, "premise", &premise.to_string());
+            for (kind, id, native) in &extension.bindings {
+                line(&mut out, "bind", kind);
+                line(&mut out, "identity", id);
+                line(&mut out, "native", native);
             }
-            line(&mut out, "head", &rule.head.to_string());
+            line(
+                &mut out,
+                "tactic",
+                extension.tactic.as_deref().unwrap_or(""),
+            );
         }
-        if let Some(query) = &self.query {
-            for atom in query {
-                line(&mut out, "query", &atom.to_string());
-            }
-        }
+        line(&mut out, "proof", self.proof.as_deref().unwrap_or(""));
         digest::sha256(out.as_bytes())
     }
 }
@@ -181,10 +196,6 @@ pub trait Backend {
 
     /// Its version. A result is current only for the version that gave it.
     fn version(&self) -> &'static str;
-
-    /// Whether it settles obligations in a context of this language, where
-    /// `field` is `logic` or `code`.
-    fn accepts(&self, field: &str, language: &str) -> bool;
 
     /// Whether it can carry out a run with these inputs, or why not. This
     /// runs nothing, so a plan may call it.

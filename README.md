@@ -18,10 +18,12 @@
 **L0 defines the vocabulary of knowledge. L1 supplies universal mechanisms
 for expressing, deriving and obtaining knowledge using that vocabulary.**
 
-LEN declares typed objects and relations, expresses rules over them, and
-requests relational outcomes with goals. Configured methods attempt those
-goals and retain results with their inputs and artifacts. The current source
-executes a finite positive Horn fragment; other adapters remain experiments.
+LEN declares typed objects, relations and functions, composes them into
+claims, and requests outcomes with goals. A configured resolver attempts each
+goal with a backend, reading the premises and the extensions the ontology
+selects for it, and keeps the result with its inputs and artifacts. Two
+backends run today: `horn` derives ground atoms, and `lean` checks a proof of
+a claim translated into Lean through an extension's bindings.
 
 LEN brings together three practices that are usually kept apart:
 
@@ -54,20 +56,21 @@ fact parent(Alice, Bob)
 fact parent(Bob, Carol)
 claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-rule Direct(x: Person, y: Person) {
-    parent(x, y) implies ancestor(x, y)
+claim Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
 }
-rule Transitive(x: Person, y: Person, z: Person) {
-    parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+claim Transitive {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
 }
 
-decl Horn: k.Adapter { name: "horn" }
-decl Derive: k.Method { adapter: Horn operation: "derive" }
+decl Horn: r.Backend { name: "horn" }
 decl World: k.Context { description: "Family relationships" }
-decl Family: r.Resolver { method: Derive context: World }
+decl Family: r.Resolver { backend: Horn context: World }
 fact r.premises(Family, parent)
-fact r.uses_rule(Family, Direct)
-fact r.uses_rule(Family, Transitive)
+fact r.assumes(Family, Direct)
+fact r.assumes(Family, Transitive)
 fact r.handles(Family, ancestor)
 
 goal AncestryOfCarol { AliceAncestorOfCarol }
@@ -102,6 +105,57 @@ the proof is listed to run once more, because it rested on that fact.
 
 The output above is shortened. A satisfied goal records derivability under
 its selected inputs; it does not automatically assert the claim as a fact.
+`Direct` and `Transitive` are claims like any other: naming them asserts
+nothing, and they become premises only because the resolver assumes them.
+
+## Extensions
+
+A module declares vocabulary and says nothing about how it is implemented.
+An extension implements it: a directory with an `extension.toml` that binds
+each declaration to a native symbol. The claims are not implemented: they
+are composed from the vocabulary and translated through the bindings.
+
+```len
+module mathematics.interval
+
+type Number
+type Interval
+rel contains(i: Interval, x: Number)
+rel subset(a: Interval, b: Interval)
+
+claim SubsetPreservesMembership {
+    forall a, b: Interval, x: Number {
+        subset(a, b) and contains(a, x) implies contains(b, x)
+    }
+}
+```
+
+```toml
+# extensions/intervals/extension.toml
+[extension]
+name = "intervals"
+version = "0.1.0"
+backend = "lean"
+sources = ["Intervals.lean"]
+
+[modules."mathematics.interval".types]
+Number = "Intervals.Number"
+Interval = "Intervals.Interval"
+[modules."mathematics.interval".relations]
+contains = "Intervals.contains"
+subset = "Intervals.subset"
+
+[proofs]
+"mathematics.interval.SubsetPreservesMembership" = { file = "proofs/Subset.lean" }
+```
+
+The project allows the extension under `[extensions]` in `.len/config.toml`,
+and a separate module selects it for a resolver with `r.uses`. `len apply`
+then generates the Lean theorem, has Lean check the extension's proof, and
+records the result together with the axioms the proof uses. `len extensions`
+shows what each extension binds. The complete example is in
+[examples/mathematics](examples/mathematics) and
+[examples/extensions/intervals](examples/extensions/intervals).
 
 ## Where the ideas come from
 
@@ -128,10 +182,11 @@ LEN is at 0.1.1 and is being built. This is how far it reaches:
 | The ontology level: `type`, `const`, `rel`, `fact`, `claim`, modules | built: checked by `len check` |
 | Knowledge ontology experiment: `fn`, declaration references, typed `decl` and TOML objects | built on this branch: checked data and signatures; no automatic inference |
 | Standard library: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` | bundled LEN source, compiled by the normal checker on import |
-| L1: scoped forms, typed `rule`, relational `goal` | built on this branch: domain words are ordinary vocabulary |
-| `len plan` and `len apply` | configured `std.resolution` objects; Horn `derive` executes; missing adapters are reported |
+| L1: scoped forms, compound claims (`forall`, `exists`, `and`, `or`, `not`, `implies`, function application), `goal` | built on this branch: domain words are ordinary vocabulary |
+| `len plan` and `len apply` | configured `std.resolution` objects; `horn` and `lean` execute; missing backends and bindings are reported |
+| Extensions: manifests, project allow-list, `len extensions` | built on this branch: Lean and Horn sources; Rust is design |
 | Records and stale results | one record per resolved goal, with artifacts; changed inputs list the run again |
-| First-order logic, Lean, evidence and four truth values | design |
+| First-order logic beyond Lean, evidence and four truth values | design |
 | Programs as results: a Rust backend, tests as evidence | design |
 | LEN inside HyperMarkDown cards, and HQL reading the records | design |
 

@@ -50,7 +50,6 @@
     ],
     "goals": [],
     "relations": [],
-    "rules": [],
     "types": []
   },
   "module": "ontology.knowledge.program",

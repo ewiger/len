@@ -1,5 +1,0 @@
-module reject.goal_schematic_claim
-type T
-rel p(x:T)
-claim C(x:T) { p(x) }
-goal G { C }

@@ -1,0 +1,7 @@
+// A function application is a term of the function's result type.
+module reject.function_result_type
+type Seq
+type Size
+rel sorted(s: Seq)
+fn length(s: Seq) -> Size
+claim Wrong { forall s: Seq { sorted(length(s)) } }

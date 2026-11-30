@@ -1,5 +1,6 @@
-// Native representations are typed data. Only ground Horn queries execute.
-// Other adapters, universal propositions and code generation remain open.
+// The definition of ancestry is two Horn-shaped claims a resolver assumes.
+// Its transitivity is universal, so `horn` cannot settle it: a `lean`
+// resolver with a configured extension that binds the vocabulary can.
 module formal.ancestry
 import std.knowledge as k
 import std.resolution as r
@@ -8,31 +9,27 @@ type Person
 rel parent(x: Person, y: Person)
 rel ancestor(x: Person, y: Person)
 
-rel transitive(r: Rel(Person, Person))
-
-claim AncestryTransitivity {
-    transitive(ancestor)
+claim Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+claim Through {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+claim AncestryTransitive {
+    forall x, y, z: Person {
+        ancestor(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
 }
 
-decl GenealogyContext: k.Context { description: "Genealogy interpretation" }
-decl GenealogyAdapter: k.Adapter { name: "fol" }
-decl GenealogyMethod: k.Method { adapter: GenealogyAdapter operation: "derive" }
-decl Genealogy: r.Resolver { method: GenealogyMethod context: GenealogyContext }
+decl Lean: r.Backend { name: "lean" }
+decl Genealogy: k.Context { description: "Ancestry as the least relation closed under both claims" }
+decl Inductive: r.Extension { name: "genealogy" }
+decl Proofs: r.Resolver { backend: Lean context: Genealogy }
+fact r.uses(Proofs, Inductive)
+fact r.assumes(Proofs, Direct)
+fact r.assumes(Proofs, Through)
 
-decl GenealogyFixedPointContext: k.Context { description: "GenealogyFixedPoint interpretation" }
-decl GenealogyFixedPointAdapter: k.Adapter { name: "horn" }
-decl GenealogyFixedPointMethod: k.Method { adapter: GenealogyFixedPointAdapter operation: "derive" }
-decl GenealogyFixedPoint: r.Resolver { method: GenealogyFixedPointMethod context: GenealogyFixedPointContext }
-
-decl GenealogyFixedPointProgram1: k.Representation { language: "horn" source: "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)." }
-fact r.program(GenealogyFixedPoint, GenealogyFixedPointProgram1)
-
-decl Expression1: k.Representation { language: "fol" source: "forall x, y, z: Person {\n        (ancestor(x, y) and ancestor(y, z))\n        implies ancestor(x, z)\n    }" }
-goal Review1 { AncestryTransitivity }
-fact r.resolves_with(Review1, Genealogy)
-fact r.query(Review1, Expression1)
-
-decl Expression2: k.Representation { language: "horn" source: "ancestor(x, z) :- ancestor(x, y), ancestor(y, z)." }
-goal Review2 { AncestryTransitivity }
-fact r.resolves_with(Review2, GenealogyFixedPoint)
-fact r.query(Review2, Expression2)
+goal Transitivity { AncestryTransitive }
+fact r.resolves_with(Transitivity, Proofs)

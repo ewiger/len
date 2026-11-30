@@ -42,7 +42,6 @@
         "relation": "records_links(r: Rel(ClaimRef, ClaimRef))"
       }
     ],
-    "rules": [],
     "types": []
   },
   "module": "ontology.knowledge.reflection",

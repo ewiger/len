@@ -58,7 +58,6 @@
     ],
     "goals": [],
     "relations": [],
-    "rules": [],
     "types": []
   },
   "module": "ontology.knowledge.conflict",

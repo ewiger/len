@@ -5,44 +5,29 @@
       "PaidBeforeShipped": "preceded_by(Shipped, Paid)"
     },
     "constants": {
-      "Expression1": "std.knowledge.Representation",
       "Impl": "std.resolution.Resolver",
-      "ImplAdapter": "std.knowledge.Adapter",
-      "ImplContext": "std.knowledge.Context",
-      "ImplMethod": "std.knowledge.Method",
-      "ImplProgram1": "std.knowledge.Representation",
+      "Orders": "std.resolution.Extension",
       "Paid": "State",
       "Placed": "State",
-      "Shipped": "State"
+      "Rust": "std.resolution.Backend",
+      "Shipped": "State",
+      "Typestate": "std.knowledge.Context"
     },
     "facts": [
-      "std.resolution.program(Impl, ImplProgram1)",
-      "std.resolution.resolves_with(Review1, Impl)",
-      "std.resolution.query(Review1, Expression1)"
+      "std.resolution.uses(Impl, Orders)",
+      "std.resolution.resolves_with(Review, Impl)"
     ],
     "goals": [
       {
         "claim": "PaidBeforeShipped",
-        "expressions": [
-          "preceded_by(Shipped, Paid)"
-        ],
-        "name": "Review1"
+        "name": "Review",
+        "proposition": "preceded_by(Shipped, Paid)"
       }
     ],
     "objects": [
       {
-        "name": "ImplContext",
-        "type": "std.knowledge.Context",
-        "value": {
-          "description": {
-            "kind": "string",
-            "value": "Impl interpretation"
-          }
-        }
-      },
-      {
-        "name": "ImplAdapter",
-        "type": "std.knowledge.Adapter",
+        "name": "Rust",
+        "type": "std.resolution.Backend",
         "value": {
           "name": {
             "kind": "string",
@@ -51,16 +36,22 @@
         }
       },
       {
-        "name": "ImplMethod",
-        "type": "std.knowledge.Method",
+        "name": "Typestate",
+        "type": "std.knowledge.Context",
         "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "ImplAdapter"
-          },
-          "operation": {
+          "description": {
             "kind": "string",
-            "value": "derive"
+            "value": "Order states as Rust types"
+          }
+        }
+      },
+      {
+        "name": "Orders",
+        "type": "std.resolution.Extension",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "orders"
           }
         }
       },
@@ -68,41 +59,13 @@
         "name": "Impl",
         "type": "std.resolution.Resolver",
         "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Rust"
+          },
           "context": {
             "kind": "ref",
-            "value": "ImplContext"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "ImplMethod"
-          }
-        }
-      },
-      {
-        "name": "ImplProgram1",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "rust"
-          },
-          "source": {
-            "kind": "string",
-            "value": "pub struct Placed;\n    pub struct Paid;\n    pub struct Shipped;\n    pub struct Order<State> { id: u64, state: State }"
-          }
-        }
-      },
-      {
-        "name": "Expression1",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "rust"
-          },
-          "source": {
-            "kind": "string",
-            "value": "pub fn place(id: u64) -> Order<Placed>;\n    pub fn pay(order: Order<Placed>) -> Order<Paid>;\n    pub fn ship(order: Order<Paid>) -> Order<Shipped>;"
+            "value": "Typestate"
           }
         }
       }
@@ -113,7 +76,6 @@
         "relation": "preceded_by(later: State, earlier: State)"
       }
     ],
-    "rules": [],
     "types": [
       "State"
     ]

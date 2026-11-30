@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use len::core::backend::{wanted, Backend, Inputs};
-use len::core::{digest, Diagnostic, Level, Module, Severity};
+use len::core::{digest, Claim, Diagnostic, Level, Module, Severity};
 use len::elaborator::check_file;
 use len::horn::HornBackend;
+use len::lean::LeanBackend;
 use len::state::State;
 use len::sync::{Found, Manifest, Record, ResultEntry, Stamp};
 use serde_json::{json, Value};
@@ -20,10 +21,10 @@ use crate::cli::modules::{module_path, FileLoader};
 use crate::cli::project::{Project, Target};
 use crate::{collect, FOUND_ERRORS, INTERNAL, USAGE};
 
-/// The backends of this build. `horn` is built in and needs no declaration
-/// in the project's configuration.
+/// The backends of this build. A resolver names one through its
+/// `std.resolution.Backend`; extensions supply what it reads.
 pub fn backends() -> Vec<Box<dyn Backend>> {
-    vec![Box::new(HornBackend)]
+    vec![Box::new(HornBackend), Box::new(LeanBackend)]
 }
 
 /// A run an apply would start.
@@ -133,7 +134,7 @@ impl ClaimPlan {
             goal: Some(self.claim.clone()),
             claim: String::new(),
             module: self.module.clone(),
-            atom: self.atom.clone(),
+            proposition: self.atom.clone(),
             results: entries,
             conclusions: Vec::new(),
         })
@@ -280,8 +281,8 @@ pub fn compute(paths: &[PathBuf], target: Option<&str>) -> Result<Plan, Refused>
             let admitted = if want.context.is_none() {
                 Err("the obligation names no context".to_string())
             } else {
-                Inputs::for_goal(module, &want.claim)
-                    .and_then(|inputs| admitted(&backends, None, inputs))
+                Inputs::for_goal(module, &want.claim, &project.extensions)
+                    .and_then(|inputs| admitted(&backends, inputs))
             };
             let status = match admitted {
                 Err(reason) => Status::NotRunnable(reason),
@@ -358,23 +359,18 @@ fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifes
     };
     let path = len::sync::goal_record_path(&target.root, &module.path, claim);
     let file = target.file(&path);
-    let atom = module
-        .claims
-        .iter()
-        .find(|c| c.name == claim)
-        .and_then(|c| c.atom.as_ref())
-        .map(ToString::to_string)
-        .unwrap_or_else(|| {
-            request
-                .map(|r| {
-                    r.atoms
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(" and ")
-                })
-                .unwrap_or_default()
-        });
+    // What the record states: the requested proposition.
+    let atom = request
+        .map(|r| r.prop.to_string())
+        .or_else(|| {
+            module
+                .claims
+                .iter()
+                .find(|c| c.name == claim)
+                .and_then(Claim::proposition)
+                .map(|p| p.to_string())
+        })
+        .unwrap_or_default();
     let (action, stamp, recorded) = match len::sync::read(&file) {
         Found::Absent if manifest.path_of(&resource).is_some() => {
             (Action::Deleted, None, Vec::new())
@@ -404,31 +400,11 @@ fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifes
 
 /// The backend that would carry out a run with these inputs, or why none
 /// would.
-fn admitted(
-    backends: &[Box<dyn Backend>],
-    asked: Option<&str>,
-    inputs: Inputs,
-) -> Result<(usize, Inputs), String> {
-    let (field, language) = (&inputs.language.0, &inputs.language.1);
-    let index = match asked {
-        Some(name) => {
-            let index = backends
-                .iter()
-                .position(|backend| backend.name() == name)
-                .ok_or_else(|| format!("backend `{name}` is not configured"))?;
-            if !backends[index].accepts(field, language) {
-                return Err(format!("backend `{name}` does not read `{language}`"));
-            }
-            index
-        }
-        None => backends
-            .iter()
-            .position(|backend| backend.accepts(field, language))
-            .ok_or_else(|| {
-                let field = if field == "code" { "code" } else { "logic" };
-                format!("no backend for {field} `{language}`")
-            })?,
-    };
+fn admitted(backends: &[Box<dyn Backend>], inputs: Inputs) -> Result<(usize, Inputs), String> {
+    let index = backends
+        .iter()
+        .position(|backend| backend.name() == inputs.backend)
+        .ok_or_else(|| format!("no backend `{}` in this build", inputs.backend))?;
     backends[index].admits(&inputs)?;
     Ok((index, inputs))
 }

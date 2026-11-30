@@ -41,3 +41,8 @@ value = { adapter = { "$ref" = "RustCompiler" }, operation = "build" }
 [objects."ontology.knowledge.configured.Bindings"]
 type = "k.BindingMap"
 value = { context = { "$ref" = "Classical" }, resource = { "$ref" = "ProofSource" } }
+
+# Extensions this project allows to load (LEN-0018). A resolver selects one
+# with `std.resolution.uses`; an extension not listed here is never read.
+[extensions]
+intervals = { path = "extensions/intervals" }

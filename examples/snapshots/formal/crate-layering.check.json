@@ -2,27 +2,20 @@
   "diagnostics": [],
   "elaborated": {
     "claims": {
-      "CoreIndependentOfCli": "independent_of(Core, Cli)",
-      "NoDependencyCycle": "acyclic(depends_on)"
+      "CliReachesSyntax": "reaches(Cli, Syntax)",
+      "CoreIndependentOfCli": "not reaches(Core, Cli)",
+      "Direct": "forall a: Crate, b: Crate { depends_on(a, b) implies reaches(a, b) }",
+      "NoDependencyCycle": "forall c: Crate { not reaches(c, c) }",
+      "Through": "forall a: Crate, b: Crate, c: Crate { (depends_on(a, b) and reaches(b, c)) implies reaches(a, c) }"
     },
     "constants": {
       "Cli": "Crate",
       "Core": "Crate",
       "Elaborator": "Crate",
-      "Expression1": "std.knowledge.Representation",
-      "Expression2": "std.knowledge.Representation",
-      "Expression3": "std.knowledge.Representation",
-      "OpenWorkspace": "std.resolution.Resolver",
-      "OpenWorkspaceAdapter": "std.knowledge.Adapter",
-      "OpenWorkspaceContext": "std.knowledge.Context",
-      "OpenWorkspaceMethod": "std.knowledge.Method",
-      "OpenWorkspaceProgram1": "std.knowledge.Representation",
+      "Horn": "std.resolution.Backend",
+      "Layers": "std.resolution.Resolver",
       "Syntax": "Crate",
-      "Workspace": "std.resolution.Resolver",
-      "WorkspaceAdapter": "std.knowledge.Adapter",
-      "WorkspaceContext": "std.knowledge.Context",
-      "WorkspaceMethod": "std.knowledge.Method",
-      "WorkspaceProgram1": "std.knowledge.Representation"
+      "Workspace": "std.knowledge.Context"
     },
     "facts": [
       "depends_on(Core, Syntax)",
@@ -31,204 +24,60 @@
       "depends_on(Cli, Syntax)",
       "depends_on(Cli, Core)",
       "depends_on(Cli, Elaborator)",
-      "std.resolution.premises(Workspace, depends_on)",
-      "std.resolution.program(Workspace, WorkspaceProgram1)",
-      "std.resolution.premises(OpenWorkspace, depends_on)",
-      "std.resolution.program(OpenWorkspace, OpenWorkspaceProgram1)",
-      "std.resolution.resolves_with(Review1, Workspace)",
-      "std.resolution.query(Review1, Expression1)",
-      "std.resolution.resolves_with(Review2, Workspace)",
-      "std.resolution.query(Review2, Expression2)",
-      "std.resolution.resolves_with(Review3, OpenWorkspace)",
-      "std.resolution.query(Review3, Expression3)"
+      "std.resolution.premises(Layers, depends_on)",
+      "std.resolution.assumes(Layers, Direct)",
+      "std.resolution.assumes(Layers, Through)",
+      "std.resolution.handles(Layers, reaches)"
     ],
     "goals": [
       {
+        "claim": "CliReachesSyntax",
+        "name": "Reachable",
+        "proposition": "reaches(Cli, Syntax)"
+      },
+      {
         "claim": "CoreIndependentOfCli",
-        "expressions": [
-          "independent_of(Core, Cli)"
-        ],
-        "name": "Review1"
+        "name": "Independent",
+        "proposition": "not reaches(Core, Cli)"
       },
       {
         "claim": "NoDependencyCycle",
-        "expressions": [
-          "acyclic(depends_on)"
-        ],
-        "name": "Review2"
-      },
-      {
-        "claim": "CoreIndependentOfCli",
-        "expressions": [
-          "independent_of(Core, Cli)"
-        ],
-        "name": "Review3"
+        "name": "Acyclic",
+        "proposition": "forall c: Crate { not reaches(c, c) }"
       }
     ],
     "objects": [
       {
-        "name": "WorkspaceContext",
-        "type": "std.knowledge.Context",
-        "value": {
-          "description": {
-            "kind": "string",
-            "value": "Workspace interpretation"
-          }
-        }
-      },
-      {
-        "name": "WorkspaceAdapter",
-        "type": "std.knowledge.Adapter",
+        "name": "Horn",
+        "type": "std.resolution.Backend",
         "value": {
           "name": {
             "kind": "string",
             "value": "horn"
-          }
-        }
-      },
-      {
-        "name": "WorkspaceMethod",
-        "type": "std.knowledge.Method",
-        "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "WorkspaceAdapter"
-          },
-          "operation": {
-            "kind": "string",
-            "value": "derive"
           }
         }
       },
       {
         "name": "Workspace",
-        "type": "std.resolution.Resolver",
-        "value": {
-          "context": {
-            "kind": "ref",
-            "value": "WorkspaceContext"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "WorkspaceMethod"
-          }
-        }
-      },
-      {
-        "name": "WorkspaceProgram1",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "horn"
-          },
-          "source": {
-            "kind": "string",
-            "value": "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)."
-          }
-        }
-      },
-      {
-        "name": "OpenWorkspaceContext",
         "type": "std.knowledge.Context",
         "value": {
           "description": {
             "kind": "string",
-            "value": "OpenWorkspace interpretation"
+            "value": "Declared crate dependencies"
           }
         }
       },
       {
-        "name": "OpenWorkspaceAdapter",
-        "type": "std.knowledge.Adapter",
-        "value": {
-          "name": {
-            "kind": "string",
-            "value": "fol"
-          }
-        }
-      },
-      {
-        "name": "OpenWorkspaceMethod",
-        "type": "std.knowledge.Method",
-        "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "OpenWorkspaceAdapter"
-          },
-          "operation": {
-            "kind": "string",
-            "value": "derive"
-          }
-        }
-      },
-      {
-        "name": "OpenWorkspace",
+        "name": "Layers",
         "type": "std.resolution.Resolver",
         "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
           "context": {
             "kind": "ref",
-            "value": "OpenWorkspaceContext"
-          },
-          "method": {
-            "kind": "ref",
-            "value": "OpenWorkspaceMethod"
-          }
-        }
-      },
-      {
-        "name": "OpenWorkspaceProgram1",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "fol"
-          },
-          "source": {
-            "kind": "string",
-            "value": "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }"
-          }
-        }
-      },
-      {
-        "name": "Expression1",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "horn"
-          },
-          "source": {
-            "kind": "string",
-            "value": ":- reaches(Core, Cli)."
-          }
-        }
-      },
-      {
-        "name": "Expression2",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "horn"
-          },
-          "source": {
-            "kind": "string",
-            "value": ":- reaches(a, a)."
-          }
-        }
-      },
-      {
-        "name": "Expression3",
-        "type": "std.knowledge.Representation",
-        "value": {
-          "language": {
-            "kind": "string",
-            "value": "fol"
-          },
-          "source": {
-            "kind": "string",
-            "value": "not reaches(Core, Cli)"
+            "value": "Workspace"
           }
         }
       }
@@ -241,17 +90,8 @@
       {
         "forms": {},
         "relation": "reaches(a: Crate, b: Crate)"
-      },
-      {
-        "forms": {},
-        "relation": "independent_of(a: Crate, b: Crate)"
-      },
-      {
-        "forms": {},
-        "relation": "acyclic(r: Rel(Crate, Crate))"
       }
     ],
-    "rules": [],
     "types": [
       "Crate"
     ]

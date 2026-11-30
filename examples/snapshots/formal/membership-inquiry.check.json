@@ -16,10 +16,8 @@
     "goals": [
       {
         "claim": null,
-        "expressions": [
-          "weighed(ontology.membership.Membership, MembershipReview)"
-        ],
-        "name": "MembershipSettled"
+        "name": "MembershipSettled",
+        "proposition": "weighed(ontology.membership.Membership, MembershipReview)"
       }
     ],
     "objects": [
@@ -106,7 +104,6 @@
         "relation": "weighed(c: ClaimRef, ctx: std.knowledge.Context)"
       }
     ],
-    "rules": [],
     "types": [
       "Observation"
     ]

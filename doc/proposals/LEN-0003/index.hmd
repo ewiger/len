@@ -255,7 +255,10 @@ Two rules belong to this level and stay here:
 
 ### Rules
 
-The rule question stays open, and `rule` is not part of L0 until it closes.
+[[LEN-0018]] closes the rule question: `rule` is not a keyword. A rule is an
+L1 claim, `forall x, y, z: Person { parent_of(x, y) and parent_of(y, z)
+implies grandparent_of(x, z) }`, and it becomes a premise only when a
+resolver assumes it. The text below records the question as it was posed.
 
 ```len
 rule grandparent(x, y, z: Person) {
@@ -313,7 +316,9 @@ none of the three is selected by default.
   claims with the same canonical atom told apart from one claim?
 - Are there literals at L0 (strings, numbers, dates), and of which types? The
   first implementation has none, and reports one as not yet specified.
-- Is `rule` an L0 construct, and with which of the three semantics?
+- Is `rule` an L0 construct, and with which of the three semantics? Closed by
+  [[LEN-0018]]: neither; a rule is a claim interpreted by the resolver that
+  assumes it, which is the second candidate.
 - [[LEN-0004]] adds a query (`? member(x: Person, o: Organization)`) whose
   pattern is atoms with typed variables, joined by commas as in Datalog. Is
   the query grammar specified here, since a `.len` file and a cell are one

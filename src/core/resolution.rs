@@ -2,12 +2,17 @@
 //! The parser and type checker know none of these relation or object names.
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{backend::Inputs, Atom, Body, Module, Object, Request, Rule, Type, Value, Verbatim};
+use super::{
+    backend::{Inputs, UsedExtension},
+    Atom, Module, Object, Prop, Request, Value,
+};
+use crate::extension::Registry;
 
 #[derive(Default)]
 struct World {
     objects: BTreeMap<String, Object>,
-    rules: BTreeMap<String, Rule>,
+    /// Claim propositions, closed over their parameters.
+    claims: BTreeMap<String, Prop>,
     facts: Vec<Atom>,
     constants: BTreeSet<String>,
 }
@@ -20,17 +25,6 @@ fn qualified(path: Option<&str>, name: &str) -> String {
 }
 
 fn world(module: &Module) -> World {
-    fn ty(typ: &Type, path: Option<&str>) -> Type {
-        match typ {
-            Type::Named(name) => Type::Named(qualified(path, name)),
-            Type::Rel(args) => Type::Rel(args.iter().map(|t| ty(t, path)).collect()),
-            Type::Fn(args, result) => Type::Fn(
-                args.iter().map(|t| ty(t, path)).collect(),
-                Box::new(ty(result, path)),
-            ),
-            _ => typ.clone(),
-        }
-    }
     fn value(v: &Value, path: Option<&str>) -> Value {
         match v {
             Value::Ref(id) => Value::Ref(qualified(path, id)),
@@ -41,22 +35,6 @@ fn world(module: &Module) -> World {
                     .collect(),
             ),
             _ => v.clone(),
-        }
-    }
-    fn atom(a: &Atom, path: Option<&str>, vars: &BTreeSet<String>) -> Atom {
-        Atom {
-            relation: qualified(path, &a.relation),
-            args: a
-                .args
-                .iter()
-                .map(|a| {
-                    if vars.contains(a) {
-                        a.clone()
-                    } else {
-                        qualified(path, a)
-                    }
-                })
-                .collect(),
         }
     }
     fn visit(module: &Module, root: bool, visited: &mut BTreeSet<String>, out: &mut World) {
@@ -85,20 +63,18 @@ fn world(module: &Module) -> World {
         for (name, _, _) in &module.constants {
             out.constants.insert(qualified(path, name));
         }
-        out.facts
-            .extend(module.facts.iter().map(|a| atom(a, path, &BTreeSet::new())));
-        for rule in &module.rules {
-            let vars = rule.params.iter().map(|(n, _)| n.clone()).collect();
-            let mut rule = rule.clone();
-            rule.name = qualified(path, &rule.name);
-            rule.params = rule
-                .params
-                .iter()
-                .map(|(n, t)| (n.clone(), ty(t, path)))
-                .collect();
-            rule.body = rule.body.iter().map(|a| atom(a, path, &vars)).collect();
-            rule.head = atom(&rule.head, path, &vars);
-            out.rules.insert(rule.name.clone(), rule);
+        out.facts.extend(module.facts.iter().map(|a| Atom {
+            relation: qualified(path, &a.relation),
+            args: a.args.iter().map(|arg| qualified(path, arg)).collect(),
+        }));
+        for claim in &module.claims {
+            if let Some(prop) = claim.proposition() {
+                let prop = match path {
+                    Some(path) => prop.qualified(path),
+                    None => prop,
+                };
+                out.claims.insert(qualified(path, &claim.name), prop);
+            }
         }
     }
     let mut out = World::default();
@@ -129,6 +105,7 @@ impl World {
     }
     fn resolver(&self, request: &Request) -> Result<String, String> {
         let explicit = self.links("resolves_with", &request.name);
+        let relations = request.prop.relations();
         let candidates = if explicit.is_empty() {
             self.facts
                 .iter()
@@ -138,7 +115,7 @@ impl World {
                 .into_iter()
                 .filter(|id| {
                     let handles = self.links("handles", id);
-                    request.atoms.iter().all(|a| handles.contains(&a.relation))
+                    relations.iter().all(|r| handles.contains(r))
                 })
                 .collect::<Vec<_>>()
         } else {
@@ -166,18 +143,19 @@ fn field<'a>(object: &'a Object, name: &str) -> Result<&'a str, String> {
     }
 }
 
-fn text(source: &str) -> Body {
-    Body::Text(Verbatim {
-        text: source.into(),
-        ..Verbatim::default()
-    })
-}
-
 pub fn resolver_for(module: &Module, request: &Request) -> Result<String, String> {
     world(module).resolver(request)
 }
 
-pub fn inputs(module: &Module, goal: &str) -> Result<Inputs, String> {
+fn identity(module: &str, id: &str) -> String {
+    if id.contains('.') {
+        id.to_string()
+    } else {
+        format!("{module}.{id}")
+    }
+}
+
+pub fn inputs(module: &Module, goal: &str, registry: &dyn Registry) -> Result<Inputs, String> {
     let request = module
         .requests
         .iter()
@@ -186,17 +164,9 @@ pub fn inputs(module: &Module, goal: &str) -> Result<Inputs, String> {
     let world = world(module);
     let resolver_id = world.resolver(request)?;
     let resolver = world.object(&resolver_id, "std.resolution.Resolver")?;
-    let method = world.object(field(resolver, "method")?, "std.knowledge.Method")?;
-    let adapter = world.object(field(method, "adapter")?, "std.knowledge.Adapter")?;
+    let backend = world.object(field(resolver, "backend")?, "std.resolution.Backend")?;
     let context = world.object(field(resolver, "context")?, "std.knowledge.Context")?;
-    let language = field(adapter, "name")?;
-    let operation = field(method, "operation")?;
-    if operation != "derive" {
-        return Err(format!(
-            "method `{}` requests unsupported operation `{operation}`",
-            method.name
-        ));
-    }
+    let engine = field(backend, "name")?;
     let premises = world.links("premises", &resolver_id);
     let facts = world
         .facts
@@ -204,20 +174,67 @@ pub fn inputs(module: &Module, goal: &str) -> Result<Inputs, String> {
         .filter(|a| premises.contains(&a.relation))
         .cloned()
         .collect::<Vec<_>>();
-    let mut rules = world
-        .links("uses_rule", &resolver_id)
+    let mut assumed = world
+        .links("assumes", &resolver_id)
         .iter()
         .map(|id| {
             world
-                .rules
+                .claims
                 .get(id)
-                .cloned()
-                .ok_or_else(|| format!("rule `{id}` is unavailable"))
+                .map(|prop| (id.clone(), prop.clone()))
+                .ok_or_else(|| format!("assumed claim `{id}` did not elaborate"))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    rules.sort_by(|a, b| a.name.cmp(&b.name));
+    assumed.sort_by(|a, b| a.0.cmp(&b.0));
     // The exact configuration objects consumed by this run enter its digest.
-    let mut fields = [resolver, method, adapter, context]
+    let mut consumed = vec![resolver, backend, context];
+    let mut extensions = Vec::new();
+    let mut proof = None;
+    for id in world.links("uses", &resolver_id) {
+        let object = world.object(&id, "std.resolution.Extension")?;
+        consumed.push(object);
+        let name = field(object, "name")?;
+        let extension = registry.extension(name)?;
+        if extension.backend != engine {
+            return Err(format!(
+                "extension `{name}` is for backend `{}`, and resolver `{resolver_id}` uses \
+                 `{engine}`",
+                extension.backend
+            ));
+        }
+        let goal_id = identity(&module.path, goal);
+        let claim_id = request.claim.as_deref().map(|c| identity(&module.path, c));
+        let supplied = extension.proofs.get(&goal_id).or_else(|| {
+            claim_id
+                .as_ref()
+                .and_then(|claim| extension.proofs.get(claim))
+        });
+        if let Some(text) = supplied {
+            if proof.replace(text.clone()).is_some() {
+                return Err(format!("goal `{goal}` has proofs in several extensions"));
+            }
+        }
+        let mut bindings = Vec::new();
+        for (module, table) in &extension.modules {
+            for (kind, name, native) in table.entries() {
+                bindings.push((
+                    kind.to_string(),
+                    format!("{module}.{name}"),
+                    native.to_string(),
+                ));
+            }
+        }
+        bindings.sort();
+        extensions.push(UsedExtension {
+            name: extension.name,
+            version: extension.version,
+            sources: extension.sources,
+            bindings,
+            tactic: extension.tactic,
+        });
+    }
+    extensions.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut fields = consumed
         .iter()
         .map(|o| {
             (
@@ -226,57 +243,20 @@ pub fn inputs(module: &Module, goal: &str) -> Result<Inputs, String> {
             )
         })
         .collect::<Vec<_>>();
-    let mut definitions = Vec::new();
-    for id in world.links("program", &resolver_id) {
-        let repr = world.object(&id, "std.knowledge.Representation")?;
-        if field(repr, "language")? != language {
-            return Err(format!(
-                "representation `{id}` does not use adapter language `{language}`"
-            ));
-        }
-        definitions.push((id, Vec::new(), text(field(repr, "source")?)));
-    }
-    let queries = world.links("query", &request.name);
-    let (formal, query) = match queries.as_slice() {
-        [] => (text(""), Some(request.atoms.clone())),
-        [id] => {
-            let repr = world.object(id, "std.knowledge.Representation")?;
-            if field(repr, "language")? != language {
-                return Err(format!(
-                    "query `{id}` does not use adapter language `{language}`"
-                ));
-            }
-            fields.push(("query-representation".into(), id.clone()));
-            (text(field(repr, "source")?), None)
-        }
-        _ => {
-            return Err(format!(
-                "goal `{goal}` has multiple native query representations"
-            ))
-        }
-    };
     fields.sort();
-    let mut constants = world.constants.clone();
-    constants.extend(facts.iter().flat_map(|a| a.args.iter().cloned()));
-    constants.extend(request.atoms.iter().flat_map(|a| a.args.iter().cloned()));
     Ok(Inputs {
         module: module.path.clone(),
-        verb: "resolve".into(),
         goal: goal.into(),
         resolver: resolver_id,
         context: context.name.clone(),
+        backend: engine.to_string(),
+        proposition: request.prop.clone(),
         requested: request.atoms.clone(),
-        language: ("logic".into(), language.into()),
-        truth: None,
-        semantics: None,
-        uses: premises,
-        assumptions: Vec::new(),
         fields,
-        constants: constants.into_iter().collect(),
+        constants: world.constants.into_iter().collect(),
         facts,
-        definitions,
-        formal,
-        rules,
-        query,
+        assumed,
+        extensions,
+        proof,
     })
 }

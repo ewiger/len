@@ -20,7 +20,6 @@
         "relation": "located(organization: modules.Organization, place: Place)"
       }
     ],
-    "rules": [],
     "types": [
       "Place"
     ]

@@ -9,6 +9,33 @@ The language is in active development.
 
 ## [Unreleased]
 
+### Added
+
+- **Extensions** (LEN-0018). An `extension.toml` binds the declarations of
+  LEN modules to native symbols and carries native sources and proofs. A
+  project allows an extension under `[extensions]` in `.len/config.toml`;
+  the ontology selects it for a resolver with `std.resolution.uses`.
+- **The `lean` backend.** A goal's proposition is translated into a Lean
+  theorem through the bindings. Lean checks the extension's proof, and the
+  axioms it uses are recorded. A rejected proof is unsatisfied, and `sorry`
+  is inconclusive.
+- **Compound claims at L1:** `not`, `and`, `or`, `implies`, `forall`,
+  `exists`, and function application in arguments. A goal can request a
+  claim's negation.
+- **`len extensions`** lists each allowed extension and what it binds,
+  module by module, with coverage and documentation.
+- **Doc comments:** `///` above a declaration documents it, as in HQL.
+
+### Changed
+
+- **`rule` is removed.** A rule is a claim that a resolver assumes with
+  `r.assumes`. `RuleRef` and `r.uses_rule` are removed.
+- **Resolvers name a backend:** `r.Resolver { backend: r.Backend context }`
+  replaces the `method` field. `r.program` and `r.query` are removed; native
+  code lives in extensions.
+- Records state the requested `proposition`. Historical records with `atom`
+  still read.
+
 ## [0.1.1] — 2026-11-30
 
 A patch release: LEN is one crate, the stated Rust version is one LEN builds

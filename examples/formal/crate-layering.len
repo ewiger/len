@@ -1,5 +1,5 @@
-// Native representations are typed data. Only ground Horn queries execute.
-// Other adapters, universal propositions and code generation remain open.
+// Reachability over declared dependencies. `horn` derives what is reachable;
+// independence and acyclicity are negative, so they need another resolver.
 module formal.crate_layering
 import std.knowledge as k
 import std.resolution as r
@@ -10,9 +10,6 @@ const Syntax, Core, Elaborator, Cli: Crate
 rel depends_on(a: Crate, b: Crate)
 rel reaches(a: Crate, b: Crate)
 
-rel independent_of(a: Crate, b: Crate)
-rel acyclic(r: Rel(Crate, Crate))
-
 fact depends_on(Core, Syntax)
 fact depends_on(Elaborator, Syntax)
 fact depends_on(Elaborator, Core)
@@ -20,45 +17,26 @@ fact depends_on(Cli, Syntax)
 fact depends_on(Cli, Core)
 fact depends_on(Cli, Elaborator)
 
-claim CoreIndependentOfCli {
-    independent_of(Core, Cli)
+claim Direct {
+    forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }
 }
-
+claim Through {
+    forall a, b, c: Crate { depends_on(a, b) and reaches(b, c) implies reaches(a, c) }
+}
+claim CliReachesSyntax { reaches(Cli, Syntax) }
+claim CoreIndependentOfCli { not reaches(Core, Cli) }
 claim NoDependencyCycle {
-    acyclic(depends_on)
+    forall c: Crate { not reaches(c, c) }
 }
 
-decl WorkspaceContext: k.Context { description: "Workspace interpretation" }
-decl WorkspaceAdapter: k.Adapter { name: "horn" }
-decl WorkspaceMethod: k.Method { adapter: WorkspaceAdapter operation: "derive" }
-decl Workspace: r.Resolver { method: WorkspaceMethod context: WorkspaceContext }
+decl Horn: r.Backend { name: "horn" }
+decl Workspace: k.Context { description: "Declared crate dependencies" }
+decl Layers: r.Resolver { backend: Horn context: Workspace }
+fact r.premises(Layers, depends_on)
+fact r.assumes(Layers, Direct)
+fact r.assumes(Layers, Through)
+fact r.handles(Layers, reaches)
 
-fact r.premises(Workspace, depends_on)
-
-decl WorkspaceProgram1: k.Representation { language: "horn" source: "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)." }
-fact r.program(Workspace, WorkspaceProgram1)
-
-decl OpenWorkspaceContext: k.Context { description: "OpenWorkspace interpretation" }
-decl OpenWorkspaceAdapter: k.Adapter { name: "fol" }
-decl OpenWorkspaceMethod: k.Method { adapter: OpenWorkspaceAdapter operation: "derive" }
-decl OpenWorkspace: r.Resolver { method: OpenWorkspaceMethod context: OpenWorkspaceContext }
-
-fact r.premises(OpenWorkspace, depends_on)
-
-decl OpenWorkspaceProgram1: k.Representation { language: "fol" source: "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }" }
-fact r.program(OpenWorkspace, OpenWorkspaceProgram1)
-
-decl Expression1: k.Representation { language: "horn" source: ":- reaches(Core, Cli)." }
-goal Review1 { CoreIndependentOfCli }
-fact r.resolves_with(Review1, Workspace)
-fact r.query(Review1, Expression1)
-
-decl Expression2: k.Representation { language: "horn" source: ":- reaches(a, a)." }
-goal Review2 { NoDependencyCycle }
-fact r.resolves_with(Review2, Workspace)
-fact r.query(Review2, Expression2)
-
-decl Expression3: k.Representation { language: "fol" source: "not reaches(Core, Cli)" }
-goal Review3 { CoreIndependentOfCli }
-fact r.resolves_with(Review3, OpenWorkspace)
-fact r.query(Review3, Expression3)
+goal Reachable { CliReachesSyntax }
+goal Independent { CoreIndependentOfCli }
+goal Acyclic { NoDependencyCycle }

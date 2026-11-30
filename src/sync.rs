@@ -74,7 +74,9 @@ pub struct Record {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub claim: String,
     pub module: String,
-    pub atom: String,
+    /// The requested proposition. Historical records call it `atom`.
+    #[serde(alias = "atom")]
+    pub proposition: String,
     #[serde(default)]
     pub results: Vec<ResultEntry>,
     #[serde(default)]
@@ -326,7 +328,7 @@ mod tests {
             goal: None,
             claim: "AliceAncestorOfCarol".into(),
             module: "formal.contexts".into(),
-            atom: "ancestor(Alice, Carol)".into(),
+            proposition: "ancestor(Alice, Carol)".into(),
             results: vec![ResultEntry {
                 resolver: None,
                 obligation: "prove AliceAncestorOfCarol in Family".into(),

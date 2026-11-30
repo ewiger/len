@@ -48,7 +48,6 @@
         "relation": "encoding_total_on_range(r: Rel(Nat, U64))"
       }
     ],
-    "rules": [],
     "types": [
       "Nat",
       "U64"
