@@ -1,9 +1,0 @@
-[check]
-status = "ok"
-
-[check.ontology-only]
-status = "ok"
-
-[elaborated]
-facts = ["member(Alice, CERN)"]
-claims = { Membership = "member(Bob, CERN)" }

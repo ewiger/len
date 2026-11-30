@@ -1,6 +1,6 @@
 # LEN-0002: Two levels, one executable: the ontology level and the formal level
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [architecture and language levels](../../notes/len-design/01-architecture.md);
 design discussion of 2026-11-29 on running `len` ontology-only
@@ -66,7 +66,7 @@ flowchart TB
         C[context / assume / define / formal / model]
         E[evidence / observe / method / evaluate]
         G[prove / justify / validate / challenge / ...]
-        J[conclude / decide / accept / publish / policy]
+        J[conclude / decide / accept / policy]
     end
     O --> C --> E --> G --> J
 ```
@@ -96,8 +96,7 @@ level is chosen.
 ```text
 len check  [--ontology-only] PATH...     parse, resolve and check
 len render [--ontology-only] CARD...     evaluate len#eval cells and write their output
-len run    PATH...                       pursue open goals (formal level only)
-len state | plan | apply ...             the local state and targets (formal level only)
+len plan | apply ...                     plan and carry out runs and writes (formal level only)
 ```
 
 - `len` MUST run at the formal level unless `--ontology-only` is given.
@@ -106,11 +105,11 @@ len state | plan | apply ...             the local state and targets (formal lev
   construct; this run is ontology-only ``. The run MUST continue, so that one
   pass reports every such construct.
 - Under `--ontology-only`, `len` MUST NOT open goals, invoke backends, read
-  secrets, or write `.len/` ([[LEN-0007]]). It MAY read `len.toml`.
-- `len run`, `len state`, `len plan` and `len apply` MUST refuse
+  secrets, or write `.len/` ([[LEN-0013]]). It MAY read `.len/config.toml`.
+- `len plan`, `len apply` and `len import` MUST refuse
   `--ontology-only` with a usage error, because they exist only to do what an
   ontology-only run forbids.
-- A project MAY default to ontology-only in `len.toml`
+- A project MAY default to ontology-only in `.len/config.toml`
   (`level = "ontology"`). The command line overrides configuration in both
   directions; `--formal` is the explicit spelling of the default for that
   purpose.
@@ -123,8 +122,8 @@ flowchart LR
     K --> Q{"--ontology-only?"}
     Q -->|yes| D[diagnostics<br/>no effects]
     Q -->|no| G[elaborate contexts,<br/>formal meaning, goals]
-    G --> X[len run: pursue goals<br/>through backends]
-    X --> ST[(.len/ knowledge state)]
+    G --> PL[len plan: list runs and writes]
+    PL --> X[len apply: run backends,<br/>write the knowledge base]
 ```
 
 ### Diagnostics
@@ -166,7 +165,7 @@ error.
 - Every example under `examples/formal/` passes `len check` and fails
   `len check --ontology-only` with exactly the expected `LEN-L0-001`
   diagnostics.
-- `len run --ontology-only` exits with a usage error and writes nothing.
+- `len plan --ontology-only` exits with a usage error and writes nothing.
 
 ## Open Questions
 
@@ -181,3 +180,5 @@ error.
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: `len run` and `len state` removed, following [[LEN-0013]]
+- 2026-11-30: implemented in part: the level gate: `--ontology-only` and `LEN-L0-001`

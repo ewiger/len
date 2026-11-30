@@ -6,13 +6,16 @@ Related: `crates/len-sync`
 
 ## Expected
 
-Targets declared in `len.toml`; `publish` declarations computing desired
-articles; `len plan` reporting create, update, unchanged, drift, conflict and
-retire per article; `len apply` as a saga with per-step digest checks and atomic
-writes; `len state adopt` and `len state recover`.
+Targets and backends declared in `.len/config.toml`; `card` declarations
+computing desired resources; stamps and the manifest; `len plan` listing run
+actions with their backends, and create, update, unchanged, known after apply,
+drift, conflict and retire per resource, without running anything; `len apply`
+running the listed actions and then writing, as a saga with per-step digest
+checks and atomic writes; `len apply --run-only`; `len import`.
 
 ## Done when
 
 - [ ] Every scenario of the [[LEN-0013]] test plan passes against a temporary
   vault.
+- [ ] `len plan` invokes no backend.
 - [ ] `len plan --detailed-exitcode` exits `5` with actions and `6` with drift.

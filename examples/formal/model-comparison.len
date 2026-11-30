@@ -5,9 +5,9 @@ type PhysicalModel
 type ExperimentalDomain
 // IdealGas and VanDerWaals are introduced by `model` below. Whether a model
 // is usable where a PhysicalModel is expected is open (LEN-0005).
-individual LowPressureDomain: ExperimentalDomain
+const LowPressureDomain: ExperimentalDomain
 
-rel adequate(model: PhysicalModel, domain: ExperimentalDomain)
+rel adequate(candidate: PhysicalModel, domain: ExperimentalDomain)
 rel better_predicts(a: PhysicalModel, b: PhysicalModel)
 
 claim GasAdequacy { adequate(IdealGas, LowPressureDomain) }
@@ -46,21 +46,25 @@ method ComparePredictions {
     implementation: hql::statistics::prediction_error
 }
 
-evaluate E1 in ModelComparison {
-    method: ComparePredictions
-    using: IdealGas, Experiment1
-}
+goal PredictionsCompared {
+    evaluate E1 in ModelComparison {
+        method: ComparePredictions
+        using: IdealGas, Experiment1
+    }
 
-evaluate E2 in ModelComparison {
-    method: ComparePredictions
-    using: VanDerWaals, Experiment1
+    evaluate E2 in ModelComparison {
+        method: ComparePredictions
+        using: VanDerWaals, Experiment1
+    }
 }
 
 formal VanDerWaalsBetter in ModelComparison {
     error(E2) < error(E1)
 }
 
-decide NextExperiment {
-    objective: distinguish(IdealGas, VanDerWaals)
-    method: maximize_information_gain
+goal NextExperimentChosen {
+    decide NextExperiment {
+        objective: distinguish(IdealGas, VanDerWaals)
+        method: maximize_information_gain
+    }
 }

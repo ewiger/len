@@ -1,17 +1,30 @@
 # Examples
 
-Every program here is a test ([LEN-0011](../doc/proposals/LEN-0011/index.hmd)):
-each `.len` file and each card with a `len#eval` cell has an expectation file
-beside it, and `cargo test --test examples` runs the corpus through the `len`
-binary once the harness exists ([issue 0003](../doc/issues/0003-example-corpus-harness.hmd)).
+Every program here is a test ([LEN-0011](../doc/proposals/LEN-0011/index.hmd)),
+run through the `len` binary by `cargo test --test examples`.
 
-| Folder | Holds | Passes |
+| Folder | Holds | Tested by |
 | --- | --- | --- |
-| `ontology/` | ontology-level programs | `len check` and `len check --ontology-only` |
-| `formal/` | formal-level programs | `len check`; `--ontology-only` reports each formal-level construct |
-| `reject/` | one broken rule each | neither; the expectation names the diagnostic |
-| `hmd/` | a small vault of cards with `len#eval` cells | `len check` on the vault |
+| `ontology/` | ontology-level programs | a snapshot of `len check`, with and without `--ontology-only` |
+| `formal/` | formal-level programs | a snapshot of `len check` |
+| `hmd/` | a small vault of cards with `len#eval` cells | a snapshot of `len check` on the vault |
+| `reject/` | one broken rule each | the hand-written `.expect.yaml` beside it, naming the diagnostic |
+
+The formal examples, in reading order:
+
+| File | Shows |
+| --- | --- |
+| `formal/contexts.len` | what `context`, `logic`, `use`, `facts`, `assume`, `define`, `formal` and `goal` each do: one claim in three contexts |
+| `formal/ancestry.len` | a claim about a relation, unprovable in one context and provable in another |
+| `formal/membership-inquiry.len` | conflicting evidence, two justifications and a conclusion wanted |
+| `formal/model-comparison.len` | models, a method and evaluations; documentation only |
+
+A snapshot is the JSON document `len check --envelope json` prints, without its
+message text. The harness keeps them under `snapshots/`, and a change to one is
+reviewed as a diff; `LEN_BLESS=1 cargo test --test examples` rewrites them.
+`len check` reads the ontology level in full. Formal-level constructs are
+delimited and not read yet, so a snapshot lists them as `unchecked`, and the
+cards under `hmd/` are not read at all. Nothing here runs a backend.
 
 The fixtures come from the [design notes](../doc/notes/len-design/07-inquiry-cycles.md).
-Names such as Alice, Bob and CERN are fictional. Until the parser exists the
-expectations are provisional: `examples/index.toml` marks them so.
+Names such as Alice, Bob and CERN are fictional.

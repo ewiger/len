@@ -114,17 +114,17 @@ flowchart BT
 | ID | Status | Title |
 | --- | --- | --- |
 | [LEN-0001](LEN-0001/index.hmd) | drafted | LEN is a language for reasoning |
-| [LEN-0002](LEN-0002/index.hmd) | drafted | Two levels, one executable: the ontology level and the formal level |
-| [LEN-0003](LEN-0003/index.hmd) | drafted | The ontology level: types, constants, relations, forms, facts and claims |
+| [LEN-0002](LEN-0002/index.hmd) | implemented in part | Two levels, one executable: the ontology level and the formal level |
+| [LEN-0003](LEN-0003/index.hmd) | implemented in part | The ontology level: types, constants, relations, forms, facts and claims |
 | [LEN-0004](LEN-0004/index.hmd) | drafted | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card |
 | [LEN-0005](LEN-0005/index.hmd) | drafted | Formal contexts and embedded object languages |
-| [LEN-0006](LEN-0006/index.hmd) | drafted | Inquiry: goals, evidence, methods and justification |
+| [LEN-0006](LEN-0006/index.hmd) | implemented in part | Inquiry: goals, evidence, methods and justification |
 | [LEN-0007](LEN-0007/index.hmd) | drafted | The knowledge state: an event ledger, an artifact store and Git |
 | [LEN-0008](LEN-0008/index.hmd) | drafted | Lineage, freshness and maintenance policies |
 | [LEN-0009](LEN-0009/index.hmd) | drafted | HQL integration: the `len` module and methods implemented in HQL |
-| [LEN-0010](LEN-0010/index.hmd) | drafted | The Rust workspace: crates and their boundaries |
-| [LEN-0011](LEN-0011/index.hmd) | drafted | Examples are tests: the example corpus and its expectations |
+| [LEN-0010](LEN-0010/index.hmd) | implemented in part | The Rust workspace: crates and their boundaries |
+| [LEN-0011](LEN-0011/index.hmd) | implemented in part | Examples are tests: the example corpus and its expectations |
 | [LEN-0012](LEN-0012/index.hmd) | drafted | Reflection: `conclude`, `challenge`, `review` and `revise` |
 | [LEN-0013](LEN-0013/index.hmd) | drafted | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply |
-| [LEN-0014](LEN-0014/index.hmd) | drafted | The command-line interface |
+| [LEN-0014](LEN-0014/index.hmd) | implemented in part | The command-line interface |
 | [LEN-0015](LEN-0015/index.hmd) | drafted | Lint: warnings about sources that are valid but suspect |

@@ -1,6 +1,6 @@
 # LEN-0003: The ontology level: types, constants, relations, forms, facts and claims
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [ontological language](../../notes/len-design/02-l0-ontology.md)
 **Depends on**: [[LEN-0002]]
@@ -133,6 +133,7 @@ classDiagram
   constants exist, and closed types would be a formal-level matter
   ([[LEN-0005]]). The notes list this as a blocking question; see Open
   Questions.
+- `const` MAY introduce several names of one type: `const Alice, Bob: Person`.
 - `const` MUST name a declared type. The same name MUST NOT be declared as
   a constant of two types in one module.
 
@@ -308,18 +309,19 @@ none of the three is selected by default.
 
 ## Open Questions
 
-- Is a list `const Alice, Bob: Person` allowed, or one name per declaration?
 - How are generic relation parameters written (`rel transitive<T>(r: Rel(T,
   T))`)?
 - Are claim instances separate identities from their template? How are two
   claims with the same canonical atom told apart from one claim?
-- Are there literals at L0 (strings, numbers, dates), and of which types?
+- Are there literals at L0 (strings, numbers, dates), and of which types? The
+  first implementation has none, and reports one as not yet specified.
 - Is `rule` an L0 construct, and with which of the three semantics?
 - [[LEN-0004]] adds a query (`? member(x: Person, o: Organization)`) whose
   pattern is atoms with typed variables, joined by commas as in Datalog. Is
   the query grammar specified here, since a `.len` file and a cell are one
   language?
-- Are subtypes (`type Student: Person`) part of L0?
+- Are subtypes (`type Student: Person`) part of L0? The first implementation
+  reports one as not yet specified.
 - Is [[LEN-0005]]'s default right, that no fact is a premise of a context
   unless the context selects it?
 - Are types open, as proposed, and how is a closed type declared?
@@ -329,3 +331,4 @@ none of the three is selected by default.
 - 2026-11-29: drafted
 - 2026-11-29: `individual` renamed to `const`, and the term to constant
 - 2026-11-29: open question added on the query of [[LEN-0004]]
+- 2026-11-30: implemented in part: `len check` for the seven ontology-level declarations

@@ -1,6 +1,6 @@
 # LEN-0006: Inquiry: goals, evidence, methods and justification
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md);
 design discussion of 2026-11-29 on verbs for work and nouns for declarations
@@ -9,11 +9,14 @@ design discussion of 2026-11-29 on verbs for work and nouns for declarations
 
 ## Abstract
 
-The formal level declares intellectual work as **goals**. A goal is written as
-a verb applied to a target: `prove C1 in Genealogy`, `justify Membership`,
-`validate C3 against DomainEvidence`. Declarations of things stay nouns:
-`evidence`, `method`, `context`. A goal is not an assertion that it has been
-met; a structurally valid program may be epistemically incomplete, and open
+The formal level declares intellectual work as **goals**. A goal is a named
+block, `goal G { … }`, and it is a thing that exists once declared, like a
+claim. What it holds is work that is desired and has not happened yet: each
+line of the block is an **obligation**, a verb applied to a target, such as
+`prove C1 in Genealogy`, `justify Membership` or
+`validate C3 against DomainEvidence`. A verb is written nowhere else.
+Declarations of things stay nouns: `evidence`, `method`, `context`. A goal is
+not an assertion that it has been met; a structurally valid program may be epistemically incomplete, and open
 goals are invitations to automated or human investigation. Each goal has an
 **obligation contract** (target, context, admissible inputs, allowed methods
 and backends, result type and completion criterion) that separates *what
@@ -62,21 +65,27 @@ a piece of work by its first word.
 
 | Kind | Keywords | Produces |
 | --- | --- | --- |
-| Declarations (nouns) | `type`, `const`, `rel`, `form`, `fact`, `claim`, `context`, `evidence`, `method`, `model`, `policy`, `query` ([[LEN-0004]]) | a declared object |
+| Declarations (nouns) | `type`, `const`, `rel`, `form`, `fact`, `claim`, `context`, `evidence`, `method`, `model`, `policy`, `query` ([[LEN-0004]]), `goal` | a declared object |
 | Meaning (verbs that complete at check time) | `define`, `formal`, `assume` | a meaning in a context |
 | Logical goals | `prove`, `disprove`, `derive`, `verify` | a proof, a refutation, consequences, a check |
 | Epistemic goals | `justify`, `validate`, `discover`, `explain`, `estimate`, `compare`, `evaluate`, `observe` | a justification, a validation, a discovery, an explanation, an estimate, a comparison, a result, an observation |
 | Reflection ([[LEN-0012]]) | `conclude`, `challenge`, `review`, `revise`, `resolve` | a conclusion, a challenge, a review, a revision |
 | Decision and praxis | `decide`, `act` | a decision, an action record |
 | Maintenance ([[LEN-0007]]) | `accept`, `reject`, `retract` | a state transition |
-| Desired state ([[LEN-0013]]) | `publish … to T` | what a target should contain |
+| Resources ([[LEN-0013]]) | `card` | a card that exists in a target |
 
+- The three moods of the surface are kept apart. A noun declares something
+  that **is**, once declared: a type, a claim, evidence, a goal. A verb of
+  meaning (`define`, `formal`, `assume`) is **complete when checked**. A verb
+  of work is **desired**: it has not happened, and it is written only inside a
+  `goal` block.
 - A goal keyword MUST be a verb. The object a goal produces is named by the
   verb's noun (`justify` → justification, `conclude` → conclusion) and is a
   record in the knowledge state, never a declaration in source.
-- `define`, `formal`, `assume` and `publish` are verbs that declare rather
-  than open a goal: they say what something means, or what a target should
-  contain, and complete when the program is checked.
+- `define`, `formal` and `assume` are verbs that declare rather than open a
+  goal: they say what something means, and complete when the program is
+  checked. `publish` was removed with [[LEN-0013]]: what a target holds is
+  declared with the noun `card`.
 - Every keyword of the formal level MUST also be reserved at the ontology
   level. An L0 program that named a constant `prove` would otherwise stop
   parsing at L1, breaking the subset relation of [[LEN-0002]]. An ontology-only
@@ -87,27 +96,84 @@ a piece of work by its first word.
 
 ### Goals
 
-A goal is a verb, a target, and optional constraints.
+A goal is a named block of obligations. An obligation is a verb, a target, and
+optional constraints.
 
 ```len
-prove C1
-prove C1 in Genealogy
-prove C1 in Genealogy {
-    using Deduction
-    backend lean
-    budget 10m
+goal AncestryProved {
+    prove AncestryTransitivity in Genealogy {
+        using Deduction
+        backend lean
+        budget 10m
+    }
 }
-justify Membership in MembershipReview using Register, Termination
-validate C3 against DomainEvidence
+
+goal MembershipSettled {
+    justify J1 for Membership { using Register }
+    justify J2 against Membership { using Termination }
+    conclude Membership in MembershipReview { using J1, J2 }
+}
 ```
 
-- A goal MUST have a target: a claim, a model, a definition, a context, or
+- `goal` is a keyword, and a goal is always a block: `goal Name { … }`. There
+  is no one-line form.
+- A goal is a declaration. It exists once declared, has an identity (its
+  module and its name) and can be the target of a claim, like any other
+  knowledge object. What is desired is what the block holds.
+- A verb of work MUST appear only as an obligation inside a `goal` block. At
+  the top level of a module it is an error. `define`, `formal` and `assume`
+  are not obligations and MUST stay outside goal blocks, with `evidence`,
+  `method` and the other nouns.
+- The obligations of a goal are unordered. A goal block is not a script: the
+  plan orders the runs by what each one needs ([[LEN-0013]]).
+- A goal is met when every obligation in it is satisfied. A goal with open
+  obligations is a valid declaration, and the ordinary case.
+- Constraints written on the goal (`backend`, `budget`) apply to every
+  obligation in it that does not set its own.
+- A goal MAY **hold** other goals, written as `goal` blocks inside it, and MAY
+  **depend** on other goals, named after `needs`.
+
+  ```len
+  goal RegisterTrusted {
+      validate Register against RegisterAudit
+  }
+
+  goal MembershipSettled {
+      needs RegisterTrusted
+
+      goal EvidenceWeighed {
+          justify J1 for Membership { using Register }
+          justify J2 against Membership { using Termination }
+      }
+
+      conclude Membership in MembershipReview { using J1, J2 }
+  }
+  ```
+
+- Holding is being part of. A held goal's identity is its path
+  (`MembershipSettled.EvidenceWeighed`); it takes the constraints of the goal
+  that holds it unless it sets its own; and the holding goal is met only when
+  every goal it holds is met.
+- Depending is needing first. A goal that `needs` another has none of its
+  obligations run until the needed goal is met; a plan shows them as waiting,
+  naming what they wait for. Nothing is inherited, and the needed goal belongs
+  to no one.
+- Holding and depending together MUST form no cycle. A goal that holds or
+  needs itself, directly or through others, is an error at the declaration
+  that closes the cycle.
+- `needs` is the only ordering a goal can state. The position of a line in a
+  block still means nothing.
+- Where the sections below say what satisfies "a goal", or give its status,
+  they speak of one obligation. The status of a goal block is derived from
+  the statuses of its obligations.
+
+- An obligation MUST have a target: a claim, a model, a definition, a context, or
   another knowledge object.
-- A goal MAY be named (`prove P1: C1 in Genealogy`). An unnamed goal's identity
-  is its module, verb, target and context.
+- An obligation MAY be named (`prove P1: C1 in Genealogy`). An unnamed
+  obligation's identity is its goal, verb, target and context.
 - Constraints narrow the contract: `in` fixes the context, `using` the methods
   or inputs, `backend` the implementation, `budget` the resources.
-- A goal whose body supplies its own answer (`justify J1 for C1 { reason: "…" }`)
+- An obligation whose body supplies its own answer (`justify J1 for C1 { reason: "…" }`)
   is resolved by its author. The run that records it records the author as the
   resolver, exactly as it would record a backend.
 
@@ -219,9 +285,11 @@ method ComparePredictions {
     implementation: hql::statistics::prediction_error
 }
 
-evaluate E1 in ModelComparison {
-    method: ComparePredictions
-    using: IdealGas, Experiment1
+goal PredictionsCompared {
+    evaluate E1 in ModelComparison {
+        method: ComparePredictions
+        using: IdealGas, Experiment1
+    }
 }
 ```
 
@@ -243,7 +311,7 @@ flowchart LR
 - A method's result MUST be one of: a value of its `output` type, an
   inconclusive outcome, or an execution failure. These are different results.
 - `implementation` names a backend: an HQL function ([[LEN-0009]]), a native
-  method, or an external adapter. A backend implements a method; it is not the
+  method, a test runner, or an external adapter ([[LEN-0013]]). A backend implements a method; it is not the
   method's foundation.
 - An AI classifier is a method like any other. Its result is a distribution
   over categories, not a truth value; whether that warrants anything is decided
@@ -254,14 +322,16 @@ flowchart LR
 A justification relates results and evidence to a claim, with a reason.
 
 ```len
-justify J1 for Membership {
-    using Register
-    reason: "Bob appears in the personnel register."
-}
+goal MembershipSettled {
+    justify J1 for Membership {
+        using Register
+        reason: "Bob appears in the personnel register."
+    }
 
-justify J2 against Membership {
-    using Termination
-    reason: "The termination record may contradict current membership."
+    justify J2 against Membership {
+        using Termination
+        reason: "The termination record may contradict current membership."
+    }
 }
 ```
 
@@ -284,12 +354,20 @@ Automated resolution is bounded and authorised.
 - **Inquiry as L0 relations** (`supports(E1, C1)`). Rejected in the discussion:
   see Motivation.
 - **An `inquire` block that sequences steps** (`collect evidence`, then
-  `evaluate`, then `compare`). Kept exploratory: it drifts towards an imperative
-  language. A composite goal may come back as a declarative grouping.
+  `evaluate`, then `compare`), from the first design. Its grouping came back
+  as the `goal` block, which holds the same verbs; its sequencing did not,
+  because a goal block is unordered.
 - **Nouns for goals and results** (`judgment C1 { … }`, `proof P1 { … }`).
   Rejected on 2026-11-29: a noun reads as a completed object, which is exactly
   the confusion between an open goal and its result this proposal exists to
-  prevent.
+  prevent. Tried again on 2026-11-30, on the argument that a verb is an order
+  and LEN is declarative, and withdrawn the same day: `publish X to T` was an
+  order, but `prove C` states something desired, and the noun `proof C` reads
+  as something that already is.
+- **Verbs at the top level of a module**, each one a goal of its own. The
+  first draft. Replaced on 2026-11-30 by the `goal` block: a verb standing
+  beside `fact` and `claim` reads as one more statement of what is, and the
+  block marks where the desired part begins and ends.
 
 ## Reference Implementation
 
@@ -300,7 +378,7 @@ Automated resolution is bounded and authorised.
 ## Test Plan
 
 - `examples/formal/membership-inquiry.len`: two evidence items, two
-  justifications, an open `conclude`; checks clean, and `len run` records both
+  justifications, an open `conclude`; checks clean, and `len apply` records both
   justifications without accepting anything.
 - A `prove` goal whose backend returns a countermodel finishes with outcome
   `unsatisfied`, not `failed execution`, and the goal is not satisfied.
@@ -309,6 +387,23 @@ Automated resolution is bounded and authorised.
 
 ## Open Questions
 
+- Acquiring evidence inside a goal: is the verb `observe`, as drafted, or
+  `collect` (`collect evidence …`)? The `evidence` declaration itself stays a
+  noun outside goal blocks.
+- Do `accept`, `reject` and `retract` belong inside a goal block like the
+  other verbs, and do the reflection verbs ([[LEN-0012]]) and the bodies of a
+  `policy` ([[LEN-0008]])?
+- Is `needs` the word for a goal's dependency on another goal, and may an
+  obligation carry one of its own?
+- How does a goal stand for a family: one obligation for each claim a pattern
+  expands to ([[inquiry-lifecycle]])?
+- How does a result become something later declarations rely on: a proved
+  claim used as a premise of the next proof ([[inquiry-lifecycle]])?
+- A goal is pursued only by `len apply`, as a run action a plan listed
+  ([[LEN-0013]]). Which of the four status dimensions survive when there is no
+  ledger to hold them, and where is each recorded?
+- How is a test suite declared as a method, and how do its many results
+  become facts or claims ([[LEN-0013]])?
 - Which verbs are in the first release, and which stay reserved?
 - Is a named goal written `prove P1: C1`, `prove C1 as P1`, or otherwise?
 - Are `evaluate E1 { … }` and `justify J1 for C { reason: … }` goals resolved by
@@ -321,3 +416,13 @@ Automated resolution is bounded and authorised.
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: `publish` removed and `len run` replaced by `len apply`,
+  following [[LEN-0013]]; open questions added on verbs and nouns, on the
+  status dimensions without a ledger, and on test suites as methods
+- 2026-11-30: `goal` becomes a keyword and always a block; verbs of work are
+  obligations inside it and are written nowhere else; `define`, `formal`,
+  `assume` and `evidence` stay outside. A rename of every verb to its noun
+  was tried and withdrawn the same day
+- 2026-11-30: a goal may hold other goals and may depend on other goals with
+  `needs`; cycles are an error
+- 2026-11-30: implemented in part: the reserved keywords, and the rule that a verb of work is written only inside a `goal` block (`LEN-GOAL-001`); goal blocks are delimited, not read

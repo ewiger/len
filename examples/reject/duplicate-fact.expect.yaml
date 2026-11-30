@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-FACT-001
+      line: 13
+      column: 1
+      fact: "member(Alice, CERN)"

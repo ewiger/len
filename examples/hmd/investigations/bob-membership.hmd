@@ -22,12 +22,17 @@ evidence Termination against BobMembership {
 }
 
 context MembershipReview {
-    logic: classical
+    logic: belnap
+    truth: four_valued
     use Person, Organization, member, terminated_membership
 }
 
-conclude BobMembership in MembershipReview
+goal BobMembershipSettled {
+    conclude BobMembership in MembershipReview
+}
 ```
 
-The conclusion is expected to be *unresolved* until a current register arrives.
+The review is four-valued, because evidence can speak both ways. With one
+piece for and one against, the conclusion is expected to be *both* until a
+current register arrives.
 Challenging the register's currency is the next revolution of the inquiry.

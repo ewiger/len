@@ -1,6 +1,6 @@
 ---
 len:
-  individual: Organization
+  const: Organization
 ---
 
 # CERN

@@ -1,15 +1,18 @@
-# 0010 — Goals, evidence and justification, with a Lean adapter
+# 0010 — Goals, evidence and justification, with a Lean and a test-runner backend
 
 Status: backlog
-Proposals: [[LEN-0006]]
-Related: `crates/len-runtime`, `crates/len-backend`, `crates/len-backend-lean`
+Proposals: [[LEN-0006]], [[LEN-0013]]
+Related: `crates/len-runtime`, `crates/len-backend`, `crates/len-backend-lean`,
+`crates/len-backend-cargo-test`
 
 ## Expected
 
-Goals with obligation contracts and four status dimensions; `evidence` with
-digested sources; `method` and `evaluate`; `justify`; `len run` pursuing `prove`
-goals through a Lean adapter that records the proof, the trace and the
-assumptions as separate artifacts.
+`goal` blocks holding obligations, with obligation contracts and four status
+dimensions; `evidence` with
+digested sources; `method` and `evaluate`; `justify`; `len apply` running the `prove`
+goals a plan listed through a Lean adapter that records the proof, the trace
+and the assumptions as separate artifacts; a `cargo test` adapter that
+returns one result for each test ([[LEN-0013]]).
 
 ## Done when
 
@@ -17,4 +20,5 @@ assumptions as separate artifacts.
   accepts nothing.
 - [ ] A countermodel finishes a `prove` goal as `unsatisfied`, not as a failed
   execution.
-- [ ] The corpus runs against recorded Lean fixtures, never a real Lean.
+- [ ] A failing unit test is recorded as a result, not as a failed execution.
+- [ ] `apply` is tested against recorded Lean results, never a real Lean.

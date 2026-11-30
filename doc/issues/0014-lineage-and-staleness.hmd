@@ -8,8 +8,10 @@ Related: `crates/len-state`, `crates/len-runtime`
 
 Every run records its dependencies as revision edges and its fingerprint;
 staleness propagates along them on each of the seven dimensions of
-[[LEN-0008]]; trigger goals (`review … when …`) and policies are evaluated only
-by `len run`, with repeat suppression.
+[[LEN-0008]]; staleness is read from the `inputs` digest of a stamp
+([[LEN-0013]]); trigger goals (`review … when …`) and policies are evaluated
+only by `len plan`, where a firing becomes a run action, with repeat
+suppression.
 
 ## Done when
 

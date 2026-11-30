@@ -59,6 +59,7 @@ A context is declared once and revised; every revision is identifiable.
 ```len
 context Genealogy {
     logic: fol
+    truth: boolean
     use Person, parent, ancestor
 }
 
@@ -72,6 +73,26 @@ context GenealogyFixedPoint {
 - `logic` (or `foundation`) MUST name an object language known to the build:
   one registered by a native frontend, or by a backend adapter that checks the
   bodies itself (`lean`). An unknown name is an error.
+- A context has a set of **truth values**, declared with `truth`. It says what
+  a sentence of the context can be, and therefore what a result about a claim
+  in that context can say.
+
+| `truth` | Values | Typical logic |
+| --- | --- | --- |
+| `boolean` | true, false | `fol`, `horn` |
+| `four_valued` | true, false, both, neither | `belnap`: reasoning from evidence that may conflict or be missing |
+
+- Each logic has a default: `fol` and `horn` are `boolean`. A context MAY
+  state `truth` explicitly, and it MUST be one its logic admits; `fol` with
+  `four_valued` is an error.
+- A context in which evidence is weighed for and against a claim MUST NOT be
+  `boolean`. Evidence for and evidence against can both be present, or both
+  absent, and a two-valued context has no value for either case. In a
+  `four_valued` context they are `both` and `neither` ([[LEN-0012]]).
+- Proof and evidence are therefore kept in different contexts when their
+  truth values differ. A claim MAY have a `formal` in a `boolean` context,
+  where it is proved, and be concluded in a `four_valued` one, where its
+  evidence is weighed.
 - `use` MUST list the L0 declarations the context interprets. A name the context
   does not `use` is not in its signature, so a formal body that mentions it is
   an error. Explicit listing keeps the interpretation of the ontology in a
@@ -223,6 +244,16 @@ different types. A context's logic decides what its results are.
 
 ## Open Questions
 
+- Is `belnap` a third native frontend beside `fol` and `horn`, and which
+  further truth-value sets come first: an interval for fuzzy membership, a
+  probability?
+- How does a result cross from a `boolean` context to a `four_valued` one: is
+  a checked proof evidence for the claim there, by a declared translation?
+- What does a `formal` body mean in a `horn` context? `examples/formal/ancestry.len`
+  writes a clause and reads it as "this clause holds in the least model of the
+  context's definitions", which a Horn engine cannot check by itself and a
+  proof assistant can. Is that the reading, and is a ground atom
+  (`ancestor(Alice, Carol).`) the other admissible body?
 - How do contexts compose? Does a context inherit another's `use`, premises and
   definitions (`context B extends A`), and how are conflicts resolved?
 - What is the exact syntax for selecting the facts a context accepts?
@@ -238,3 +269,6 @@ different types. A context's logic decides what its results are.
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: open question added on the meaning of a `formal` body in a `horn` context
+- 2026-11-30: a context declares its truth values with `truth`; `boolean` for
+  `fol` and `horn`, `four_valued` for a context that weighs evidence

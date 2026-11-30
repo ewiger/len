@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-NAME-001
+      line: 4
+      column: 13
+      name: Organization

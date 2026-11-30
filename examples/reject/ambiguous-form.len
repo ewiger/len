@@ -1,7 +1,7 @@
 // Two relations offer the same form pattern, so `Alice knows Bob` matches both.
 
 type Person
-individual Alice, Bob: Person
+const Alice, Bob: Person
 
 rel acquainted(x: Person, y: Person) {
     form english: x knows y

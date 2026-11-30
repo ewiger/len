@@ -133,8 +133,10 @@ flowchart TD
 A trigger goal re-opens one goal; a policy declares recurring behaviour.
 
 ```len
-review Membership when evidence_changed
-verify C1 when definition_changed
+goal KeptCurrent {
+    review Membership when evidence_changed
+    verify C1 when definition_changed
+}
 
 policy MembershipFreshness {
     when Register is stale {
@@ -147,7 +149,7 @@ policy MembershipFreshness {
 - A goal with `when` MUST be opened by the scheduler when its trigger fires, not
   when the program is checked.
 - A policy MUST be evaluated only by the runtime scheduler, which in the first
-  release is `len run`; `len watch` is reserved for a long-running scheduler
+  release is `len plan` (a fired policy becomes a run action) and `len apply`; `len watch` is reserved for a long-running scheduler
   ([[LEN-0014]]). `len check` MUST NOT execute one.
 - A policy MUST NOT fire on a change produced by its own firing unless that
   change is substantive: a regenerated report that differs only in its timestamp
@@ -187,10 +189,14 @@ policy MembershipFreshness {
   `definition_changed`), and are user-defined triggers allowed?
 - What is "substantive" for repeat suppression: a digest of content, or a
   policy-declared projection?
-- Who runs the scheduler: only an explicit `len run`, or also a daemon?
+- Who runs the scheduler: only an explicit `len plan` and `len apply`, or also
+  a daemon?
 - How are nondeterministic reruns compared and reported?
 - What are a policy's budgets, permissions and failure behaviour?
 
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: `len run` replaced by `len plan` and `len apply`, following [[LEN-0013]]
+- 2026-11-30: trigger goals are written inside a `goal` block, following
+  [[LEN-0006]]; whether a policy body is one too is open there

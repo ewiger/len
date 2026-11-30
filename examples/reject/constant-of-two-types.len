@@ -1,0 +1,6 @@
+// A name is a constant of one type.
+
+type Person
+type Organization
+const Alice: Person
+const Alice: Organization

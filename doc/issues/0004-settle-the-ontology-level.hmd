@@ -13,8 +13,9 @@ literals before it can start.
 
 A decision, recorded in [[LEN-0003]] and [[LEN-0004]], on each of:
 
-1. The list syntax for constants (`const Alice, Bob: Person`), and how a card
-   declares itself one. The keyword is settled: `const`.
+1. ~~The list syntax for constants.~~ Settled on 2026-11-30: `const Alice, Bob:
+   Person` is allowed, and `len check` reads it. How a card declares itself a
+   constant stays with [[LEN-0004]].
 2. Literals at the ontology level: which, and of which types.
 3. Generic relation parameters (`Rel(T, T)`), for `transitive` and its peers.
 4. Claim templates and instances: is `MembershipOf(Bob, CERN)` an identity of

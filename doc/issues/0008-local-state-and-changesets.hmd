@@ -1,19 +1,22 @@
-# 0008 — The local state: changesets, the ledger and the artifact store
+# 0008 — The local state: a deletable cache, and the artifact store
 
 Status: backlog
-Proposals: [[LEN-0007]], [[LEN-0013]]
+Proposals: [[LEN-0013]], [[LEN-0007]]
 Related: `crates/len-state`
+
+The first draft of this issue built a ledger and a changeset lifecycle. The
+rewrite of [[LEN-0013]] removed both.
 
 ## Expected
 
-`.len/state.db` with the ledger and projections of [[LEN-0007]]; the
-content-addressed artifact store; the changeset lifecycle of [[LEN-0013]]
-(`len state new`, `update`, `commit`, `discard`), with commit atomic under a
-crash; `len state show`, `log`, `rebuild` and `export`.
+`.len/state/` as [[LEN-0013]] lays it out: the cache of evaluated declarations,
+pending results, saved plans and the lock; `.len/config.toml` and
+`.len/local.toml` outside it; the content-addressed artifact store of
+[[LEN-0007]]. No ledger, no commit, no `len state` command.
 
 ## Done when
 
-- [ ] A crash injected after every statement of a commit leaves the ledger
-  unchanged or fully committed.
-- [ ] `len state rebuild` reproduces every projection byte for byte.
-- [ ] `len init` ignores `.len/` in Git.
+- [ ] Deleting `.len/state/` at any point leaves every command working.
+- [ ] A write of one result to the cache is atomic under an injected crash.
+- [ ] `len init` ignores `.len/state/` and `.len/local.toml` in Git, and
+  nothing else under `.len/`.

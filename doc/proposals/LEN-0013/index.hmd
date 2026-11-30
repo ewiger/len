@@ -17,9 +17,11 @@ recorded facts, written by LEN, by people and by other tools. Between them is
 the **state**, `.len/state/`: what LEN has computed and what it has read from
 the knowledge base. The state is a cache. It is never a source of truth, has no
 commit, and can be deleted at any time. Two commands connect the three.
-`len plan` evaluates the declarations, runs whatever reasoning a declared value
-still needs, reads the knowledge base, and lists the differences. `len apply`
-writes them, one resource at a time, and writes nothing a plan did not show.
+`len plan` evaluates the declarations, reads the knowledge base, and lists the
+actions that would bring it in line: which methods would run, on which
+backends, and which resources would be written. It runs none of them.
+`len apply` carries the plan out: it runs the backends, then writes the
+resources one at a time, and performs no action a plan did not list.
 Every resource LEN writes carries a **stamp** saying what it is and what was
 written, so that a later plan, on any machine, can tell an untouched resource
 from an edited one without a local record. There are no changesets, and no
@@ -48,11 +50,12 @@ exists, not ordered as an action.
 
 ## Goals
 
-- Nothing reaches the knowledge base that was not shown in a plan first.
+- No backend runs and nothing reaches the knowledge base unless a plan listed
+  the action first.
 - A change made in the knowledge base by someone else is detected, and never
   silently overwritten.
 - Deleting `.len/state/` loses nothing that was applied. The next plan differs
-  from the previous one only in recomputing work that was never applied.
+  from the previous one only in listing again work that was never applied.
 - Two working copies of one project, planning against one knowledge base, see
   the same recorded state, because it is read from the knowledge base.
 
@@ -88,10 +91,12 @@ LEN distinguishes what is declared, what it has computed, and what it finds.
 
 ```mermaid#show
 flowchart LR
-    SRC[declarations<br/>.len files, len#eval cells] -->|evaluate, run methods| ST[(state .len/state/<br/>a cache, deletable)]
+    SRC[declarations<br/>.len files, len#eval cells] -->|evaluate| ST[(state .len/state/<br/>a cache, deletable)]
     KB[(knowledge base<br/>cards, artifacts, records,<br/>each with a stamp)] -->|import: read stamps and bytes| ST
     ST --> PL[len plan]
-    PL -->|create / update / retire,<br/>drift and conflicts reported| AP[len apply]
+    PL -->|run / create / update / retire,<br/>drift and conflicts reported| AP[len apply]
+    AP -->|run actions| BE[backends<br/>Lean, test runners, HQL]
+    BE -->|results| ST
     AP -->|saga steps: resource with its stamp| KB
 ```
 
@@ -117,7 +122,7 @@ depends on it surviving.
   local.toml         overrides for this machine: paths, budgets           (ignored)
   state/             the state                                            (ignored, deletable)
     cache.db         evaluated declarations, computed results
-    pending/         results computed by a plan and not yet applied
+    pending/         results computed by an apply and not yet written to a target
     plans/           saved plans
     lock
 ```
@@ -129,12 +134,12 @@ depends on it surviving.
   committed. It replaces `len.toml` at the project root.
 - Deleting `.len/state/` at any time MUST be supported. A plan computed after
   the deletion MUST list the same actions as one computed before it, except
-  where a result that was never applied is computed again and comes out
-  differently.
+  that a result which was computed and never written is listed as a run
+  action again.
 - Machine-local settings MUST live in `.len/local.toml`, outside the state, so
   that deleting the state does not delete them.
 - Two processes in one working copy MUST be serialised by the lock, held for
-  the duration of a `plan` that runs methods or an `apply`. The lock protects
+  the duration of an `apply`. The lock protects
   the cache, not the knowledge base.
 - A write to the cache MUST be atomic for one result: after a crash a result is
   present whole or absent. There is no larger unit of local transaction.
@@ -233,26 +238,28 @@ len:
 
 ### Plan
 
-`len plan` works out what an apply would do. It writes the cache, and nothing
-else.
+`len plan` works out what an apply would do: which methods it would run, on
+which backends, and which resources it would write. It runs nothing and writes
+only the cache.
 
 ```mermaid#show
 flowchart TD
-    A[evaluate the declarations] --> B{a declared value is<br/>missing or stale?}
-    B -->|yes| C[run its method,<br/>keep the result as pending]
-    B -->|no| D
-    C --> D[import: read the manifest,<br/>stamps and bytes of the target]
-    D --> E[compare desired, recorded, actual]
+    A[evaluate the declarations] --> D[import: read the manifest,<br/>stamps, records and bytes of the target]
+    D --> B{a declared value has<br/>no current result?}
+    B -->|yes| C[list a run action:<br/>method, backend, inputs, budget]
+    B -->|no| E
+    C --> E[compare desired, recorded, actual]
     E --> F[print and save the plan]
 ```
 
 1. **Evaluate.** Parse, resolve and check the declarations, as `len check`
    does.
-2. **Compute.** For each declared value that has no current result, run the
-   method that produces it: a solver, a model, a collection of evidence. Keep
-   the result in `.len/state/pending/`.
-3. **Import.** Read the target's manifest and, for each resource, its stamp and
-   its bytes.
+2. **Import.** Read the target's manifest and, for each resource, its stamp and
+   its bytes. Read its records as results where their `inputs` digest matches
+   the current declarations.
+3. **List the runs.** For each declared value that has no current result, list
+   one **run action**: the goal or method, the backend that would execute it,
+   the inputs it would read, and its budget.
 4. **Compare.** Decide one action for each resource, by the table below.
 
 | Desired vs recorded | Actual vs recorded | Action |
@@ -260,6 +267,7 @@ flowchart TD
 | same | same | unchanged |
 | different | same | update |
 | declared, no stamp, not in the manifest | absent | create |
+| depends on a run action | same, or absent | known after apply |
 | same | different | drift: reported, no action |
 | different | different | conflict: reported, no action |
 | any | absent, but in the manifest | deleted in the knowledge base: reported, no action |
@@ -270,65 +278,106 @@ flowchart TD
 $ len plan --target kb
 len will perform the following actions on target kb (../knowledge-base):
 
-  + create   len/claims/membership.hmd              card MembershipCard     
+Run:
+  > run      prove AncestryTransitivity in Genealogy   backend lean         budget 10m
+  > run      evaluate ParserTests                      backend cargo-test   crates/len-syntax
+  = 7 results current
+
+Write:
+  + create   len/claims/membership.hmd              card MembershipCard
   + create   len/claims/membership.facts.yaml       record conclusion/Membership
   ~ update   len/evidence/register.hmd              inputs changed
-  ~ update   people/bob.hmd  region membership      conclusion changed
-  ! conflict len/claims/ancestry.hmd                edited in the knowledge base since it was applied
-  ? unknown  card AncestryCard                      conclusion/Ancestry not computed (--no-run)
+  ? after    len/claims/ancestry.hmd                known after apply: prove AncestryTransitivity
+  ! conflict people/bob.hmd  region membership      edited in the knowledge base since it was applied
   = 12 resources unchanged
 
-Plan: 2 to create, 2 to update, 1 conflict, 1 unknown. Saved to .len/state/plans/0007.plan
+Plan: 2 to run, 2 to create, 1 to update, 1 known after apply, 1 conflict.
+Saved to .len/state/plans/0007.plan
 ```
 
-- `len plan` MUST NOT write a target.
-- A plan MUST show the content it would write, so that the first goal holds.
-  This is why methods run during the plan and not during the apply.
-- A plan spends budget and may take long. `len plan --no-run` MUST skip the
-  compute step: a value with no current result is shown as unknown, and every
-  resource that depends on it is listed as not yet plannable.
+- `len plan` MUST NOT run a method, invoke a backend or write a target. A plan
+  is cheap and safe to compute at any time.
+- A plan MUST list every run action with its backend, so that a reader sees
+  what an apply would start (a prover, a test suite, a model) and what it may
+  cost before agreeing to it.
+- A plan MUST show the content of every write whose inputs are all current. A
+  write that depends on a run action is shown as **known after apply**, naming
+  the run it waits for.
 - A plan MUST record what it was computed from: the digest of the declarations,
   and each affected resource's actual digest.
-- A result is **pending** until it is applied. A pending result that is lost
-  with the state is computed again, and may come out differently. That is
-  harmless, because nothing in the knowledge base relied on it.
 - Drift, a conflict and a deletion MUST NOT be written over by `apply`. They
   are resolved by a person: by editing the knowledge base back, by changing the
   declarations so that desired matches, or by forcing one resource with
   `len apply --replace <resource>`.
 
+### Backends
+
+A backend is whatever executes a run action and returns a native result
+([[LEN-0005]], [[LEN-0006]]).
+
+| Backend | Runs | A result is |
+| --- | --- | --- |
+| a proof assistant (`lean`) | a `prove` goal on a formal representation | a checked proof, or a failure with its trace |
+| a test runner (`cargo-test`) | the unit tests of a crate | one outcome for each test: passed, failed, ignored |
+| an HQL function | a method implemented in HQL ([[LEN-0009]]) | a typed value |
+| a person | a goal whose answer is authored | the authored answer, with its author |
+
+- Formal work is not only mathematics and logic. A unit test is a formal check
+  of a program, as a proof is a formal check of a sentence: it has inputs that
+  can be digested, an executable procedure and a definite outcome. LEN treats
+  both as results of a run on a backend.
+- A backend MUST be declared in `.len/config.toml`. A run action whose backend
+  is not configured is shown in the plan as not runnable, and `apply` skips it.
+- One run MAY return many results, as a test suite returns one for each test.
+  How the declarations name them, and how a pattern is expanded into one fact
+  or one claim for each result, has no syntax yet; see Open Questions.
+
 ### Apply is a saga
 
-`len apply` writes as much of a plan as it can. It computes nothing.
+`len apply` carries a plan out: first its run actions, then its writes. It
+performs no action the plan does not list.
 
 ```mermaid#show
 sequenceDiagram
     participant U as len apply
     participant S as state (cache)
+    participant B as backends
     participant K as knowledge base
     U->>S: lock, load the plan, check the declarations are unchanged
-    loop each action in the plan
+    loop each run action in the plan
+        U->>B: run the method within its budget
+        B-->>U: a native result, inconclusive, or a failure
+        U->>S: keep the result as pending
+    end
+    loop each write in the plan
         U->>K: read the resource's actual digest
-        alt digest as planned
+        alt digest as planned, and every result it needs is there
             U->>K: write content and stamp to a temporary file, then rename
-            alt write succeeded
-                U->>S: mark the pending result applied
-            else write failed
-                U-->>U: note step failed, resource untouched
-            end
+            U->>S: mark the pending results it used as applied
         else digest changed since the plan
             U-->>U: note step skipped: changed since the plan
+        else a run it depends on failed
+            U-->>U: note step skipped: no result
         end
     end
     U->>K: update the manifest
     U->>S: unlock
-    U-->>U: report applied, skipped, failed. Exit 0 only if all applied
+    U-->>U: report run, applied, skipped, failed. Exit 0 only if all applied
 ```
 
 - `apply` MUST refuse a plan when the declarations no longer hash to the digest
   the plan recorded, and ask for a new plan.
-- `apply` MUST NOT run a method. Everything it writes was computed by the plan
-  it carries out.
+- `apply` MUST run only the run actions the plan lists, each within its budget
+  and on the backend the plan named.
+- A run that fails or is inconclusive MUST NOT stop the apply. The writes that
+  depend on it are skipped and reported; a failed attempt is never written as
+  a refutation ([[LEN-0006]]).
+- A result is **pending** from the moment it is computed until a resource that
+  holds it is written. A pending result lost with the state is listed as a run
+  action by the next plan.
+- `len apply --run-only` MUST run the plan's run actions and write nothing to
+  the target. The next plan then shows the full content of every write, for a
+  user who wants to read it before it reaches the knowledge base.
 - Each step MUST re-check its resource's actual digest immediately before
   writing, and skip the step if it changed since the plan. This is what
   protects a knowledge base that two working copies apply to.
@@ -355,7 +404,7 @@ Import is how the state learns what is in a knowledge base.
   reported as a conflict.
 - Import MUST read records as cached results where their `inputs` digest
   matches the current declarations. A fresh working copy therefore plans
-  against an applied knowledge base without running any method again.
+  against an applied knowledge base with no run action.
 
 ### What is durable, and where
 
@@ -388,7 +437,8 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   not the local state ([[len-vs-hql]]).
 - **The command line** ([[LEN-0014]]). `len run` and the whole `len state`
   lifecycle (`new`, `update`, `commit`, `discard`, `adopt`, `recover`) go;
-  `len import` and `len plan --no-run` come.
+  `len import` comes, and `len apply` is the only command that runs a
+  backend.
 - **Freshness** ([[LEN-0008]]). Staleness is read from the `inputs` digest of a
   stamp.
 
@@ -402,9 +452,13 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   an order among declarations.
 - **A separate `len run` before `len plan`.** Rejected: it gives computed
   results a lifecycle of their own, which is the changeset again under another
-  name. Plan computes what it needs.
-- **Running methods during `apply`**, with values shown in the plan as known
-  after apply. Rejected: the plan could not show what will be written.
+  name. Apply runs what the plan lists.
+- **Running methods during `plan`**, so that a plan shows the exact content
+  of every write. The second draft of this proposal. Rejected on 2026-11-30:
+  a plan that starts provers and test suites is not a plan, and spends budget
+  before anyone has agreed to it. A plan lists the runs; what they produce is
+  known after apply, and `len apply --run-only` serves a user who wants to
+  read the content first.
 - **The last-applied record kept locally, per target.** Rejected: it is lost
   with the state and unknown to other working copies. A stamp travels with the
   resource.
@@ -425,8 +479,10 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
 
 ## Test Plan
 
+- `len plan` starts no backend, in any project: a backend that records its
+  invocations records none.
 - Deleting `.len/state/` after an apply, then `len plan`, yields a plan with no
-  actions and runs no method.
+  actions.
 - A fresh clone of the project, planned against an applied knowledge base,
   yields a plan with no actions.
 - A card edited in the knowledge base after an apply appears as drift in the
@@ -436,15 +492,29 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   rest of the plan is applied.
 - A declaration changed between `plan` and `apply` makes `apply` refuse the
   plan.
-- `len plan --no-run` on a project with an uncomputed conclusion runs no
-  method, shows the value as unknown, and lists the dependent card as not
-  yet plannable.
+- A plan for a project with an uncomputed conclusion lists one run action with
+  its backend, and the dependent card as known after apply.
+- `len apply --run-only` writes nothing to the target, and the next plan shows
+  the dependent card's content with no run action.
+- A run that fails leaves its dependent writes skipped and every other write
+  applied.
+- A test-runner backend returns one result for each test, and a test that
+  fails is a result, not a failed execution.
 - An apply interrupted after any step leaves every written resource with a
   valid stamp, and no card without its records.
 - `retire` leaves the card in place, marked historical.
 
 ## Open Questions
 
+- How does a declaration name the many results of one run, such as the tests
+  of a suite? Is each test a fact, a claim with its evidence, or one value of
+  an evaluation? Facts are not derived at the ontology level ([[LEN-0003]]),
+  so a fact generated from a result needs a decision there.
+- How is a pattern written that expands into one declaration for each result,
+  without giving LEN a query language ([[len-vs-hql]])? This is the same
+  question as the declaration that stands for many cards.
+- How is a backend declared in `.len/config.toml`: its kind, its command, its
+  permissions and its default budget?
 - What is the format of a record, and how is the file beside the card named?
   Does it live next to the card, or under the vault's `.hmd/`, where
   HyperMarkDown lets tools keep data about the vault?
@@ -476,3 +546,8 @@ This rewrite changes decisions that other proposals, as drafted, still assume.
   removed; stamps, the manifest, records and `len import` are added; `plan`
   runs the methods and `apply` only writes. "Article" is replaced by
   HyperMarkDown's own terms: an owned card, a managed region, a record
+- 2026-11-30: `plan` no longer runs anything. It lists run actions with their
+  backends beside the writes, and shows a write that waits for a run as known
+  after apply. `apply` runs the backends and then writes; `--run-only` is
+  added and `plan --no-run` removed. Backends include test runners, so a unit
+  test is a formal check like a proof

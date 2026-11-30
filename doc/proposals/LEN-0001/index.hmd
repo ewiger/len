@@ -98,10 +98,11 @@ flowchart LR
 - Every domain MAY itself become an object of inquiry. A claim about a method,
   a translation, a model or a conclusion uses the same ontological machinery as a
   claim about the world.
-- Declarations are nouns (`type`, `rel`, `fact`, `claim`, `context`); work to
-  be done is a verb (`prove`, `justify`, `conclude`, `decide`). The object a
-  piece of work produces is the noun of its verb: `conclude` produces a
-  conclusion ([[LEN-0006]]).
+- Declarations are nouns (`type`, `rel`, `fact`, `claim`, `context`, `goal`);
+  work to be done is a verb (`prove`, `justify`, `conclude`, `decide`), written
+  only inside a `goal` block, because it is desired and has not happened. The
+  object a piece of work produces is the noun of its verb: `conclude` produces
+  a conclusion ([[LEN-0006]]).
 - Reflective expressiveness MUST NOT become self-validation. A claim about a
   method is established by independent evidence or external verification, not
   by the method it is about.
@@ -203,3 +204,5 @@ whole proposal set. Each becomes an example under `examples/` ([[LEN-0011]]).
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: verbs of work are written only inside a `goal` block, following
+  [[LEN-0006]]

@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-FORM-001
+      line: 5
+      column: 5
+      name: parent.english
+      parameter: y

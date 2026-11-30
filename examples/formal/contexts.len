@@ -1,0 +1,102 @@
+// How a context gives an ontology meaning (LEN-0005): one ontology, one claim,
+// three contexts, three different answers.
+//
+//   context   a named world: a logic, the names it interprets, its premises
+//   logic     the language of everything written `in` that context
+//   truth     the values a sentence can have there; `boolean` for fol and horn
+//   use       the ontology names the context may mention; no others exist in it
+//   facts     which facts of the ontology are premises here; none unless selected
+//   assume    one more premise, written in the context's logic
+//   define    what a symbol means in the context
+//   formal    what a claim says in the context
+//   goal      what is wanted: here, a proof of the claim in a named context
+
+// ---------------------------------------------------------------- ontology
+// What exists and what is asserted. Nothing below this block is derived from
+// it until a context says how to read it.
+
+type Person
+const Alice, Bob, Carol: Person
+
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+
+claim AliceAncestorOfCarol {
+    ancestor(Alice, Carol)
+}
+
+// ------------------------------------------------------------ 1. no meaning
+// `Bare` interprets the names and nothing else. It selects no facts and
+// defines nothing, so `ancestor` is a symbol without meaning and there is no
+// premise to reason from. The claim can be stated here, and cannot be proved.
+
+context Bare {
+    logic: horn
+    truth: boolean
+    use Person, parent, ancestor
+}
+
+formal AliceAncestorOfCarol in Bare {
+    ancestor(Alice, Carol).
+}
+
+// ------------------------------------------------- 2. a definition, in Horn
+// `Family` takes the `parent` facts as premises and defines `ancestor` by two
+// clauses. Under least-fixed-point semantics the definition is complete:
+// `ancestor` holds exactly where the clauses force it, and nowhere else.
+
+context Family {
+    logic: horn
+    truth: boolean          // the default for horn; written out once
+    semantics: least_fixed_point
+    use Person, parent, ancestor
+    facts: parent(*, *)
+}
+
+define ancestor in Family {
+    ancestor(x, y) :- parent(x, y).
+    ancestor(x, z) :- parent(x, y), ancestor(y, z).
+}
+
+formal AliceAncestorOfCarol in Family {
+    ancestor(Alice, Carol).
+}
+
+// ------------------------------------------ 3. assumptions, in first order
+// `FamilyFol` reads the same ontology in first-order logic. It has no
+// definition of `ancestor`; it assumes two sentences about it. They say where
+// `ancestor` must hold, and leave open where else it may: the claim follows,
+// but "Carol is not an ancestor of Alice" would not, as it does in `Family`.
+
+context FamilyFol {
+    logic: fol
+    use Person, parent, ancestor
+    facts: parent(*, *)
+
+    assume {
+        forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+        forall x, y, z: Person {
+            (parent(x, y) and ancestor(y, z)) implies ancestor(x, z)
+        }
+    }
+}
+
+formal AliceAncestorOfCarol in FamilyFol {
+    ancestor(Alice, Carol)
+}
+
+// -------------------------------------------------------------------- goal
+// One claim, wanted proved in each context. A proof in one context is a
+// result about that context only: it is never a proof in another. All three
+// contexts are boolean: a proof makes the claim true there, and nothing here
+// weighs evidence. examples/formal/membership-inquiry.len does, in a
+// four-valued context.
+
+goal AncestryOfCarol {
+    prove AliceAncestorOfCarol in Family       // provable: two clause steps
+    prove AliceAncestorOfCarol in FamilyFol    // provable: from the two assumptions
+    prove AliceAncestorOfCarol in Bare         // stays open: nothing to prove it from
+}

@@ -1,0 +1,2 @@
+# Marks examples/ as a LEN project, so that module paths start here:
+# ontology/membership.len is the module `ontology.membership`.

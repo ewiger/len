@@ -1,5 +1,6 @@
 // The membership cycle, first inquiry (design notes, complete inquiry cycles):
-// conflicting evidence, two justifications, and an open conclusion.
+// conflicting evidence, one justification for and one against, and a
+// conclusion that is expected to come out as `both`.
 
 from ontology.membership import Person, Organization, member, Bob, CERN, Membership
 
@@ -16,21 +17,38 @@ evidence Termination against Membership {
     content: terminated_membership(Bob, CERN)
 }
 
+// The context is where the question is settled. It weighs evidence, and
+// evidence can speak for a claim, against it, both ways or not at all, so its
+// truth values are four, not two. It selects no facts: nothing about Bob is a
+// premise here, and everything has to come from evidence.
 context MembershipReview {
-    logic: classical
+    logic: belnap
+    truth: four_valued      // true, false, both, neither
     use Person, Organization, member, terminated_membership
 }
 
-justify J1 for Membership {
-    using Register
-    reason: "Bob appears in the personnel register."
+// What the claim says in this review. The ontology atom is `member(Bob,
+// CERN)`; the review reads it as current membership, which a termination
+// would defeat. Another context could read the same claim differently.
+formal Membership in MembershipReview {
+    member(Bob, CERN) and not terminated_membership(Bob, CERN)
 }
 
-justify J2 against Membership {
-    using Termination
-    reason: "The termination record may contradict current membership."
-}
+goal MembershipSettled {
+    justify J1 for Membership {
+        using Register
+        reason: "Bob appears in the personnel register."
+    }
 
-conclude Membership in MembershipReview {
-    using J1, J2
+    justify J2 against Membership {
+        using Termination
+        reason: "The termination record may contradict current membership."
+    }
+
+    // One justification for, one against: in a four-valued context the
+    // conclusion is `both`. A current register would be new evidence, and
+    // could move it to `true` or to `false`.
+    conclude Membership in MembershipReview {
+        using J1, J2
+    }
 }

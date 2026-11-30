@@ -1,0 +1,4 @@
+// A constant must name a declared type.
+
+type Person
+const CERN: Organization

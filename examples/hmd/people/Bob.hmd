@@ -1,6 +1,6 @@
 ---
 len:
-  individual: Person
+  const: Person
 ---
 
 # Bob

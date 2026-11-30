@@ -1,0 +1,11 @@
+// A claim with two atoms. The expectation beside this file is wrong on
+// purpose: it names line 9, and the diagnostic is on line 10.
+
+type Person
+const Alice, Bob: Person
+rel parent(x: Person, y: Person)
+
+claim Family {
+    parent(Alice, Bob)
+    parent(Bob, Alice)
+}

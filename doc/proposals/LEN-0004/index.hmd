@@ -50,7 +50,7 @@ it ([[LEN-0001]]).
 - No semantics from HyperMarkdown: tags, `nav`, embeds and wikilinks in prose
   never make a fact or a claim.
 - No execution of formal-level goals by opening a card. `len render` shows the
-  state; `len run` changes it ([[LEN-0002]]).
+  state; `len apply` changes it ([[LEN-0013]]).
 
 ## Specification
 
@@ -321,7 +321,7 @@ of them.
 - Does a query see only facts, or also claims? If only facts, a query's answers
   depend on sources alone and rendering is reproducible in the strong sense. If
   a query can also see claims, conclusions or anything else in the knowledge
-  state, a card renders differently after a `len run`, and the reproducibility
+  state, a card renders differently after a `len apply`, and the reproducibility
   goal has to say so.
 - Which facts does a query see: those of the card's module, those of the
   modules it imports as well, or every fact in the vault?

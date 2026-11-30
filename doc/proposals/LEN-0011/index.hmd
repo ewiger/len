@@ -1,6 +1,6 @@
 # LEN-0011: Examples are tests: the example corpus and its expectations
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);
 design discussion of 2026-11-29 on an examples folder with tests
@@ -8,32 +8,39 @@ design discussion of 2026-11-29 on an examples folder with tests
 
 ## Abstract
 
-Every program under `examples/` is a test. An example states what `len` must say
-about it in an **expectation file** beside it: the diagnostics of `len check`,
-of `len check --ontology-only`, and, for formal-level examples with a fixed
-backend fixture, the events a `len run` records. `cargo test` runs the whole
-corpus through the `len` binary and compares. An example that documents a
-feature therefore cannot silently stop working, and an example whose
-expectation is wrong is a failing test, not a stale page.
+Every program under `examples/` is a test. A **rejection example** breaks one
+rule and states, in a small hand-written expectation beside it, the one
+diagnostic `len check` must report. Every other example is compared against a
+**snapshot**: the JSON document `len check --envelope json` prints for it,
+recorded once and reviewed as a diff when it changes. `cargo test` runs the
+whole corpus through the `len` binary. An example that documents a feature
+therefore cannot silently stop working.
 
 ## Motivation
 
 - The archived implementation had a sorting corpus that drifted from the
   documentation. Examples that are not run are claims nobody checks, which is
   an odd thing for a language about checking claims.
-- The three inquiry cycles of the notes (membership, ancestry, model
-  comparison) are the acceptance scenarios of the whole design. They should be
-  executable the day they can be.
+- The first draft gave every example a hand-written expectation listing its
+  constants, facts, canonical atoms and the events of a `len run`. Those were
+  written before any parser, described output no command produced, and tested
+  a command that no longer exists ([[LEN-0013]]). A hand-written expectation
+  earns its place only where the intent is the point: a rejection.
 
 ## Goals
 
 - One place for examples, and every one of them runs in CI.
-- Rejection cases are examples too, with their exact diagnostics.
+- A rejection example says which rule it is about, in a file a person wrote.
+- Nothing about an example's expected output is invented by hand ahead of the
+  implementation.
 
 ## Non-goals
 
 - Examples are not the unit tests of a crate; crates keep their own.
-- No real backends in CI. Lean and HQL methods run against recorded fixtures.
+- No backend runs in the corpus. The corpus covers `check` and `lint`, and
+  `plan` against a fixture vault; none of them starts a backend ([[LEN-0013]]).
+  Testing `apply` with recorded backend results is left to the issue that
+  builds the first backend.
 
 ## Specification
 
@@ -41,83 +48,105 @@ expectation is wrong is a failing test, not a stale page.
 
 ```text
 examples/
-  ontology/              L0 programs: pass with and without --ontology-only
+  ontology/              ontology-level programs
     membership.len
-    membership.expect.toml
-  formal/                L1 programs: pass at the formal level, fail ontology-only
+  formal/                formal-level programs
     ancestry.len
-    ancestry.expect.toml
   hmd/                   a small vault of cards with len#eval cells
     .hmd/config.toml
     people/Alice.hmd
-    people/Alice.expect.toml
     ...
   reject/                programs that must fail, one rule each
     ambiguous-form.len
-    ambiguous-form.expect.toml
+    ambiguous-form.expect.yaml
+  snapshots/             recorded output, written by the harness
+    ontology/membership.check.json
+    ...
 ```
 
-### Expectations
+### Rejection expectations
 
-An expectation file states the outcome of each mode.
+A rejection example has an expectation in YAML beside it.
 
-```toml
-[check]                       # len check
-status = "ok"
-
-[check.ontology-only]         # len check --ontology-only
-status = "error"
-diagnostics = [
-  { rule = "LEN-L0-001", line = 12, column = 1, construct = "prove" },
-]
-
-[run]                         # len run, against recorded backend fixtures
-fixtures = "fixtures/ancestry"
-events = ["GoalOpened", "BackendInvoked", "ProofVerified"]
+```yaml
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-CLAIM-001
+      line: 9
+      column: 5
+      claim: Family
 ```
 
-- Every `.len` file and every card with a `len#eval` cell under `examples/` MUST
-  have an expectation, or be listed as documentation-only in
-  `examples/index.toml` with a reason.
+- Every example under `examples/reject/` MUST have an expectation, and MUST
+  produce exactly the diagnostics it lists.
 - Diagnostics MUST be compared by rule identifier, position and named fields,
   never by message text, because messages may change.
-- A `[run]` expectation MUST name recorded fixtures; the corpus MUST NOT contact
-  a real backend.
+- An expectation MAY have a `lint:` key of the same shape, for an example that
+  checks cleanly and must draw one lint ([[LEN-0015]]).
+
+### Snapshots
+
+Every other example is compared against recorded output.
+
+- For each example outside `reject/`, the harness MUST run
+  `len check --envelope json` and, for an example under `ontology/`,
+  `len check --ontology-only --envelope json`, and compare each document with
+  the snapshot of that mode under `examples/snapshots/`.
+- The envelope of `len check` MUST carry the status, the diagnostics, and the
+  elaborated module: its types, constants, relations with their forms, facts
+  and claims as canonical atoms ([[LEN-0014]]). This is what makes a clean
+  check worth a test.
+- A snapshot MUST NOT contain message text, absolute paths, times or anything
+  else that differs between machines.
+- A missing snapshot is a failure, unless the example is listed as
+  documentation-only in `examples/index.toml` with a reason.
 - A card example's rendered output MUST equal its committed rendered form
   (`len render --emit after` produces no diff).
 
 ### The harness
 
 - `tests/examples.rs` MUST discover the corpus, run the `len` binary on each
-  entry in each mode the expectation names, and report every mismatch, not the
-  first.
-- `LEN_BLESS=1 cargo test` MAY rewrite expectations from actual output, for
-  review in the diff.
+  entry, and report every mismatch, not the first.
+- `LEN_BLESS=1 cargo test` MUST write the snapshots from actual output, for
+  review in the diff. It MUST NOT rewrite a rejection expectation.
 
 ## Alternatives considered
 
-- **Expectations as comments inside the example.** Keeps one file, but makes the
-  example harder to read as documentation and couples positions to the comment
-  lines.
-- **Snapshot files of whole output.** Brittle against message changes; the
-  structured expectation compares what matters.
+- **Hand-written expectations for every example.** The first draft. Rejected
+  on 2026-11-30: see Motivation.
+- **Snapshots for rejections too.** Rejected: a rejection example would no
+  longer say which rule it is about, except in a comment.
+- **Expectations as comments inside the example** (`//~ LEN-CLAIM-001`).
+  Rejected: it does not carry over to cards.
+- **TOML for the rejection expectations.** Rejected in favour of YAML, which
+  the vault already uses for frontmatter, records and the board.
+- **Snapshots of the human-readable output.** Rejected: message wording would
+  become part of the tests.
 
 ## Reference Implementation
 
 - `examples/` seeded with the fixtures of the design notes.
-- `tests/examples.rs` and a small expectation parser.
+- `tests/examples.rs`.
 
 ## Test Plan
 
-The harness tests itself: an example with a deliberately wrong expectation
-under `tests/fixtures/` fails with a mismatch report naming the field.
+The harness tests itself: a rejection example with a deliberately wrong
+expectation under `tests/fixtures/` fails with a mismatch report naming the
+field.
 
 ## Open Questions
 
-- TOML or YAML for expectation files?
 - Are the examples also published on the documentation site, rendered?
-- How are backend fixtures recorded: by a `len run --record` mode, or by hand?
+- What does a `plan` example look like: a fixture vault beside the sources,
+  and a snapshot of the plan's envelope?
+- How are backend results recorded for testing `apply`, once a backend exists?
 
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: rewritten. Hand-written expectations remain for rejections only,
+  in YAML; every other example is a snapshot of `len check --envelope json`;
+  the `[run]` expectations and their events are removed with `len run`
+  ([[LEN-0013]])
+- 2026-11-30: implemented in part: the harness, rejection expectations and snapshots

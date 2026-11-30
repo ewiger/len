@@ -1,0 +1,23 @@
+# 0003 — The example corpus runs under `cargo test`
+
+Status: done
+Proposals: [[LEN-0011]]
+Related: `examples/`, `crates/len-cli/tests/examples.rs`
+
+`examples/` holds the fixtures of the design notes, and nothing runs them.
+
+## Expected
+
+A test harness that discovers every example and runs the `len` binary on it:
+a rejection example against its hand-written expectation, every other example
+against its snapshot of `len check --envelope json` ([[LEN-0011]]).
+
+## Done when
+
+- [x] `cargo test --test examples` runs the corpus.
+- [x] An example without a snapshot, and not listed as documentation-only in
+  `examples/index.toml`, fails the harness.
+- [x] `LEN_BLESS=1` writes the snapshots from actual output, and never a
+  rejection expectation.
+- [x] A deliberately wrong expectation under `crates/len-cli/tests/fixtures/` fails with a
+  report naming the mismatched field.

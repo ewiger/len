@@ -1,0 +1,9 @@
+// An argument must have its parameter's type.
+
+type Person
+type Organization
+const Alice: Person
+const CERN: Organization
+rel member(person: Person, organization: Organization)
+
+fact member(Alice, Alice)

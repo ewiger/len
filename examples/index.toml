@@ -1,18 +1,14 @@
-# The example corpus (LEN-0011). Every example has an expectation file beside
-# it, unless it is listed under [fixtures]
-# Evidence sources live in examples/fixtures/. Recorded backend runs, named by
-# the [run] tables of the expectations, are added by issue 0010.
-evidence = "fixtures"
-
-[documentation_only] with a reason.
+# The example corpus (LEN-0011). A rejection example under reject/ has a
+# hand-written expectation beside it. Every other example is compared against a
+# snapshot under snapshots/, unless it is listed under [documentation_only]
+# with a reason.
 #
-# provisional = true: the expectations were written before the parser, from the
-# proposals. The harness reports a provisional mismatch as a warning until the
-# issue named in `until` is done, then as a failure.
-
-[corpus]
-provisional = true
-until = "0002"
+# `cargo test --test examples` runs the corpus; `LEN_BLESS=1` rewrites the
+# snapshots. Cards under hmd/ are not read yet (issue 0005).
 
 [documentation_only]
 "formal/model-comparison.len" = "units, parameters and the statistical method are not specified yet"
+
+[fixtures]
+# Evidence sources named by the examples.
+evidence = "fixtures"

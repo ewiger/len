@@ -6,6 +6,14 @@
 **Depends on**: [[LEN-0006]]
 **Extended by**: [[LEN-0013]]
 
+!!! warning "Overtaken in part by LEN-0013"
+    The rewrite of [[LEN-0013]] on 2026-11-30 removed the event ledger as the
+    record of history, the changesets, `len run` and the `len state` commands,
+    and made `.len/state/` a deletable cache. What survives of this proposal is
+    the content-addressed artifact store and the rule that authored content is
+    never overwritten. The text below is the first draft and has not been
+    rewritten yet.
+
 ## Abstract
 
 LEN runs repeatedly, not only at compilation, and what it learns persists in a
@@ -259,3 +267,4 @@ publish AncestryTransitivity to kb {
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: marked as overtaken in part by [[LEN-0013]]

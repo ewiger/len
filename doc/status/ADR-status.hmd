@@ -44,21 +44,21 @@ cards
 | format(as = Markdown)
 ```
 <!-- hql:output hash=910797619cca status=ok -->
-| adr          | title                                                                                                 | status  | implemented |
-| ------------ | ----------------------------------------------------------------------------------------------------- | ------- | ----------- |
-| [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted | no          |
-| [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | drafted | no          |
-| [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | drafted | no          |
-| [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted | no          |
-| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | drafted | no          |
-| [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | drafted | no          |
-| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted | no          |
-| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted | no          |
-| [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted | no          |
-| [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | drafted | no          |
-| [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | drafted | no          |
-| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | drafted | no          |
-| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted | no          |
-| [[LEN-0014]] | The command-line interface                                                                            | drafted | no          |
-| [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted | no          |
+| adr          | title                                                                                                 | status              | implemented |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ------------------- | ----------- |
+| [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted             | no          |
+| [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | implemented in part | partially   |
+| [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | partially   |
+| [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | no          |
+| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | drafted             | no          |
+| [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | partially   |
+| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted             | no          |
+| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted             | no          |
+| [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted             | no          |
+| [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | implemented in part | partially   |
+| [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | implemented in part | partially   |
+| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | drafted             | no          |
+| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted             | no          |
+| [[LEN-0014]] | The command-line interface                                                                            | implemented in part | partially   |
+| [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | no          |
 <!-- /hql:output -->

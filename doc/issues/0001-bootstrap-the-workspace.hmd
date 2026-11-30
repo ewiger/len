@@ -1,6 +1,6 @@
 # 0001 — A Cargo workspace that builds the `len` executable
 
-Status: todo
+Status: doing
 Proposals: [[LEN-0010]], [[LEN-0014]]
 Related: `Cargo.toml`, `crates/len-cli`, `crates/len-syntax`, `crates/len-core`,
 `crates/len-elaborator`
@@ -13,14 +13,17 @@ issue can land code.
 A Cargo workspace with the four crates the ontology level needs, and a `len`
 binary whose command line has the shape of [[LEN-0014]], even where a command
 only says it is not implemented yet. The toolchain, lints and dependency policy
-follow the stack document.
+follow the stack document. That document was never written; the workspace
+takes stable Rust, `clap`, `serde_json`, and `clippy::all` denied.
 
 ## Done when
 
-- [ ] `cargo build` produces `target/debug/len`.
-- [ ] `len --help` lists the command groups of [[LEN-0014]].
-- [ ] `len check --ontology-only` and `len run --ontology-only` parse; the
+- [x] `cargo build` produces `target/debug/len`.
+- [x] `len --help` lists the command groups of [[LEN-0014]].
+- [x] `len check --ontology-only` and `len plan --ontology-only` parse; the
   second exits `2`.
 - [ ] CI runs `cargo fmt --check`, `cargo clippy -- -D warnings` and
-  `cargo test` on Linux and macOS.
-- [ ] `.gitignore` ignores `target/` and `.len/`.
+  `cargo test` on Linux and macOS. The workflow is written
+  (`.github/workflows/ci.yml`) and has not run yet: nothing is pushed. All
+  three pass locally on macOS.
+- [x] `.gitignore` ignores `target/`, `.len/state/` and `.len/local.toml`.

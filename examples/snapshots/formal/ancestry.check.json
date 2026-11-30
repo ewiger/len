@@ -1,0 +1,39 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "AncestryTransitivity": "transitive(ancestor)"
+    },
+    "constants": {},
+    "facts": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "parent(x: Person, y: Person)"
+      },
+      {
+        "forms": {},
+        "relation": "ancestor(x: Person, y: Person)"
+      },
+      {
+        "forms": {},
+        "relation": "transitive(r: Rel(Person, Person))"
+      }
+    ],
+    "types": [
+      "Person"
+    ],
+    "unchecked": [
+      "context",
+      "formal",
+      "goal",
+      "context",
+      "define",
+      "formal",
+      "goal"
+    ]
+  },
+  "module": "formal.ancestry",
+  "path": "formal/ancestry.len",
+  "status": "ok"
+}

@@ -19,8 +19,9 @@ Reflection is the part of inquiry that weighs what has been found and decides
 what must be reconsidered. Its central goal is **`conclude`**, which replaces
 the noun `judgment` of the notes: `conclude Membership in MembershipReview` asks
 for a conclusion about a claim from its justifications, for and against, in a
-context, under a policy. A conclusion is open-ended in the way a claim is: it
-may be that the claim is warranted, unwarranted, or unresolved, and it remains
+context, under a policy. Its outcome is one of the truth values of that
+context: in a context that weighs evidence, `true`, `false`, `both` or
+`neither`. A conclusion is open-ended in the way a claim is, and it remains
 revisable. Three further goals act on conclusions and their grounds:
 **`challenge`** raises an objection to a claim, a conclusion, a method or a
 definition, and the objection becomes a claim of its own; **`review`**
@@ -63,17 +64,37 @@ derived from it as history.
 `conclude` asks for a conclusion about a claim.
 
 ```len
-conclude Membership in MembershipReview {
-    using J1, J2
-    method: weigh_evidence
+goal MembershipSettled {
+    conclude Membership in MembershipReview {
+        using J1, J2
+        method: weigh_evidence
+    }
 }
 ```
 
 - A `conclude` goal MUST target a claim and name a context.
 - Its result is a **conclusion**: the claim, the context revision, the
   justifications considered, the method, the outcome, and a reason.
-- The candidate outcomes are `warranted`, `unwarranted` and `unresolved`. They
-  are values of the conclusion, not truth values of the claim.
+- The outcome of a conclusion is one of the truth values of its context
+  ([[LEN-0005]]). A context that weighs evidence is `four_valued`, so the
+  outcome is one of four:
+
+| Justifications considered | Outcome |
+| --- | --- |
+| for only | `true` |
+| against only | `false` |
+| for and against | `both` |
+| none | `neither` |
+
+- This table is the default method of a `four_valued` context. It weighs
+  nothing: it reports which sides have a justification. A context MAY name
+  another method.
+- The first draft had three outcomes, `warranted`, `unwarranted` and
+  `unresolved`, in a `fol` context. That mixed two things: `unresolved`
+  stood for `both` and for `neither` at once, and a two-valued context was
+  asked to hold a third value.
+- An outcome is the value the evidence gives the claim in that context. It is
+  not a statement that the claim is true of the world.
 - A conclusion MUST depend on every justification it considered, so new
   justifications make it potentially stale ([[LEN-0008]]).
 - A conclusion is not acceptance. `accept` is a separate transition under
@@ -84,15 +105,17 @@ conclude Membership in MembershipReview {
 A challenge turns an objection into something that can be investigated.
 
 ```len
-challenge Membership in MembershipReview {
-    claim RegisterIsCurrent { current(Register) }
-}
-
+claim RegisterIsCurrent { current(Register) }
 claim AncestryAdequacy { adequate_definition(ancestor, Genealogy) }
-challenge AncestryAdequacy using DomainEvidence
+
+goal GroundsExamined {
+    challenge Membership in MembershipReview { claim RegisterIsCurrent }
+    challenge AncestryAdequacy using DomainEvidence
+}
 ```
 
-- A challenge MUST introduce or name a claim: the objection. The objection is
+- A challenge MUST name a claim: the objection. The claim is declared outside
+  the goal block, like every claim. The objection is
   investigated with the same goals as any claim.
 - A challenge MUST mark the challenged object's acceptance `challenged`
   ([[LEN-0006]]) until a conclusion about the objection is drawn.
@@ -102,11 +125,15 @@ challenge AncestryAdequacy using DomainEvidence
 `review` re-examines; `revise` replaces.
 
 ```len
-review Membership when evidence_changed
+goal MembershipKeptCurrent {
+    review Membership when evidence_changed
+}
 
-revise ancestor {
-    rel biological_ancestor(x: Person, y: Person)
-    rel legal_ancestor(x: Person, y: Person)
+goal AncestryRevised {
+    revise ancestor {
+        rel biological_ancestor(x: Person, y: Person)
+        rel legal_ancestor(x: Person, y: Person)
+    }
 }
 ```
 
@@ -121,7 +148,7 @@ revise ancestor {
 ```mermaid#show
 flowchart LR
     J[justifications<br/>for and against] --> C[conclude]
-    C --> K[conclusion<br/>warranted / unwarranted / unresolved]
+    C --> K[conclusion<br/>true / false / both / neither]
     K --> A{accept<br/>under policy?}
     K --> CH[challenge]
     CH --> O[objection:<br/>a new claim]
@@ -150,7 +177,7 @@ To be planned once the open questions are settled.
 
 ## Test Plan
 
-- The membership cycle of the notes: a first `conclude` yields `unresolved`; a
+- The membership cycle of the notes: a first `conclude` yields `both`; a
   `challenge` about the register's currency becomes a claim; new evidence and a
   `review` yield a revised conclusion; both conclusions remain in the history.
 - The ancestry cycle's third and fourth revolutions: a `challenge` of the
@@ -158,10 +185,11 @@ To be planned once the open questions are settled.
 
 ## Open Questions
 
-- Are `warranted`, `unwarranted` and `unresolved` the outcomes, or is the
-  outcome typed by the context and its method?
-- What is a weighing method's interface, and what is the default when none is
-  named?
+- What is a conclusion in a `boolean` context: `true` when the proof was
+  checked and `false` when a refutation was, and otherwise no conclusion at
+  all, since there is no third value?
+- What is the interface of a method that does weigh, moving a `both` to
+  `true` or `false` by the strength or the date of the evidence?
 - Can a person conclude without a method (an authored conclusion with a reason),
   and how is that recorded differently from a computed one?
 - What exactly does `revise` take: a new declaration, a block of replacements, a
@@ -175,3 +203,8 @@ To be planned once the open questions are settled.
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: the reflection verbs are written as obligations inside a `goal`
+  block, following [[LEN-0006]]
+- 2026-11-30: the outcome of a conclusion is a truth value of its context;
+  four values in a context that weighs evidence, replacing `warranted`,
+  `unwarranted` and `unresolved`

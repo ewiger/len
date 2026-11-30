@@ -1,0 +1,22 @@
+# 0015 — `len lint` warns about sources that are valid but suspect
+
+Status: backlog
+Proposals: [[LEN-0015]]
+Related: `crates/len-lint`, `examples/`
+
+[[LEN-0015]] specifies lints and no issue carries it, so nothing tests a source
+beyond whether it checks.
+
+## Expected
+
+`len lint` runs the rule set of [[LEN-0015]] on sources that `len check`
+accepts, reports each finding under its lint name, and changes nothing.
+
+## Done when
+
+- [ ] Each lint of [[LEN-0015]] has an example that checks cleanly and draws
+  exactly that lint, with a `lint:` expectation ([[LEN-0011]]).
+- [ ] On a source with errors, `len lint` reports the errors and no lints.
+- [ ] `len lint --ontology-only` works.
+
+Depends on [[0002-ontology-level-parser]].

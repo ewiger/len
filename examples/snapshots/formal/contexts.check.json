@@ -1,0 +1,43 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "AliceAncestorOfCarol": "ancestor(Alice, Carol)"
+    },
+    "constants": {
+      "Alice": "Person",
+      "Bob": "Person",
+      "Carol": "Person"
+    },
+    "facts": [
+      "parent(Alice, Bob)",
+      "parent(Bob, Carol)"
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "parent(x: Person, y: Person)"
+      },
+      {
+        "forms": {},
+        "relation": "ancestor(x: Person, y: Person)"
+      }
+    ],
+    "types": [
+      "Person"
+    ],
+    "unchecked": [
+      "context",
+      "formal",
+      "context",
+      "define",
+      "formal",
+      "context",
+      "formal",
+      "goal"
+    ]
+  },
+  "module": "formal.contexts",
+  "path": "formal/contexts.len",
+  "status": "ok"
+}

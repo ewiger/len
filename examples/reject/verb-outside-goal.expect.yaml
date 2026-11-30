@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-001
+      line: 8
+      column: 1
+      verb: prove

@@ -1,11 +1,11 @@
-// The ontology-level baseline (LEN-0003): types, individuals, a relation with
+// The ontology-level baseline (LEN-0003): types, constants, a relation with
 // two named forms, a fact and a claim.
 
 type Person
 type Organization
 
-individual Alice, Bob: Person
-individual CERN: Organization
+const Alice, Bob: Person
+const CERN: Organization
 
 rel member(person: Person, organization: Organization) {
     form english: person belongs_to organization

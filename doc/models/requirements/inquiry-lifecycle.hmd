@@ -1,0 +1,204 @@
+# The inquiry lifecycle, expanding claims and bulk operations
+
+Status: requirement recorded on 2026-11-30, from the design discussion on what
+`prove`, `justify` and `conclude` do in practice. Nothing here is
+implemented. Where a proposal as drafted disagrees or is silent, the difference
+is listed under
+[what the proposals do not yet say](#what-the-proposals-do-not-yet-say).
+
+The proposals describe one claim, one proof and one conclusion at a time. Real
+use is many facts, on many cards, with evidence attached, carried through the
+whole cycle again and again. This record states what LEN must do for that to
+work.
+
+## The requirement in one sentence
+
+**LEN must carry many facts through the whole cycle, from a statement on a card
+to a result that later work relies on, from declarations alone, with one
+declaration standing for as many results as its pattern matches.**
+
+Three things follow, and each has its own section: a complete lifecycle, claims
+that expand, and bulk operations.
+
+## The lifecycle
+
+A piece of knowledge passes through the same stages every time. Each stage
+must leave something a reader can find in the knowledge base.
+
+```mermaid#show
+flowchart LR
+    S[stated<br/>fact or claim on a card] --> E[evidenced<br/>evidence attached to the card]
+    E --> F[given meaning<br/>formal, define]
+    F --> G[wanted<br/>goal block]
+    G --> P[planned<br/>runs listed, with backends]
+    P --> R[evaluated<br/>backend run, artifact produced]
+    R --> J[justified and concluded]
+    J --> K[recorded<br/>record beside the card]
+    K --> U[relied on<br/>premise of later work]
+    U --> S
+    K -.->|an input changed| ST[stale]
+    ST --> P
+```
+
+| Stage | What happens | What it leaves in the knowledge base |
+| --- | --- | --- |
+| Stated | a fact or a claim is written in a `len#eval` cell of the card it is about | the card |
+| Evidenced | evidence is attached to that card | the evidence artifact, and a record naming the card and the claim |
+| Given meaning | a `formal` or a `define` says what the claim means in a context | nothing new: these are declarations |
+| Wanted | a `goal` block says which work is desired: `prove`, `evaluate`, `justify`, `conclude` | nothing yet: a goal is a declaration of what has not happened |
+| Planned | `len plan` lists what would run, on which backend | nothing: a plan writes no target |
+| Evaluated | `len apply` runs the backend | an artifact: a proof, a test report, a trace, a table of values |
+| Justified and concluded | results and evidence are related to the claim, and a conclusion is drawn | a justification record and a conclusion record |
+| Recorded | the result is written beside the card, with its stamp | a record HQL can read ([[len-vs-hql]]) |
+| Relied on | a later declaration uses the result | a dependency from the later result to this one |
+| Stale | an input of the result changed | the stamp no longer matches; the next plan lists the run again |
+
+- LEN MUST support every stage for one claim before it supports any stage in
+  bulk. A cycle that stops at "evaluated" produces artifacts nobody can use.
+- Every stage after "stated" MUST be reachable from declarations alone. No
+  stage may need a command that names one claim by hand.
+- The cycle MUST be repeatable. Running it again on an unchanged knowledge base
+  MUST change nothing and run nothing ([[LEN-0013]]).
+
+### Evidence is attached to cards, and propagates
+
+- Evidence MUST be attachable to a card: the card is where a person looks for
+  what is known about a thing, so the evidence about it is found there.
+- A result MUST name the evidence it rests on, and so must every result built
+  on that one. A reader of a conclusion MUST be able to follow it back to the
+  evidence artifacts, through every intermediate result, without running LEN.
+- A change to evidence MUST propagate forward the same way: everything that
+  rests on it becomes stale, transitively ([[LEN-0008]]).
+- Evidence about one card MAY bear on claims about another. The relation
+  between them is declared, not inferred from where the file sits.
+
+### Every evaluation produces an artifact
+
+- A run MUST leave an artifact that can be inspected later: the proof, the test
+  report, the solver trace, the computed values. A bare "passed" is not a
+  result.
+- An artifact MUST be immutable and addressed by its content, and the record
+  that cites it MUST carry its digest ([[LEN-0007]]).
+
+## LEN stays declarative
+
+Processing many facts is the usual reason a language grows loops. LEN must not.
+
+- A LEN program MUST say what exists and what should exist, and nothing about
+  the order in which it comes to exist. Work that is desired is written as
+  verbs inside a `goal` block, and the block is unordered ([[LEN-0006]]).
+- Many results MUST be expressed by a declaration that stands for many, never
+  by iteration, sequencing or branching in the source.
+- What runs, in which order and in which batches is the plan's business, and is
+  visible in the plan.
+
+## Expanding claims
+
+One declaration must be able to stand for a family of claims: one for each
+combination of constants that satisfies a pattern.
+
+```len
+// Illustrative only. The syntax is not decided.
+claim MembershipOf(p: Person, o: Organization) { member(p, o) }
+
+// one claim for each person listed in the register
+claim MembershipOf(p, o) for each listed_in(p: Person, r: Register), register_of(r, o: Organization)
+
+// one proof wanted for each of those claims
+goal MembershipsProved {
+    prove MembershipOf(p, o) in MembershipReview for each MembershipOf(p, o)
+}
+```
+
+- A claim template MUST be expandable over a pattern, giving one claim for each
+  match. The pattern is the one a query already uses: atoms with typed
+  variables, joined by commas ([[LEN-0004]]).
+- Each expanded claim MUST have an identity of its own, built from the template
+  and its arguments, so that it has its own evidence, its own results, its own
+  status and its own record.
+- Expansion MUST be deterministic: the same declarations and the same knowledge
+  base give the same set of claims, on any machine.
+- Adding one fact MUST add the claims it gives rise to and leave every other
+  claim, and every result about it, untouched. Removing a fact retires the
+  claims that depended on it; their records are kept as history.
+- An obligation of a goal MUST be declarable over an expanded family in one
+  line: prove each, justify each, conclude each.
+- Expansion MAY go through a backend: a set of claims that is **deduced**
+  (derived by a rule in a context) is expanded by running the derivation, and
+  the claims it yields are then proved or evaluated like any other. The plan
+  shows such a family as known after apply, because its size is not known
+  before the derivation runs.
+
+### Results that become facts
+
+A run often yields many results at once: a test suite returns one outcome for
+each test, a derivation returns every consequence, a table yields one row for
+each measurement.
+
+- One run MUST be able to yield many results, each with its own identity.
+- A result MUST be able to become something later declarations rely on: a
+  proved claim used as a premise of the next proof, a passed test used as a
+  fact about the program it tests.
+- Relying on a result MUST be explicit and recorded. A context says which
+  results it takes as premises; it never takes them all by default, and it
+  never takes a claim whose result does not exist or is stale.
+- A result that is relied on MUST carry the dependency, so that when it goes
+  stale, everything built on it does too.
+
+## Bulk operations
+
+Every operation of the cycle must work on a family as it does on one member.
+
+| Operation | In bulk |
+| --- | --- |
+| State | many facts and claims from one declaration, or from one card for each thing |
+| Attach evidence | one evidence source bearing on many claims: each row of a register on the claim about that person |
+| Plan | a family is shown as one line with a count, and can be opened to list its members |
+| Run | members are grouped by backend and sent in batches: one test run for a whole suite, one prover session for many theorems |
+| Record | one record for each card, holding every result about that card |
+| Re-run | only the members whose inputs changed |
+
+- A plan MUST summarise a family (how many to run, to create, to update, how
+  many unchanged) and MUST be able to list every member. A plan of ten thousand
+  lines is not a plan anyone reads.
+- `apply` MUST batch runs for a backend that takes many at once, and MUST still
+  record one result for each member.
+- The failure of one member MUST NOT fail the family. Every other member is
+  run, recorded and written; the failed one is reported and stays open.
+- Work MUST be incremental. After a change to one fact, the cost of the next
+  plan and apply MUST depend on what that fact affects, not on the size of the
+  knowledge base.
+- Records MUST stay spread across the vault, beside the cards they describe
+  ([[len-vs-hql]]). A family of ten thousand results is ten thousand small
+  facts on the cards they are about, not one large file.
+- Limits MUST be declarable for a family as for one goal: a budget for each
+  member, and a budget for the whole.
+
+## What the proposals do not yet say
+
+- [[LEN-0003]] lets a claim take parameters and leaves open how an instance is
+  written and whether it has an identity of its own. This requirement needs
+  both, and adds expansion over a pattern, which no proposal has.
+- [[LEN-0003]] says a fact is never derived at the ontology level. A result
+  that becomes a fact is produced at the formal level by a run; whether it is
+  called a fact, or is a different kind of premise, is undecided.
+- [[LEN-0004]] defines the pattern of a query. Expansion needs the same
+  pattern in a declaration. [[len-vs-hql]] says LEN must not grow a query
+  language, so the pattern has to stay as small as it is now: atoms and typed
+  variables, with no filters, ordering or computed values.
+- [[LEN-0005]] lets a context select facts as premises, and nothing else. No
+  syntax lets a context take a proved or accepted claim as a premise, so a
+  lemma cannot be used by the next proof.
+- [[LEN-0006]] gives each obligation of a goal one target. An obligation over
+  a family has no syntax, and neither does a budget for a family.
+- [[LEN-0012]] does not define how a conclusion is drawn. Two cases can be
+  mechanical and are needed in bulk: the claim's proof was checked, and the
+  claim's test passed. Weighing conflicting human evidence can stay authored.
+- [[LEN-0013]] shows a plan one resource to a line and leaves open the
+  declaration that stands for many cards. It also leaves open how the many
+  results of one run are named.
+- No proposal says how evidence is attached to a card, as distinct from being
+  declared `for` a claim, or how one evidence source is split across many
+  claims.
+- No proposal gives a derivation (`derive` in [[LEN-0006]]) any behaviour,
+  so deducing a family of claims has a keyword and no semantics.

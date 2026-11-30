@@ -7,6 +7,13 @@
 [implementation roadmap](../../notes/len-design/08-roadmap.md)
 **Depends on**: [[LEN-0004]], [[LEN-0007]]
 
+!!! warning "Overtaken in part by LEN-0013"
+    Since the rewrite of [[LEN-0013]] on 2026-11-30, HQL reads the records LEN
+    writes into the knowledge base, not a local state, and there is no
+    `len run`, no changeset and no write lock to read under. Methods
+    implemented in HQL are run by `len apply` as run actions. The parts of the
+    text below that assume a local state have not been rewritten yet.
+
 ## Abstract
 
 LEN and HQL meet in two directions. **HQL reads LEN**: an HQL extension module
@@ -146,3 +153,4 @@ Status pages are HMD cards with `hql#eval` cells over `len`, rendered by
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: marked as overtaken in part by [[LEN-0013]]

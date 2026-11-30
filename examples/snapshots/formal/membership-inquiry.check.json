@@ -1,0 +1,25 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {},
+    "facts": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "terminated_membership(person: Person, organization: Organization)"
+      }
+    ],
+    "types": [],
+    "unchecked": [
+      "evidence",
+      "evidence",
+      "context",
+      "formal",
+      "goal"
+    ]
+  },
+  "module": "formal.membership_inquiry",
+  "path": "formal/membership-inquiry.len",
+  "status": "ok"
+}

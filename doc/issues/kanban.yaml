@@ -17,7 +17,7 @@ board:
     { name: "doing", description: "Issues that are currently being worked on." },
     { name: "done", description: "Issues that have been completed." }
   ]
-  last_id: 14 # to be incremented when adding a new issue card
+  last_id: 15 # to be incremented when adding a new issue card
   items:
     backlog:
       - id: "0005"
@@ -30,23 +30,26 @@ board:
         title: "Formal contexts, and the `fol` and `horn` frontends"
         file: 0007-formal-contexts-and-frontends.hmd
       - id: "0008"
-        title: "The local state: changesets, the ledger and the artifact store"
+        title: "The local state: a deletable cache, and the artifact store"
         file: 0008-local-state-and-changesets.hmd
       - id: "0009"
         title: "`len plan` and `len apply` against an `hmd` target"
         file: 0009-plan-and-apply.hmd
       - id: "0010"
-        title: "Goals, evidence and justification, with a Lean adapter"
+        title: "Goals, evidence and justification, with a Lean and a test-runner backend"
         file: 0010-goals-evidence-and-lean.hmd
       - id: "0014"
         title: "Lineage, fingerprints and staleness"
         file: 0014-lineage-and-staleness.hmd
       - id: "0012"
-        title: "The `len` HQL module reads the state"
+        title: "The `len` HQL module reads the records in the knowledge base"
         file: 0012-the-len-hql-module.hmd
       - id: "0013"
         title: "The root README states the reasoning vision"
         file: 0013-root-readme.hmd
+      - id: "0015"
+        title: "`len lint` warns about sources that are valid but suspect"
+        file: 0015-len-lint.hmd
     todo:
       - id: "0004"
         title: "Settle the ontology level: constants, facts, claim instances, rules"
@@ -54,14 +57,8 @@ board:
       - id: "0011"
         title: "Specify reflection: `conclude`, `challenge`, `review`, `revise`"
         file: 0011-specify-reflection.hmd
+    doing:
       - id: "0001"
         title: "A Cargo workspace that builds the `len` executable"
         file: 0001-bootstrap-the-workspace.hmd
-      - id: "0002"
-        title: "`len check` parses and checks the ontology level"
-        file: 0002-ontology-level-parser.hmd
-      - id: "0003"
-        title: "The example corpus runs under `cargo test`"
-        file: 0003-example-corpus-harness.hmd
-    doing: []
     done: []

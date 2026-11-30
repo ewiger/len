@@ -1,0 +1,13 @@
+// A fact has no name: its identity is its canonical atom, so the same fact
+// written in two spellings is declared twice.
+
+type Person
+type Organization
+const Alice: Person
+const CERN: Organization
+rel member(person: Person, organization: Organization) {
+    form english: person belongs_to organization
+}
+
+fact member(Alice, CERN)
+fact Alice belongs_to CERN
