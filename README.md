@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/ewiger/len/actions/workflows/ci.yml/badge.svg)](https://github.com/ewiger/len/actions/workflows/ci.yml)
 [![Website](https://img.shields.io/badge/site-len--lang.org-b9ff2c)](https://len-lang.org/)
-[![Version](https://img.shields.io/badge/version-0.1.1-b9ff2c)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-0.2.0-b9ff2c)](Cargo.toml)
 [![Status](https://img.shields.io/badge/status-in%20development-ff6a3d)](https://len-lang.org/status/)
 [![Rust](https://img.shields.io/badge/rust-1.98.1%2B-orange)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -179,7 +179,7 @@ reads.
 
 ## What works today
 
-LEN is at 0.1.1 and is being built. This is how far it reaches:
+LEN is at 0.2.0 and is being built. This is how far it reaches:
 
 | Part | State |
 | --- | --- |

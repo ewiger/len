@@ -1,6 +1,6 @@
 [package]
 name = "len-lang"
-version = "0.1.1"
+version = "0.2.0"
 description = "LEN: a declarative language for reasoning about knowledge"
 license = "MIT"
 edition = "2021"

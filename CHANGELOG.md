@@ -9,6 +9,13 @@ The language is in active development.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-30
+
+A breaking release: the relational grammar replaces the specialized L1
+grammar of 0.1. The ontology level declares facts and rules and answers
+queries; the formal level states claims and requests goals; native code
+lives in extensions. Programs written for 0.1 need rewriting.
+
 ### Added
 
 - **Extensions** (LEN-0018). An `extension.toml` binds the declarations of
@@ -100,6 +107,7 @@ nothing done by hand.
   libraries are published as `len-syntax`, `len-core`, `len-elaborator`,
   `len-horn`, `len-state` and `len-sync`.
 
-[Unreleased]: https://github.com/ewiger/len/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ewiger/len/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ewiger/len/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ewiger/len/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ewiger/len/releases/tag/v0.1.0

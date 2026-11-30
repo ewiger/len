@@ -26,8 +26,8 @@ conclusions no longer stand.
 cargo install len-lang
 ```
 
-The source branch implements a breaking relational L1 experiment. Published
-0.1.1 packages may still use the previous grammar. [[status|What works today]] says how far
+LEN 0.2.0 replaces the grammar of 0.1 with the relational one, so a program
+written for 0.1 needs rewriting. [[status|What works today]] says how far
 each part reaches.
 
 </div>
@@ -184,8 +184,9 @@ next plan lists the run again.</p>
 ### A claim is not a fact
 
 A `fact` is taken as given. A `claim` is open until work settles it. A
-`rule` is neither: it is declared, and a resolver applies it only by
-selecting it. At the ontology level a `?-` query asks the facts and rules in
+`goal` asks for that work. A `rule` is something else: an inference
+principle, which takes no position on any proposition. It is declared, and
+a resolver applies it only by selecting it. At the ontology level a `?-` query asks the facts and rules in
 scope, and `len check` answers it.
 </div>
 
