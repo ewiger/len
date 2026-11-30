@@ -54,6 +54,13 @@ impl Diagnostic {
         }
     }
 
+    pub fn warning(rule: &'static str, pos: Pos, message: impl Into<String>) -> Self {
+        Diagnostic {
+            severity: Severity::Warning,
+            ..Diagnostic::error(rule, pos, message)
+        }
+    }
+
     #[must_use]
     pub fn with(mut self, name: &'static str, value: impl Into<String>) -> Self {
         self.fields.push((name, value.into()));
@@ -155,8 +162,8 @@ pub fn lex(source: &str) -> Vec<Token> {
 
 /// Keywords of the ontology level.
 pub const ONTOLOGY_KEYWORDS: &[&str] = &[
-    "module", "import", "from", "as", "type", "const", "rel", "form", "fact", "claim", "private",
-    "rule", "query",
+    "module", "import", "from", "as", "except", "type", "const", "rel", "form", "fact", "claim",
+    "private", "internal", "rule", "query",
 ];
 /// Formal-level nouns: things that exist once declared (LEN-0006).
 pub const FORMAL_NOUNS: &[&str] = &[
@@ -223,9 +230,19 @@ pub struct Import {
     pub pos: Pos,
     /// The dotted module path.
     pub module: Vec<Name>,
+    pub binds: Binds,
+}
+
+/// What an import statement binds (LEN-0016).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Binds {
+    /// `import a.b` binds `b`, and `import a.b as c` binds `c`: the name of
+    /// the module, through which its declarations are written.
+    Module { alias: Option<Name> },
     /// `from m import a as b`: the names taken, each with an optional alias.
-    /// `None` for `import m`, which binds qualified names.
-    pub names: Option<Vec<(Name, Option<Name>)>>,
+    Names(Vec<(Name, Option<Name>)>),
+    /// `from m import * except (a, b)`: every public name but those listed.
+    All { except: Vec<Name> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -406,10 +423,20 @@ pub fn parse(source: &str, level: Level) -> (Module, Vec<Diagnostic>) {
     };
     let mut module = Module::default();
     let mut first = true;
+    let mut declared = false;
     while parser.at < parser.tokens.len() {
         if parser.peek_is("module") {
             parser.module_statement(first, &mut module.name);
         } else if let Some(item) = parser.item() {
+            match &item {
+                Item::Import(import) if declared => parser.diagnostics.push(Diagnostic::error(
+                    "LEN-IMPORT-007",
+                    import.pos,
+                    "imports come first, before every declaration of the module",
+                )),
+                Item::Import(_) => {}
+                _ => declared = true,
+            }
             module.items.push(item);
         }
         first = false;
@@ -596,7 +623,7 @@ impl Parser {
             return None;
         }
         let private = first.is("private");
-        if private {
+        if private || self.internal() {
             self.at += 1;
         }
         let keyword = self.peek()?.clone();
@@ -605,11 +632,30 @@ impl Parser {
             return self.formal(&keyword);
         }
         let item = match word {
-            "import" | "from" => self.import(),
+            "import" | "from" => {
+                if private {
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-VIS-003",
+                        first.pos,
+                        "`private` does not mark an import: an import is already private to \
+                         its module",
+                    ));
+                }
+                self.import()
+            }
             "type" => self.type_decl(private),
             "const" => self.const_decl(private),
             "rel" => self.rel(private),
             "fact" => {
+                if private {
+                    // LEN-0016 leaves open whether a fact may be private.
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-SPEC-001",
+                        first.pos,
+                        "whether a fact may be `private` is not yet specified; the fact is \
+                         read as public",
+                    ));
+                }
                 self.at += 1;
                 let atom = self.line_tokens(None);
                 if atom.is_empty() {
@@ -643,6 +689,22 @@ impl Parser {
             self.skip_item(line);
         }
         item
+    }
+
+    /// Reports `internal` where a visibility is written. The word is passed
+    /// over by the caller, and what it marks is read as public.
+    fn internal(&mut self) -> bool {
+        let Some(word) = self.peek().filter(|t| t.is("internal")) else {
+            return false;
+        };
+        let pos = word.pos;
+        self.diagnostics.push(Diagnostic::error(
+            "LEN-VIS-004",
+            pos,
+            "`internal` is reserved for visibility across one package: mark the declaration \
+             `private`, or leave it public",
+        ));
+        true
     }
 
     fn index_of(&self, token: &Token) -> usize {
@@ -1126,14 +1188,42 @@ impl Parser {
             module.push(self.name("a module name")?);
         }
         if keyword.is("import") {
+            let alias = if self.eat("as") {
+                Some(self.declared_name("a module name")?)
+            } else {
+                None
+            };
             return Some(Item::Import(Import {
                 pos: keyword.pos,
                 module,
-                names: None,
+                binds: Binds::Module { alias },
             }));
         }
         if !self.expect("import") {
             return None;
+        }
+        if self.eat("*") {
+            let mut except = Vec::new();
+            if self.eat("except") {
+                if self.eat("(") {
+                    loop {
+                        except.push(self.name("a name to leave out")?);
+                        if !self.eat(",") {
+                            break;
+                        }
+                    }
+                    if !self.expect(")") {
+                        return None;
+                    }
+                } else {
+                    except.push(self.name("a name to leave out")?);
+                }
+            }
+            return Some(Item::Import(Import {
+                pos: keyword.pos,
+                module,
+                binds: Binds::All { except },
+            }));
         }
         let mut names = Vec::new();
         loop {
@@ -1151,7 +1241,7 @@ impl Parser {
         Some(Item::Import(Import {
             pos: keyword.pos,
             module,
-            names: Some(names),
+            binds: Binds::Names(names),
         }))
     }
 
@@ -1179,12 +1269,12 @@ impl Parser {
         if !self.expect(":") {
             return None;
         }
-        let ty = self.name("a type")?;
+        let ty = self.path("a type")?;
         Some(Item::Const { names, ty, private })
     }
 
     fn type_ref(&mut self) -> Option<TypeRef> {
-        let name = self.name("a type")?;
+        let name = self.path("a type")?;
         if name.text == "Rel" && self.eat("(") {
             let mut args = Vec::new();
             if !self.peek_is(")") {
@@ -1246,6 +1336,9 @@ impl Parser {
                     return None;
                 };
                 let form_private = self.eat("private");
+                if !form_private && self.internal() {
+                    self.at += 1;
+                }
                 if !self.eat("form") {
                     self.syntax("expected `form`");
                     self.skip_item(start.pos.line);
@@ -1363,6 +1456,67 @@ mod tests {
         // A statement out of place still names the module.
         let (module, _) = parse("type P\nmodule a\n", Level::Formal);
         assert_eq!(module.name.map(|name| name.text), Some("a".to_string()));
+    }
+
+    #[test]
+    fn reads_every_import_statement() {
+        let source = "import a.b\nimport a.c as d\nfrom m import x, y as z\n\
+                      from m import *\nfrom m import * except x\nfrom m import * except (x, y)\n";
+        let (module, diagnostics) = parse(source, Level::OntologyOnly);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let binds: Vec<&Binds> = module
+            .items
+            .iter()
+            .map(|item| match item {
+                Item::Import(import) => &import.binds,
+                other => panic!("expected an import, found {other:?}"),
+            })
+            .collect();
+        let excepted = |binds: &Binds| match binds {
+            Binds::All { except } => except.iter().map(|n| n.text.clone()).collect::<Vec<_>>(),
+            other => panic!("expected `*`, found {other:?}"),
+        };
+        assert!(matches!(binds[0], Binds::Module { alias: None }));
+        assert!(matches!(binds[1], Binds::Module { alias: Some(alias) } if alias.text == "d"));
+        assert!(matches!(binds[2], Binds::Names(names) if names.len() == 2));
+        assert!(excepted(binds[3]).is_empty());
+        assert_eq!(excepted(binds[4]), ["x"]);
+        assert_eq!(excepted(binds[5]), ["x", "y"]);
+    }
+
+    #[test]
+    fn imports_come_first_and_visibility_is_checked_where_written() {
+        let rules = |source: &str| -> Vec<(&str, u32, u32)> {
+            let (_, diagnostics) = parse(source, Level::OntologyOnly);
+            diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(rules("type P\nimport m\n"), [("LEN-IMPORT-007", 2, 1)]);
+        assert_eq!(rules("private import m\n"), [("LEN-VIS-003", 1, 1)]);
+        assert_eq!(rules("private from m import a\n"), [("LEN-VIS-003", 1, 1)]);
+        assert_eq!(rules("private fact r(A)\n"), [("LEN-SPEC-001", 1, 1)]);
+        assert_eq!(rules("internal type P\n"), [("LEN-VIS-004", 1, 1)]);
+        assert_eq!(
+            rules("rel r(x: P) {\n    internal form f: x holds\n}\n"),
+            [("LEN-VIS-004", 2, 5)]
+        );
+        assert_eq!(rules("type internal\n"), [("LEN-NAME-003", 1, 6)]);
+        assert_eq!(rules("type except\n"), [("LEN-NAME-003", 1, 6)]);
+        // What is reported is still read.
+        let (module, _) = parse("private fact r(A)\ninternal type P\n", Level::OntologyOnly);
+        assert_eq!(module.items.len(), 2);
+    }
+
+    #[test]
+    fn a_type_may_be_written_through_its_module() {
+        let (module, diagnostics) = parse(
+            "const A: m.P\nrel r(x: m.P, s: Rel(m.P, Q))\n",
+            Level::OntologyOnly,
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert!(matches!(&module.items[0], Item::Const { ty, .. } if ty.text == "m.P"));
     }
 
     #[test]

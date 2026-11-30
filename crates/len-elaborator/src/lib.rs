@@ -8,12 +8,34 @@ mod formal;
 use std::collections::HashMap;
 
 use len_core::{Atom, Claim, Diagnostic, Form, Level, Module, Piece, Pos, Relation, Type};
-use len_syntax::{FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
+use len_syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
 /// Supplies the source of an imported module.
 pub trait Loader {
     /// The source of the module with this dotted path, if it exists.
     fn load(&self, module: &str) -> Option<String>;
+
+    /// Why the module with this dotted path has no single source: two files
+    /// with one name, or two module roots that both hold it (LEN-0016).
+    fn conflict(&self, _module: &str) -> Option<Conflict> {
+        None
+    }
+}
+
+/// A module name that more than one source answers to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Conflict {
+    pub rule: &'static str,
+    pub message: String,
+    pub fields: Vec<(&'static str, String)>,
+}
+
+impl Conflict {
+    fn at(self, pos: Pos) -> Diagnostic {
+        let mut diagnostic = Diagnostic::error(self.rule, pos, self.message);
+        diagnostic.fields = self.fields;
+        diagnostic
+    }
 }
 
 /// A loader for a module that imports nothing.
@@ -33,8 +55,11 @@ pub struct Checked {
 /// Parses and checks the declarations of one module, named `path` by where
 /// its source is. Whether the source states that name is not checked here.
 pub fn check(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Checked {
-    let mut stack = vec![path.to_string()];
-    check_module(source, path, level, loader, &mut stack)
+    let mut session = Session {
+        stack: vec![path.to_string()],
+        ..Session::default()
+    };
+    check_module(source, path, level, loader, &mut session)
 }
 
 /// Parses and checks a `.len` file, which opens with `module <name>`, where
@@ -42,6 +67,12 @@ pub fn check(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Che
 pub fn check_file(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Checked {
     let mut checked = check(source, path, level, loader);
     let stated = len_syntax::parse(source, level).0.name;
+    if let Some(conflict) = loader.conflict(path) {
+        let pos = stated
+            .as_ref()
+            .map_or(Pos { line: 1, column: 1 }, |name| name.pos);
+        checked.diagnostics.push(conflict.at(pos));
+    }
     match stated {
         None => {
             let first = Pos { line: 1, column: 1 };
@@ -71,12 +102,27 @@ fn sort(diagnostics: &mut [Diagnostic]) {
     diagnostics.sort_by(|a, b| (a.pos, a.rule).cmp(&(b.pos, b.rule)));
 }
 
+/// What one check carries from module to module while it follows imports.
+#[derive(Default)]
+struct Session {
+    /// The module being checked and, after it, the chain of imports that
+    /// leads to the module being read now.
+    stack: Vec<String>,
+    /// The chain of imports that came back to the module being checked.
+    cycle: Option<Vec<String>>,
+    /// How many imports were cut short because they named a module that is
+    /// still being read. A module read past such a cut is not complete.
+    cuts: usize,
+    /// The modules read in full, by path.
+    read: HashMap<String, Module>,
+}
+
 fn check_module(
     source: &str,
     path: &str,
     level: Level,
     loader: &dyn Loader,
-    stack: &mut Vec<String>,
+    session: &mut Session,
 ) -> Checked {
     let (syntax, diagnostics) = len_syntax::parse(source, level);
     let mut elaborator = Elaborator {
@@ -85,10 +131,12 @@ fn check_module(
             ..Module::default()
         },
         diagnostics,
-        scope: HashMap::new(),
+        scope: Scope::default(),
         forms: Vec::new(),
+        imported_forms: Vec::new(),
+        relations: HashMap::new(),
     };
-    elaborator.run(&syntax, level, loader, stack);
+    elaborator.run(&syntax, level, loader, session);
     sort(&mut elaborator.diagnostics);
     Checked {
         module: elaborator.module,
@@ -97,15 +145,72 @@ fn check_module(
 }
 
 /// What a name in scope refers to.
+///
+/// A declaration has one identity wherever it is named: its own name in the
+/// module that declares it, and `module.path.name` in a module that imports
+/// it, under whatever name the import binds. A type is named by that
+/// identity in [`Entity::Const`] and in a relation's parameters, and a
+/// relation carries it as its name, so that two modules' `Person` are two
+/// types and a relation imported `as` another name is still that relation.
 #[derive(Clone, Debug)]
 enum Entity {
     Type,
+    /// A constant, with its type.
     Const(String),
     Relation(Relation),
     /// A claim with its atom, if the body elaborated.
     Claim(Option<Atom>),
     Context,
     Goal,
+}
+
+/// A declaration of another module, as an import binds it.
+#[derive(Clone, Debug)]
+struct Bound {
+    /// The identity of the declaration: `module.path.name`.
+    id: String,
+    entity: Entity,
+}
+
+/// The names of a module (LEN-0016): its own declarations, the names its
+/// `from` statements bind, and the modules its `import` statements bind.
+#[derive(Default)]
+struct Scope {
+    own: HashMap<String, Entity>,
+    /// Each name with the different declarations imports bind it to. More
+    /// than one makes the name ambiguous where it is used.
+    imported: HashMap<String, Vec<Bound>>,
+    /// Each module name with the module's path and what it exports.
+    modules: HashMap<String, (String, Vec<(String, Bound)>)>,
+}
+
+impl Scope {
+    /// The declaration a name refers to, with its identity. The module's own
+    /// declaration wins; then the one declaration imports bind the name to;
+    /// then `module.name` through a bound module.
+    fn lookup(&self, name: &str) -> Option<(&str, &Entity)> {
+        if let Some((own, entity)) = self.own.get_key_value(name) {
+            return Some((own, entity));
+        }
+        if let Some([one]) = self.imported.get(name).map(Vec::as_slice) {
+            return Some((&one.id, &one.entity));
+        }
+        let (module, declared) = name.split_once('.')?;
+        let (_, exports) = self.modules.get(module)?;
+        exports
+            .iter()
+            .find(|(name, _)| name == declared)
+            .map(|(_, bound)| (bound.id.as_str(), &bound.entity))
+    }
+
+    fn get(&self, name: &str) -> Option<&Entity> {
+        self.lookup(name).map(|(_, entity)| entity)
+    }
+
+    /// The identity of the declaration a name refers to.
+    fn id(&self, name: &str) -> Option<String> {
+        self.lookup(name).map(|(id, _)| id.to_string())
+    }
 }
 
 impl Entity {
@@ -124,10 +229,14 @@ impl Entity {
 struct Elaborator {
     module: Module,
     diagnostics: Vec<Diagnostic>,
-    scope: HashMap<String, Entity>,
-    /// Every form usable in this module: its own, and the public forms of the
-    /// relations it imports.
+    scope: Scope,
+    /// The module's own forms.
     forms: Vec<Form>,
+    /// The public forms of the relations the module imports. A form of the
+    /// module's own that matches wins over these.
+    imported_forms: Vec<Form>,
+    /// The relations forms belong to, by identity.
+    relations: HashMap<String, Relation>,
 }
 
 impl Elaborator {
@@ -142,15 +251,73 @@ impl Elaborator {
         }
     }
 
-    /// Binds a name, reporting a second declaration of it.
+    /// Binds a name the module declares, reporting a second declaration of
+    /// it. An imported declaration of the same name is not one: the module's
+    /// own wins.
     fn bind(&mut self, name: &Name, entity: Entity) -> bool {
-        if let Some(existing) = self.scope.get(&name.text) {
+        if let Some(existing) = self.scope.own.get(&name.text) {
             let message = format!("`{}` is already declared as {}", name.text, existing.kind());
             self.error("LEN-NAME-002", name.pos, message);
             self.field("name", &name.text);
             return false;
         }
-        self.scope.insert(name.text.clone(), entity);
+        self.scope.own.insert(name.text.clone(), entity);
+        true
+    }
+
+    /// Explains a name that resolves to nothing when the imports are why:
+    /// two imports bind it, or its module is imported qualified, or the
+    /// module it is written through does not export it. Returns whether an
+    /// error was reported.
+    fn unbound(&mut self, name: &Name) -> bool {
+        let written = name.text.as_str();
+        if self.scope.get(written).is_some() {
+            return false;
+        }
+        if let Some(bound) = self.scope.imported.get(written) {
+            let mut ids: Vec<&str> = bound.iter().map(|b| b.id.as_str()).collect();
+            ids.sort_unstable();
+            let candidates = ids.join(", ");
+            let message = format!(
+                "`{written}` is imported from `{}`, so it is ambiguous: import one of them \
+                 under another name with `as`, or write it through its module",
+                ids.join("` and `")
+            );
+            self.error("LEN-IMPORT-006", name.pos, message);
+            self.field("name", written);
+            self.field("candidates", &candidates);
+            return true;
+        }
+        if let Some((module, declared)) = written.split_once('.') {
+            let Some((path, _)) = self.scope.modules.get(module) else {
+                return false;
+            };
+            let path = path.clone();
+            let message = format!("the module `{path}` declares no public `{declared}`");
+            self.error("LEN-IMPORT-002", name.pos, message);
+            self.field("name", declared);
+            self.field("module", &path);
+            return true;
+        }
+        let mut qualified: Vec<(String, String)> = self
+            .scope
+            .modules
+            .iter()
+            .filter(|(_, (_, exports))| exports.iter().any(|(name, _)| name == written))
+            .map(|(bound, (path, _))| (bound.clone(), path.clone()))
+            .collect();
+        qualified.sort();
+        let Some((bound, path)) = qualified.first() else {
+            return false;
+        };
+        let message = format!(
+            "`{written}` is declared in the module `{path}`, which is imported qualified: \
+             write `{bound}.{written}`, or `from {path} import {written}`"
+        );
+        self.error("LEN-IMPORT-004", name.pos, message);
+        self.field("name", written);
+        self.field("module", path);
+        self.field("qualified", &format!("{bound}.{written}"));
         true
     }
 
@@ -161,11 +328,11 @@ impl Elaborator {
         syntax: &len_syntax::Module,
         level: Level,
         loader: &dyn Loader,
-        stack: &mut Vec<String>,
+        session: &mut Session,
     ) {
         for item in &syntax.items {
             if let Item::Import(import) = item {
-                self.import(import, level, loader, stack);
+                self.import(import, level, loader, session);
             }
         }
         for item in &syntax.items {
@@ -213,7 +380,7 @@ impl Elaborator {
         import: &Import,
         level: Level,
         loader: &dyn Loader,
-        stack: &mut Vec<String>,
+        session: &mut Session,
     ) {
         let path = import
             .module
@@ -221,75 +388,162 @@ impl Elaborator {
             .map(|n| n.text.as_str())
             .collect::<Vec<_>>()
             .join(".");
-        if stack.contains(&path) {
-            self.error(
-                "LEN-IMPORT-003",
-                import.pos,
-                format!("module `{path}` imports itself"),
-            );
-            self.field("module", &path);
+        // Only the module being checked reports a cycle, at its own import,
+        // so every module of a cycle reports it when it is the one checked.
+        let checked = session.stack.len() == 1;
+        let imported = if let Some(at) = session.stack.iter().position(|m| *m == path) {
+            session.cuts += 1;
+            if at == 0 {
+                let mut cycle = session.stack.clone();
+                cycle.push(path.clone());
+                session.cycle = Some(cycle);
+            }
+            None
+        } else if let Some(conflict) = loader.conflict(&path) {
+            self.diagnostics.push(conflict.at(import.pos));
             return;
-        }
-        let Some(source) = loader.load(&path) else {
-            self.error(
-                "LEN-IMPORT-001",
-                import.pos,
-                format!("module `{path}` was not found"),
+        } else if let Some(module) = session.read.get(&path) {
+            Some(module.clone())
+        } else {
+            let Some(source) = loader.load(&path) else {
+                self.error(
+                    "LEN-IMPORT-001",
+                    import.pos,
+                    format!("module `{path}` was not found"),
+                );
+                self.field("module", &path);
+                return;
+            };
+            let cuts = session.cuts;
+            session.stack.push(path.clone());
+            let module = check_module(&source, &path, level, loader, session).module;
+            session.stack.pop();
+            if session.cuts == cuts {
+                session.read.insert(path.clone(), module.clone());
+            }
+            Some(module)
+        };
+        let closed = if checked { session.cycle.take() } else { None };
+        if let Some(cycle) = closed {
+            let message = format!(
+                "this import closes a cycle: `{}`",
+                cycle.join("` imports `")
             );
+            self.error("LEN-IMPORT-003", import.pos, message);
             self.field("module", &path);
+            self.field("cycle", &cycle.join(" -> "));
+        }
+        let Some(imported) = imported else {
             return;
         };
-        stack.push(path.clone());
-        let imported = check_module(&source, &path, level, loader, stack).module;
-        stack.pop();
+        if path.starts_with(&format!("{}.", self.module.path)) {
+            let message = format!(
+                "`{}` imports its child `{path}`: a child may import its parent, and a \
+                 parent that needs its child usually holds what belongs in the child",
+                self.module.path
+            );
+            self.diagnostics.push(
+                Diagnostic::warning("LEN-IMPORT-008", import.pos, message).with("module", &path),
+            );
+        }
 
         let exports = exports_of(&imported);
-        match &import.names {
-            // `import m` binds the qualified names `m.a`.
-            None => {
-                for (name, entity) in exports {
-                    self.take(&format!("{path}.{name}"), import.pos, entity);
+        match &import.binds {
+            // `import a.b` binds `b`: declarations are written `b.name`, and
+            // the public forms of the module's relations are usable.
+            Binds::Module { alias } => {
+                let Some(bound) = alias.as_ref().or(import.module.last()) else {
+                    return;
+                };
+                if let Some((existing, _)) = self.scope.modules.get(&bound.text) {
+                    if *existing != path {
+                        let message = format!(
+                            "`{}` already names the module `{existing}` here: import `{path}` \
+                             under another name with `as`",
+                            bound.text
+                        );
+                        let existing = existing.clone();
+                        self.error("LEN-IMPORT-005", import.pos, message);
+                        self.field("name", &bound.text);
+                        self.field("module", &path);
+                        self.field("bound", &existing);
+                        return;
+                    }
                 }
+                for (_, export) in &exports {
+                    self.reach(&export.entity);
+                }
+                self.scope
+                    .modules
+                    .insert(bound.text.clone(), (path, exports));
             }
-            Some(names) => {
+            Binds::Names(names) => {
                 for (name, alias) in names {
-                    let Some((_, entity)) = exports.iter().find(|(n, _)| *n == name.text) else {
-                        let message = format!("module `{path}` does not export `{}`", name.text);
-                        self.error("LEN-IMPORT-002", name.pos, message);
-                        self.field("name", &name.text);
+                    let Some(export) = self.exported(&exports, &path, name) else {
                         continue;
                     };
                     let bound = alias.as_ref().unwrap_or(name);
-                    self.take(&bound.text, bound.pos, entity.clone());
+                    self.take(&bound.text, export);
+                }
+            }
+            Binds::All { except } => {
+                for name in except {
+                    self.exported(&exports, &path, name);
+                }
+                for (name, export) in &exports {
+                    if !except.iter().any(|left_out| left_out.text == *name) {
+                        self.take(name, export.clone());
+                    }
                 }
             }
         }
     }
 
-    /// Brings an imported entity into scope, with the public forms of a
-    /// relation.
-    fn take(&mut self, name: &str, pos: Pos, entity: Entity) {
-        let bound = Name {
-            text: name.to_string(),
-            pos,
-        };
-        let forms = match &entity {
-            Entity::Relation(relation) => relation.forms.clone(),
-            _ => Vec::new(),
-        };
-        if !self.bind(&bound, entity) {
-            return;
+    /// The public declaration of a module that an import names, or an error
+    /// at the name.
+    fn exported(&mut self, exports: &[(String, Bound)], path: &str, name: &Name) -> Option<Bound> {
+        let found = exports.iter().find(|(declared, _)| *declared == name.text);
+        if found.is_none() {
+            let message = format!("the module `{path}` declares no public `{}`", name.text);
+            self.error("LEN-IMPORT-002", name.pos, message);
+            self.field("name", &name.text);
+            self.field("module", path);
         }
-        for form in forms.into_iter().filter(|f| !f.private) {
-            let form = Form {
-                relation: name.to_string(),
-                ..form
-            };
-            self.add_form(form, pos);
+        found.map(|(_, bound)| bound.clone())
+    }
+
+    /// Binds a name to an imported declaration. Binding one declaration twice
+    /// changes nothing; a second declaration makes the name ambiguous where
+    /// it is used.
+    fn take(&mut self, name: &str, bound: Bound) {
+        self.reach(&bound.entity);
+        let bindings = self.scope.imported.entry(name.to_string()).or_default();
+        if !bindings.iter().any(|existing| existing.id == bound.id) {
+            bindings.push(bound);
         }
     }
 
-    /// Registers a form unless one with the same pattern is already in scope.
+    /// Makes the public forms of an imported relation usable. A form has no
+    /// qualified spelling, so it is reached whichever way its relation is.
+    fn reach(&mut self, entity: &Entity) {
+        let Entity::Relation(relation) = entity else {
+            return;
+        };
+        for form in &relation.forms {
+            let known = self
+                .imported_forms
+                .iter()
+                .any(|f| f.relation == form.relation && f.name == form.name);
+            if !known {
+                self.imported_forms.push(form.clone());
+            }
+        }
+        self.relations
+            .insert(relation.name.clone(), relation.clone());
+    }
+
+    /// Registers a form of the module's own unless another of its forms has
+    /// the same pattern.
     fn add_form(&mut self, form: Form, pos: Pos) -> bool {
         if let Some(existing) = self.forms.iter().find(|f| f.shape() == form.shape()) {
             let (name, conflicts) = (form.qualified(), existing.qualified());
@@ -303,9 +557,63 @@ impl Elaborator {
         true
     }
 
+    /// Whether a type, named by its identity, is a private one of this
+    /// module.
+    fn is_private_type(&self, id: &str) -> bool {
+        self.module
+            .types
+            .iter()
+            .any(|(name, private)| name == id && *private)
+    }
+
+    /// Reports each private type in the signature of a public declaration:
+    /// an importer would hold something it cannot name (LEN-0016).
+    fn hidden_types(&mut self, params: &[Param], what: &str, declared: &str) {
+        fn leaves<'a>(ty: &'a TypeRef, names: &mut Vec<&'a Name>) {
+            match ty {
+                TypeRef::Named(name) => names.push(name),
+                TypeRef::Rel(args, _) => args.iter().for_each(|arg| leaves(arg, names)),
+            }
+        }
+        let mut names = Vec::new();
+        for param in params {
+            leaves(&param.ty, &mut names);
+        }
+        // A type is reported once for a declaration, where it is first
+        // written.
+        names.sort_by_key(|name| name.pos);
+        let mut seen: Vec<&str> = Vec::new();
+        for name in names {
+            if !seen.contains(&name.text.as_str()) {
+                seen.push(&name.text);
+                self.hidden_type(name, what, declared);
+            }
+        }
+    }
+
+    fn hidden_type(&mut self, ty: &Name, what: &str, declared: &str) {
+        let private = self
+            .scope
+            .id(&ty.text)
+            .is_some_and(|id| self.is_private_type(&id));
+        if private {
+            let message = format!(
+                "the public {what} `{declared}` mentions the private type `{}`, which an \
+                 importer cannot name: mark `{declared}` `private`, or make the type public",
+                ty.text
+            );
+            self.error("LEN-VIS-001", ty.pos, message);
+            self.field("name", declared);
+            self.field("type", &ty.text);
+        }
+    }
+
     fn constants(&mut self, names: &[Name], ty: &Name, private: bool) {
-        let known = matches!(self.scope.get(&ty.text), Some(Entity::Type));
-        if !known {
+        let id = match self.scope.lookup(&ty.text) {
+            Some((id, Entity::Type)) => Some(id.to_string()),
+            _ => None,
+        };
+        if id.is_none() && !self.unbound(ty) {
             self.error(
                 "LEN-NAME-001",
                 ty.pos,
@@ -313,11 +621,13 @@ impl Elaborator {
             );
             self.field("name", &ty.text);
         }
+        if let (false, Some(first)) = (private, names.first()) {
+            self.hidden_type(ty, "constant", &first.text);
+        }
         for name in names {
-            if self.bind(name, Entity::Const(ty.text.clone())) && known {
-                self.module
-                    .constants
-                    .push((name.text.clone(), ty.text.clone(), private));
+            let of = id.clone().unwrap_or_else(|| ty.text.clone());
+            if self.bind(name, Entity::Const(of.clone())) && id.is_some() {
+                self.module.constants.push((name.text.clone(), of, private));
             }
         }
     }
@@ -325,17 +635,18 @@ impl Elaborator {
     fn resolve_type(&mut self, ty: &TypeRef) -> Option<Type> {
         match ty {
             TypeRef::Named(name) => {
-                if matches!(self.scope.get(&name.text), Some(Entity::Type)) {
-                    Some(Type::Named(name.text.clone()))
-                } else {
+                if let Some((id, Entity::Type)) = self.scope.lookup(&name.text) {
+                    return Some(Type::Named(id.to_string()));
+                }
+                if !self.unbound(name) {
                     self.error(
                         "LEN-NAME-001",
                         name.pos,
                         format!("`{}` is not a type", name.text),
                     );
                     self.field("name", &name.text);
-                    None
                 }
+                None
             }
             TypeRef::Rel(args, _) => {
                 let resolved: Vec<Option<Type>> =
@@ -368,6 +679,9 @@ impl Elaborator {
     }
 
     fn relation(&mut self, name: &Name, params: &[Param], forms: &[FormDecl], private: bool) {
+        if !private {
+            self.hidden_types(params, "relation", &name.text);
+        }
         let Some(params) = self.params(params) else {
             return;
         };
@@ -385,6 +699,8 @@ impl Elaborator {
             }
         }
         if self.bind(name, Entity::Relation(relation.clone())) {
+            self.relations
+                .insert(relation.name.clone(), relation.clone());
             self.module.relations.push(relation);
         }
     }
@@ -455,6 +771,9 @@ impl Elaborator {
     }
 
     fn claim(&mut self, name: &Name, params: &[Param], atoms: &[Vec<Token>], private: bool) {
+        if !private {
+            self.hidden_types(params, "claim", &name.text);
+        }
         let params = self.params(params);
         // A body of several atoms would need a meaning the ontology level
         // does not have, so only the first is read.
@@ -472,6 +791,26 @@ impl Elaborator {
             (Some(params), Some(tokens)) => self.atom(tokens, params),
             _ => None,
         };
+        // A public claim over a private relation says something an importer
+        // cannot write (LEN-0016).
+        let hidden = atom.as_ref().filter(|_| !private).and_then(|atom| {
+            let relation = self
+                .module
+                .relations
+                .iter()
+                .find(|r| r.name == atom.relation);
+            relation.filter(|r| r.private).map(|r| r.name.clone())
+        });
+        if let (Some(relation), Some(first)) = (hidden, atoms.first().and_then(|a| a.first())) {
+            let message = format!(
+                "the public claim `{}` is about the private relation `{relation}`, which an \
+                 importer cannot name: mark the claim `private`, or make the relation public",
+                name.text
+            );
+            self.error("LEN-VIS-002", first.pos, message);
+            self.field("claim", &name.text);
+            self.field("relation", &relation);
+        }
         if self.bind(name, Entity::Claim(atom.clone())) {
             self.module.claims.push(Claim {
                 name: name.text.clone(),
@@ -488,12 +827,18 @@ impl Elaborator {
         let (relation, args) = match split_canonical(tokens) {
             Some((name, args)) => {
                 let Some(Entity::Relation(relation)) = self.scope.get(&name).cloned() else {
-                    self.error(
-                        "LEN-NAME-001",
-                        first.pos,
-                        format!("`{name}` is not a relation"),
-                    );
-                    self.field("name", &name);
+                    let written = Name {
+                        text: name.clone(),
+                        pos: first.pos,
+                    };
+                    if !self.unbound(&written) {
+                        self.error(
+                            "LEN-NAME-001",
+                            first.pos,
+                            format!("`{name}` is not a relation"),
+                        );
+                        self.field("name", &name);
+                    }
                     return None;
                 };
                 (relation, args)
@@ -529,24 +874,49 @@ impl Elaborator {
     /// match; the arguments come back in signature order.
     fn formed(&mut self, tokens: &[Token]) -> Option<(Relation, Vec<Vec<Token>>)> {
         let first = tokens.first()?;
-        let matches: Vec<Form> = self
-            .forms
-            .iter()
-            .filter(|form| {
-                form.pattern.len() == tokens.len()
-                    && form
-                        .pattern
-                        .iter()
-                        .zip(tokens)
-                        .all(|(piece, token)| match piece {
-                            Piece::Param(_) => token.kind != TokenKind::Symbol,
-                            Piece::Word(word) => {
-                                *word == token.text && token.kind != TokenKind::Str
+        // An argument written through its module, `m.Alice`, fills one slot.
+        let mut units: Vec<Vec<Token>> = Vec::new();
+        for token in tokens {
+            let dotted = |t: &Token| t.kind == TokenKind::Symbol && t.text == ".";
+            match units.last_mut() {
+                Some(unit)
+                    if dotted(token) && unit.last().is_some_and(|t| t.kind == TokenKind::Ident) =>
+                {
+                    unit.push(token.clone());
+                }
+                Some(unit) if token.kind == TokenKind::Ident && unit.last().is_some_and(dotted) => {
+                    unit.push(token.clone());
+                }
+                _ => units.push(vec![token.clone()]),
+            }
+        }
+        let matching = |forms: &[Form]| -> Vec<Form> {
+            forms
+                .iter()
+                .filter(|form| {
+                    form.pattern.len() == units.len()
+                        && form.pattern.iter().zip(&units).all(|(piece, unit)| {
+                            match (piece, &unit[..]) {
+                                (Piece::Param(_), [token]) => token.kind != TokenKind::Symbol,
+                                (Piece::Param(_), dotted) => {
+                                    dotted.last().is_some_and(|t| t.kind == TokenKind::Ident)
+                                }
+                                (Piece::Word(word), [token]) => {
+                                    *word == token.text && token.kind != TokenKind::Str
+                                }
+                                (Piece::Word(_), _) => false,
                             }
                         })
-            })
-            .cloned()
-            .collect();
+                })
+                .cloned()
+                .collect()
+        };
+        // A form of the module's own wins over an imported one, as a name
+        // does.
+        let mut matches = matching(&self.forms);
+        if matches.is_empty() {
+            matches = matching(&self.imported_forms);
+        }
         let text = tokens
             .iter()
             .map(|t| t.text.as_str())
@@ -574,19 +944,18 @@ impl Elaborator {
                 return None;
             }
         };
-        let Some(Entity::Relation(relation)) = self.scope.get(&form.relation).cloned() else {
-            return None;
-        };
+        let relation = self.relations.get(&form.relation).cloned()?;
         let mut args = vec![Vec::new(); relation.params.len()];
-        for (piece, token) in form.pattern.iter().zip(tokens) {
+        for (piece, unit) in form.pattern.iter().zip(units) {
             if let Piece::Param(index) = piece {
-                args[*index] = vec![token.clone()];
+                args[*index] = unit;
             }
         }
         Some((relation, args))
     }
 
-    /// Checks one argument against its parameter's type and returns its name.
+    /// Checks one argument against its parameter's type and returns what it
+    /// names: a parameter, or the identity of a constant or a relation.
     fn argument(
         &mut self,
         arg: &[Token],
@@ -600,13 +969,14 @@ impl Elaborator {
             return None;
         }
         let name = arg.iter().map(|t| t.text.as_str()).collect::<String>();
-        let found = if let Some((_, ty)) = params.iter().find(|(n, _)| *n == name) {
-            ty.clone()
+        let (id, found) = if let Some((_, ty)) = params.iter().find(|(n, _)| *n == name) {
+            (name.clone(), ty.clone())
         } else {
-            match self.scope.get(&name) {
-                Some(Entity::Const(ty)) => Type::Named(ty.clone()),
-                Some(Entity::Relation(relation)) => relation.signature(),
-                Some(other) => {
+            let resolved = self.scope.lookup(&name);
+            match resolved.map(|(id, entity)| (id.to_string(), entity.clone())) {
+                Some((id, Entity::Const(ty))) => (id, Type::Named(ty)),
+                Some((id, Entity::Relation(relation))) => (id, relation.signature()),
+                Some((_, other)) => {
                     let message =
                         format!("`{name}` is {}, not a constant or a relation", other.kind());
                     self.error("LEN-NAME-001", first.pos, message);
@@ -614,12 +984,18 @@ impl Elaborator {
                     return None;
                 }
                 None => {
-                    self.error(
-                        "LEN-NAME-001",
-                        first.pos,
-                        format!("`{name}` is not declared"),
-                    );
-                    self.field("name", &name);
+                    let written = Name {
+                        text: name.clone(),
+                        pos: first.pos,
+                    };
+                    if !self.unbound(&written) {
+                        self.error(
+                            "LEN-NAME-001",
+                            first.pos,
+                            format!("`{name}` is not declared"),
+                        );
+                        self.field("name", &name);
+                    }
                     return None;
                 }
             }
@@ -632,28 +1008,89 @@ impl Elaborator {
             self.field("found", &found.to_string());
             return None;
         }
-        Some(name)
+        Some(id)
     }
 }
 
-/// What a module offers to an importer: its public declarations.
-fn exports_of(module: &Module) -> Vec<(String, Entity)> {
+/// The identity, in an importer, of something a module names: its own
+/// declaration gains the module's path, and one it imported has its already.
+fn identity(path: &str, id: &str) -> String {
+    if id.contains('.') {
+        id.to_string()
+    } else {
+        format!("{path}.{id}")
+    }
+}
+
+fn identity_of_type(path: &str, ty: &Type) -> Type {
+    match ty {
+        Type::Named(name) => Type::Named(identity(path, name)),
+        Type::Rel(args) => Type::Rel(args.iter().map(|a| identity_of_type(path, a)).collect()),
+    }
+}
+
+/// What a module offers to an importer: its public declarations, each under
+/// its own name, with its identity. A private form of a public relation is
+/// not offered.
+fn exports_of(module: &Module) -> Vec<(String, Bound)> {
+    let path = module.path.as_str();
     let mut exports = Vec::new();
+    let mut offer = |name: &str, entity: Entity| {
+        let bound = Bound {
+            id: identity(path, name),
+            entity,
+        };
+        exports.push((name.to_string(), bound));
+    };
     for (name, private) in &module.types {
         if !private {
-            exports.push((name.clone(), Entity::Type));
+            offer(name, Entity::Type);
         }
     }
     for (name, ty, private) in &module.constants {
         if !private {
-            exports.push((name.clone(), Entity::Const(ty.clone())));
+            offer(name, Entity::Const(identity(path, ty)));
         }
     }
     for relation in module.relations.iter().filter(|r| !r.private) {
-        exports.push((relation.name.clone(), Entity::Relation(relation.clone())));
+        let id = identity(path, &relation.name);
+        let exported = Relation {
+            name: id.clone(),
+            params: relation
+                .params
+                .iter()
+                .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
+                .collect(),
+            forms: relation
+                .forms
+                .iter()
+                .filter(|form| !form.private)
+                .map(|form| Form {
+                    relation: id.clone(),
+                    ..form.clone()
+                })
+                .collect(),
+            private: false,
+        };
+        offer(&relation.name, Entity::Relation(exported));
     }
     for claim in module.claims.iter().filter(|c| !c.private) {
-        exports.push((claim.name.clone(), Entity::Claim(claim.atom.clone())));
+        // An argument that is a parameter of the claim is not a declaration.
+        let atom = claim.atom.as_ref().map(|atom| Atom {
+            relation: identity(path, &atom.relation),
+            args: atom
+                .args
+                .iter()
+                .map(|arg| {
+                    if claim.params.iter().any(|(name, _)| name == arg) {
+                        arg.clone()
+                    } else {
+                        identity(path, arg)
+                    }
+                })
+                .collect(),
+        });
+        offer(&claim.name, Entity::Claim(atom));
     }
     exports
 }
@@ -839,5 +1276,307 @@ claim Membership {
         );
         let seen: Vec<&str> = missing.diagnostics.iter().map(|d| d.rule).collect();
         assert_eq!(seen, ["LEN-IMPORT-002", "LEN-IMPORT-001"]);
+    }
+
+    /// Modules by path.
+    struct Many(&'static [(&'static str, &'static str)]);
+
+    impl Loader for Many {
+        fn load(&self, module: &str) -> Option<String> {
+            let found = self.0.iter().find(|(path, _)| *path == module);
+            found.map(|(_, source)| (*source).to_string())
+        }
+    }
+
+    const PEOPLE: &str = "\
+type Person
+private type Secret
+const Alice, Bob: Person
+private const Carol: Person
+rel knows(x: Person, y: Person) {
+    form english: x knows y
+    private form short: x k y
+}
+private rel hidden(x: Person)
+claim Friends { knows(Alice, Bob) }
+";
+    const PLACES: &str = "type Place\nconst Alice, Geneva: Place\n";
+    const LIBRARY: &[(&str, &str)] = &[
+        ("lib.people", PEOPLE),
+        ("lib.places", PLACES),
+        ("other.people", "type Person\n"),
+        ("lib", "import lib.people\n"),
+        ("loop.a", "import loop.b\n"),
+        ("loop.b", "import loop.c\n"),
+        ("loop.c", "import loop.a\n"),
+    ];
+
+    fn checked_as(path: &str, source: &str) -> Checked {
+        check(source, path, Level::OntologyOnly, &Many(LIBRARY))
+    }
+
+    fn found(source: &str) -> Vec<(&'static str, u32, u32)> {
+        checked_as("test", source)
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule, d.pos.line, d.pos.column))
+            .collect()
+    }
+
+    fn value(diagnostic: &Diagnostic, field: &str) -> String {
+        let found = diagnostic.fields.iter().find(|(name, _)| *name == field);
+        found.map(|(_, value)| value.clone()).unwrap_or_default()
+    }
+
+    #[test]
+    fn import_binds_the_last_segment_of_the_module() {
+        let source = "import lib.people\nimport lib.places as where\n\
+                      const Dan: people.Person\nconst Bern: where.Place\n\
+                      rel lives(x: people.Person, y: where.Place)\n\
+                      fact people.knows(people.Alice, Dan)\nfact lives(Dan, where.Geneva)\n";
+        let checked = checked_as("test", source);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        let facts: Vec<String> = checked.module.facts.iter().map(Atom::to_string).collect();
+        assert_eq!(
+            facts,
+            [
+                "lib.people.knows(lib.people.Alice, Dan)",
+                "lives(Dan, lib.places.Geneva)"
+            ]
+        );
+        // The alias is the only name bound, and the full path is not one.
+        assert_eq!(
+            found("import lib.places as where\nconst B: places.Place\n"),
+            [("LEN-NAME-001", 2, 10)]
+        );
+        assert_eq!(
+            found("import lib.people\nconst B: lib.people.Person\n"),
+            [("LEN-NAME-001", 2, 10)]
+        );
+    }
+
+    #[test]
+    fn a_bare_name_after_import_names_both_spellings() {
+        let checked = checked_as("test", "import lib.people\nconst Dan: Person\n");
+        let [diagnostic] = &checked.diagnostics[..] else {
+            panic!("expected one diagnostic: {:?}", checked.diagnostics);
+        };
+        assert_eq!(diagnostic.rule, "LEN-IMPORT-004");
+        assert_eq!((diagnostic.pos.line, diagnostic.pos.column), (2, 12));
+        assert_eq!(value(diagnostic, "qualified"), "people.Person");
+        assert!(diagnostic.message.contains("from lib.people import Person"));
+        // A private declaration is reached by no importer, qualified or not.
+        assert_eq!(
+            found("import lib.people\nconst Dan: people.Secret\n"),
+            [("LEN-IMPORT-002", 2, 12)]
+        );
+        assert_eq!(
+            found("from lib.people import Carol\n"),
+            [("LEN-IMPORT-002", 1, 24)]
+        );
+    }
+
+    #[test]
+    fn import_reaches_the_public_forms() {
+        let source = "import lib.people\nfact people.Alice knows people.Bob\n";
+        let checked = checked_as("test", source);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        assert_eq!(
+            checked.module.facts[0].to_string(),
+            "lib.people.knows(lib.people.Alice, lib.people.Bob)"
+        );
+        assert_eq!(
+            found("import lib.people\nfact people.Alice k people.Bob\n"),
+            [("LEN-ATOM-001", 2, 6)]
+        );
+    }
+
+    #[test]
+    fn two_imports_do_not_bind_one_module_name_to_two_modules() {
+        let checked = checked_as("test", "import lib.people\nimport other.people\n");
+        let [diagnostic] = &checked.diagnostics[..] else {
+            panic!("expected one diagnostic: {:?}", checked.diagnostics);
+        };
+        assert_eq!(
+            (diagnostic.rule, diagnostic.pos.line),
+            ("LEN-IMPORT-005", 2)
+        );
+        assert_eq!(value(diagnostic, "bound"), "lib.people");
+        assert_eq!(found("import lib.people\nimport lib.people\n"), []);
+        assert_eq!(
+            found("import lib.people\nimport other.people as others\n"),
+            []
+        );
+    }
+
+    #[test]
+    fn from_binds_names_a_star_and_exceptions() {
+        let source = "from lib.people import Person as Human, knows as acquainted, Bob\n\
+                      const Dan: Human\nfact acquainted(Dan, Bob)\nfact Bob knows Dan\n";
+        let checked = checked_as("test", source);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        assert_eq!(
+            checked.module.constants,
+            [("Dan".to_string(), "lib.people.Person".to_string(), false)]
+        );
+        // `from` binds neither the module's name nor a name it does not list.
+        assert_eq!(
+            found("from lib.people import Person\nconst D: people.Person\n"),
+            [("LEN-NAME-001", 2, 10)]
+        );
+        assert_eq!(
+            found("from lib.people import Person as Human\nconst D: Person\n"),
+            [("LEN-NAME-001", 2, 10)]
+        );
+        assert_eq!(
+            found("from lib.people import *\nconst Dan: Person\nfact knows(Dan, Alice)\n"),
+            []
+        );
+        assert_eq!(
+            found("from lib.people import * except (Alice, Bob)\nconst Alice: Person\n"),
+            []
+        );
+        assert_eq!(
+            found("from lib.people import * except Person\nconst Dan: Person\n"),
+            [("LEN-NAME-001", 2, 12)]
+        );
+        assert_eq!(
+            found("from lib.people import * except (Person, Nobody)\n"),
+            [("LEN-IMPORT-002", 1, 42)]
+        );
+    }
+
+    #[test]
+    fn the_modules_own_name_wins() {
+        let source = "from lib.people import *\nimport lib.people\ntype Place\n\
+                      const Alice: Place\nrel at(x: Person, y: Place)\n\
+                      fact at(people.Alice, Alice)\n";
+        let checked = checked_as("test", source);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        assert_eq!(
+            checked.module.facts[0].to_string(),
+            "at(lib.people.Alice, Alice)"
+        );
+        // A form of the module's own wins over an imported one it matches.
+        let source = "from lib.people import *\nrel trusts(a: Person, b: Person) {\n    \
+                      form english: a knows b\n}\nfact Alice knows Bob\n";
+        let checked = checked_as("test", source);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        assert_eq!(checked.module.facts[0].relation, "trusts");
+    }
+
+    #[test]
+    fn a_name_two_imports_bind_is_ambiguous_where_it_is_used() {
+        let unused = "from lib.people import *\nfrom lib.places import *\n\
+                      const Dan: Person\nconst Bern: Place\n";
+        assert_eq!(found(unused), []);
+        let used = format!("{unused}fact knows(Dan, Alice)\n");
+        let checked = checked_as("test", &used);
+        let [diagnostic] = &checked.diagnostics[..] else {
+            panic!("expected one diagnostic: {:?}", checked.diagnostics);
+        };
+        assert_eq!(diagnostic.rule, "LEN-IMPORT-006");
+        assert_eq!((diagnostic.pos.line, diagnostic.pos.column), (5, 17));
+        assert_eq!(
+            value(diagnostic, "candidates"),
+            "lib.people.Alice, lib.places.Alice"
+        );
+        // Binding one declaration twice is not an error.
+        assert_eq!(
+            found(
+                "from lib.people import *\nfrom lib.people import Alice, Bob as Alice2\n\
+                 fact knows(Alice, Alice2)\n"
+            ),
+            []
+        );
+    }
+
+    #[test]
+    fn imports_form_no_cycle() {
+        let checked = checked_as("loop.a", "import loop.b\n");
+        let [diagnostic] = &checked.diagnostics[..] else {
+            panic!("expected one diagnostic: {:?}", checked.diagnostics);
+        };
+        assert_eq!(
+            (diagnostic.rule, diagnostic.pos.line),
+            ("LEN-IMPORT-003", 1)
+        );
+        assert_eq!(
+            value(diagnostic, "cycle"),
+            "loop.a -> loop.b -> loop.c -> loop.a"
+        );
+        let itself = checked_as("test", "import test\n");
+        assert_eq!(value(&itself.diagnostics[0], "cycle"), "test -> test");
+        // A cycle the module is not part of is reported in its own modules.
+        assert_eq!(found("import loop.a\n"), []);
+    }
+
+    #[test]
+    fn a_parent_that_imports_its_child_is_warned() {
+        let checked = checked_as("lib", "import lib.people\n");
+        let [diagnostic] = &checked.diagnostics[..] else {
+            panic!("expected one diagnostic: {:?}", checked.diagnostics);
+        };
+        assert_eq!(diagnostic.rule, "LEN-IMPORT-008");
+        assert_eq!(diagnostic.severity, len_core::Severity::Warning);
+        // A child may import its parent.
+        assert_eq!(
+            checked_as("lib.people.more", "import lib.people\n")
+                .diagnostics
+                .len(),
+            0
+        );
+    }
+
+    #[test]
+    fn a_public_declaration_mentions_no_private_one() {
+        let source = "private type Secret\ntype Open\nrel r(x, y: Secret, z: Rel(Open, Secret))\n\
+                      const S: Secret\nclaim C(s: Secret) { r(s, s, q) }\n\
+                      private rel p(x: Secret)\nprivate const T: Secret\n\
+                      claim D { p(T) }\nprivate claim E { p(T) }\n\
+                      private rel q(x: Open, y: Secret)\n";
+        assert_eq!(
+            found(source),
+            [
+                // Once for the relation, where the type is first written.
+                ("LEN-VIS-001", 3, 13),
+                ("LEN-VIS-001", 4, 10),
+                ("LEN-VIS-001", 5, 12),
+                ("LEN-VIS-002", 8, 11),
+            ]
+        );
+    }
+
+    /// A loader whose every module has two sources.
+    struct Twice;
+
+    impl Loader for Twice {
+        fn load(&self, _module: &str) -> Option<String> {
+            Some(String::new())
+        }
+
+        fn conflict(&self, module: &str) -> Option<Conflict> {
+            Some(Conflict {
+                rule: "LEN-MODULE-005",
+                message: format!("`{module}` is under two module roots"),
+                fields: vec![("module", module.to_string())],
+            })
+        }
+    }
+
+    #[test]
+    fn a_module_with_two_sources_is_reported_at_the_import_and_at_the_file() {
+        let seen = |source: &str| -> Vec<(&'static str, u32, u32)> {
+            check_file(source, "a", Level::OntologyOnly, &Twice)
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(seen("module a\n"), [("LEN-MODULE-005", 1, 8)]);
+        assert_eq!(
+            seen("module a\nimport b\n"),
+            [("LEN-MODULE-005", 1, 8), ("LEN-MODULE-005", 2, 1)]
+        );
     }
 }

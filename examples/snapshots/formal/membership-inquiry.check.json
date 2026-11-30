@@ -105,7 +105,7 @@
     "relations": [
       {
         "forms": {},
-        "relation": "terminated_membership(person: Person, organization: Organization)"
+        "relation": "terminated_membership(person: ontology.membership.Person, organization: ontology.membership.Organization)"
       }
     ],
     "types": [],

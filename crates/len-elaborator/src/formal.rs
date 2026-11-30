@@ -200,6 +200,9 @@ impl Elaborator {
             Some(Entity::Type | Entity::Const(_) | Entity::Relation(_) | Entity::Claim(_))
         );
         if !known {
+            if self.unbound(used) {
+                return;
+            }
             let message = format!("`{}` is not a declaration of the ontology level", used.text);
             self.report(
                 "LEN-CONTEXT-003",
@@ -223,6 +226,9 @@ impl Elaborator {
         };
         let name = relation.text.as_str();
         let Some(Entity::Relation(declared)) = self.scope.get(name).cloned() else {
+            if self.unbound(relation) {
+                return;
+            }
             let message = format!("`{name}` is not a relation");
             self.report(
                 "LEN-CONTEXT-004",
@@ -261,6 +267,10 @@ impl Elaborator {
                 Some(Entity::Const(ty)) => Type::Named(ty.clone()),
                 Some(Entity::Relation(relation)) => relation.signature(),
                 _ => {
+                    complete = false;
+                    if self.unbound(arg) {
+                        continue;
+                    }
                     let message = format!("`{}` is not a constant or a relation", arg.text);
                     self.report(
                         "LEN-CONTEXT-004",
@@ -268,7 +278,6 @@ impl Elaborator {
                         message,
                         &[("context", &context.name), ("name", &arg.text)],
                     );
-                    complete = false;
                     continue;
                 }
             };
@@ -288,11 +297,12 @@ impl Elaborator {
             }
         }
         if complete {
+            // A pattern names declarations by their identity, as a fact does.
             context.facts.push(FactPattern {
-                relation: name.to_string(),
+                relation: declared.name.clone(),
                 args: args
                     .iter()
-                    .map(|arg| arg.as_ref().map(|name| name.text.clone()))
+                    .map(|arg| arg.as_ref().and_then(|name| self.scope.id(&name.text)))
                     .collect(),
             });
         }
@@ -329,7 +339,7 @@ impl Elaborator {
             self.scope.get(&symbol.text),
             Some(Entity::Type | Entity::Const(_) | Entity::Relation(_))
         );
-        if !declared {
+        if !declared && !self.unbound(symbol) {
             let message = format!("`{}` is not a type, a constant or a relation", symbol.text);
             self.report(
                 "LEN-FORMAL-002",
@@ -396,13 +406,15 @@ impl Elaborator {
         let atom = match self.scope.get(&claim.text) {
             Some(Entity::Claim(atom)) => Some(atom.clone()),
             _ => {
-                let message = format!("`{}` is not a claim", claim.text);
-                self.report(
-                    "LEN-FORMAL-002",
-                    claim.pos,
-                    message,
-                    &[("name", &claim.text)],
-                );
+                if !self.unbound(claim) {
+                    let message = format!("`{}` is not a claim", claim.text);
+                    self.report(
+                        "LEN-FORMAL-002",
+                        claim.pos,
+                        message,
+                        &[("name", &claim.text)],
+                    );
+                }
                 None
             }
         };
@@ -447,18 +459,18 @@ impl Elaborator {
         }
         let mut about = vec![atom.relation.clone()];
         about.extend(atom.args.iter().cloned());
-        if let Some(Entity::Relation(relation)) = self.scope.get(&atom.relation) {
+        if let Some(relation) = self.relations.get(&atom.relation) {
             for (_, ty) in &relation.params {
                 type_names(ty, &mut about);
             }
         }
         self.module.contexts[context].uses.iter().any(|used| {
-            // A relation imported under another name is still that relation.
-            let declared = match self.scope.get(used) {
-                Some(Entity::Relation(relation)) => relation.name.as_str(),
-                _ => used.as_str(),
-            };
-            about.iter().any(|name| name == used || name == declared)
+            // A declaration imported under another name is still that
+            // declaration: the atom names it by its identity.
+            let declared = self.scope.id(used);
+            about
+                .iter()
+                .any(|name| name == used || Some(name) == declared.as_ref())
         })
     }
 
@@ -656,6 +668,10 @@ impl Elaborator {
             let mut known_claims = true;
             for claim in claims {
                 if !matches!(self.scope.get(&claim.text), Some(Entity::Claim(_))) {
+                    known_claims = false;
+                    if self.unbound(claim) {
+                        continue;
+                    }
                     let message = format!("`{}` is not a claim", claim.text);
                     self.report(
                         "LEN-GOAL-002",
@@ -663,7 +679,6 @@ impl Elaborator {
                         message,
                         &[("goal", goal), ("claim", &claim.text)],
                     );
-                    known_claims = false;
                 }
             }
             // A justification weighs evidence. So does a conclusion drawn
