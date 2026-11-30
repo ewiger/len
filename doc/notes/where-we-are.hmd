@@ -1,0 +1,156 @@
+# Where LEN is: the design in short, and what comes next
+
+Status: written on 2026-11-30. A compact account of the design discussion so
+far. The proposals are the authority; this card says what was decided, in the
+order a reader needs it, and points at the proposal that holds each decision.
+
+## The design in ten decisions
+
+1. **Two levels.** The ontology level says what exists and what is asserted:
+   `type`, `const`, `rel` with its `form`s, `fact`, `claim`
+   ([[LEN-0002]], [[LEN-0003]]). The formal level says what those mean and what
+   is wanted about them ([[LEN-0005]], [[LEN-0006]]).
+2. **Three moods.** A noun declares what **is** (`context`, `evidence`,
+   `goal`). A verb of meaning is **complete when checked** (`define`, `formal`,
+   `assume`). A verb of work is **desired and has not happened** (`prove`,
+   `evaluate`, `justify`, `conclude`) ([[LEN-0006]]).
+3. **Work is written only inside a goal.** `goal` is a keyword and always a
+   block. Its lines are obligations, and they are unordered. A verb of work
+   outside a goal is an error.
+4. **Goals hold and depend.** A goal may contain goals, whose identity is their
+   path, and may depend on other goals with `needs`. Cycles are errors.
+5. **A context is a world.** It names a `logic`, the `truth` values a sentence
+   can have there, the names it may `use`, the `facts` it takes as premises and
+   what it `assume`s. A result in one context is never a result in another
+   ([[LEN-0005]]).
+6. **Truth belongs to the context.** `fol` and `horn` are `boolean`. A context
+   that weighs evidence for and against is `four_valued`, and its conclusions
+   are `true`, `false`, `both` or `neither` ([[LEN-0012]]).
+7. **Plan plans, apply runs.** `len plan` lists the runs, each with its
+   backend, and the writes; it runs nothing. `len apply` runs the backends and
+   then writes. There is no `len run` ([[LEN-0013]], [[LEN-0014]]).
+8. **A backend is anything that can settle an obligation**: a prover, a test
+   runner, an HQL function, a person. A passed test is as formal a result as a
+   checked proof ([[LEN-0013]], [[programs-as-proofs]]).
+9. **The knowledge base is the state.** Results are records beside the cards
+   they are about. `.len/state/` is a cache that can be deleted
+   ([[LEN-0013]], [[len-vs-hql]]).
+10. **Examples are tests.** A rejected example carries a hand-written
+    expectation; every other example is compared with a snapshot of what
+    `len check` reports ([[LEN-0011]]).
+
+Two things were tried and withdrawn: renaming every verb to a noun
+(`proof`, `justification`), and the old `inquire` block. Both are recorded in
+[[LEN-0006]].
+
+## The lifecycle, and which words carry it
+
+Every piece of knowledge goes through the same stages
+([[inquiry-lifecycle]]). The diagram names the words that carry each stage and
+how far the implementation reaches today.
+
+```mermaid#show
+flowchart TD
+    subgraph declared["Declared: what is"]
+        S["<b>stated</b><br/>type, const, rel, fact, claim"]
+        E["<b>evidenced</b><br/>evidence"]
+        M["<b>given meaning</b><br/>context, define, formal, assume"]
+    end
+    subgraph desired["Desired: what has not happened"]
+        W["<b>wanted</b><br/>goal { prove, evaluate, justify, conclude }"]
+    end
+    subgraph done["Done: what a command did"]
+        P["<b>planned</b><br/>len plan: runs with backends, and writes"]
+        R["<b>evaluated</b><br/>len apply: backend run, artifact kept"]
+        C["<b>concluded</b><br/>a truth value of the context"]
+        K["<b>recorded</b><br/>record beside the card, with its stamp"]
+    end
+    U["<b>relied on</b><br/>premise of later work"]
+    X["<b>stale</b><br/>an input changed"]
+
+    S --> E --> M --> W --> P --> R --> C --> K --> U
+    U -->|"a new claim"| S
+    K -.->|"stamp no longer matches"| X
+    X -->|"listed again"| P
+
+    classDef built fill:#d7f0d9,stroke:#2e7d32,color:#10391a
+    classDef partial fill:#fff3c4,stroke:#b58900,color:#4a3800
+    classDef missing fill:#f1f1f1,stroke:#888,color:#333,stroke-dasharray: 4 3
+    class S built
+    class M,W partial
+    class E,P,R,C,K,U,X missing
+```
+
+| Stage | Words | State on 2026-11-30 |
+| --- | --- | --- |
+| Stated | `type` `const` `rel` `form` `fact` `claim` `import` | checked by `len check` |
+| Evidenced | `evidence` | delimited, not read |
+| Given meaning | `context` `define` `formal` `assume` | being built: parsed and name-checked; bodies are kept as written and not yet read by a frontend |
+| Wanted | `goal`, `needs`, the verbs of work | being built: parsed and name-checked |
+| Planned | `len plan` | stub |
+| Evaluated | `len apply`, a backend | stub; no backend exists |
+| Concluded | `justify` `conclude` | no behaviour |
+| Recorded | records, stamps | not started |
+| Relied on | none: no word lets a context take a result as a premise | not designed |
+| Stale | stamps | not started |
+
+The colours in the diagram follow the table: green is checked, yellow is being
+built, grey is missing.
+
+## Next steps: one claim through the whole cycle
+
+The target is `AliceAncestorOfCarol` in `examples/formal/contexts.len`, carried
+from its statement to a record, with nothing done by hand. The requirement
+says every stage must work for one claim before any stage works in bulk
+([[inquiry-lifecycle]]).
+
+The first backend is a built-in Horn evaluator with least-fixed-point
+semantics. It needs no external tool, so the tests run a real backend, and the
+one example then shows three states in one plan: proved in `Family`, run and
+still open in `Bare`, and not runnable in `FamilyFol`, which has no backend
+yet.
+
+| Step | What is built | Shown by |
+| --- | --- | --- |
+| Formal level is read | contexts, `define`, `formal`, `assume` and goal blocks are parsed and name-checked | the formal examples check clean; one rejected example for each new rule |
+| Horn evaluator | clauses and facts in, a derivation or the least model out | `ancestor(Alice, Carol)` is proved in two steps |
+| State and artifacts | content-addressed artifact store, the deletable cache, `len init` | deleting `.len/state/` loses nothing |
+| Backend interface | an obligation becomes a run with a digest of its inputs | changing a fact, a `define` or the `use` list changes the digest |
+| Records | the record of a claim, its stamp, the manifest | a record is read back unchanged, and a tampered one is detected |
+| `len plan` | lists the runs with their backends, and the writes; runs nothing | 2 to run, 1 not runnable, 1 record to create |
+| `len apply` | runs, keeps the artifact, writes the record | the record cites the digest of the proof |
+| `conclude` | in a boolean context, `true` on a checked proof and no conclusion otherwise | the record holds the conclusion |
+| Unchanged and stale | a second apply does nothing; removing a fact lists the run again | the lifecycle test |
+
+The first two rows are in progress. The evaluator, the state and the records
+touch separate files and can be built side by side; everything from the
+backend interface on is sequential.
+
+### Decisions the slice needs
+
+Each is the smallest decision that unblocks a step. None is in a proposal yet.
+
+- In a `horn` context a `formal` body that is one ground atom is a query
+  against the least model. A body that is a clause is not runnable on `horn`
+  ([[LEN-0005]] leaves the meaning of a `formal` body open).
+- Constants of a type the context uses are in scope in a body; any other
+  identifier is a variable.
+- `least_fixed_point` is the default `semantics` of `horn`. "Not derived" is an
+  open obligation, with the model as its artifact, and never a refutation.
+- A record is one file for each claim, under the target's root, until cards
+  are read ([[LEN-0013]] leaves the format open).
+- The artifact store lives in the knowledge base and not in the cache, so that
+  a fresh clone plans nothing ([[LEN-0007]] and [[LEN-0013]] disagree).
+- The inputs of a result are the obligation, the claim's atom, the context's
+  fields, the selected facts, the `define` and `formal` bodies and the backend
+  version ([[LEN-0008]]).
+
+### What stays open after the slice
+
+- Evidence: how it is attached to a card, and `collect` against `observe`.
+- Relying on a result: no word lets a context take a proved claim as a premise.
+- Claims that expand over a pattern, and obligations over a family.
+- A frontend for `fol` and one for `belnap`.
+- Whether `accept`, `reject`, `retract` and policy bodies are written in goals.
+- Programs as results: code contexts, `witnessed`, `implement`
+  ([[programs-as-proofs]]).

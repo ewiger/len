@@ -47,12 +47,6 @@ board:
       - id: "0018"
         title: "A Rust backend builds a program, runs it and collects the results"
         file: 0018-a-rust-backend.hmd
-      - id: "0020"
-        title: "A Bend backend checks laws and proofs, and builds the program they are about"
-        file: 0020-a-bend-backend.hmd
-      - id: "0021"
-        title: "A Tauto backend checks proofs, and builds and runs the program they are about"
-        file: 0021-a-tauto-backend.hmd
       - id: "0019"
         title: "The programs-as-proofs examples run through `len plan` and `len apply`, with nothing done by hand"
         file: 0019-programs-as-proofs-end-to-end.hmd
@@ -68,6 +62,12 @@ board:
       - id: "0015"
         title: "`len lint` warns about sources that are valid but suspect"
         file: 0015-len-lint.hmd
+      - id: "0020"
+        title: "A Bend backend checks laws and proofs, and builds the program they are about"
+        file: 0020-a-bend-backend.hmd
+      - id: "0021"
+        title: "A Tauto backend checks proofs, and builds and runs the program they are about"
+        file: 0021-a-tauto-backend.hmd
     todo:
       - id: "0004"
         title: "Settle the ontology level: constants, facts, claim instances, rules"

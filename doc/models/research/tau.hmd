@@ -1,0 +1,313 @@
+# Tau: Boolean algebras, a logic of its own sentences, and how it compares with LEN
+
+Status: research recorded on 2026-11-30, from one source: Ohad Asor's
+monograph *Theories and Applications of Boolean Algebras*, work-in-progress
+draft 0.29 of 27 December 2024. Nothing here is implemented, and nothing here
+was tried: no Tau toolchain was installed, and no theorem of the monograph was
+checked. The preliminaries and the chapters on quantifier elimination, NSO,
+GSSOTC and the Tau language were read in full. The chapters on finding
+solutions and on conservative extensions were read in part. The appendix was
+not read.
+
+!!! note "A reference for comparison, not a design"
+    Decided on 2026-11-30: LEN does not adopt the Tau language, does not
+    implement its methods, and plans no Tau context, frontend or backend. The
+    monograph is kept as a line of mathematical thought to compare LEN
+    against, and for no commercial use in any form. No table below proposes a
+    LEN construct.
+
+The research on programs as proofs ([[programs-as-proofs]]) describes two ways
+a statement about software meets a program: a term proves a type, and a body
+is checked against a signature. Tau is a third way, in which no program is
+written at all. This card records what the monograph says, and how its ideas
+compare with LEN's.
+
+## The idea in one sentence
+
+**The sentences of a logic, taken up to logical equivalence, form a Boolean
+algebra; the first-order theory of that algebra is decidable; so a language can
+quantify over its own sentences, and a specification written in it over time
+can be decided and then run as it stands.**
+
+## What the monograph claims as its own
+
+The preface names four contributions. Everything in the chapter on
+preliminaries is stated to be prior art.
+
+| Contribution | What it is |
+| --- | --- |
+| NSO, nullary second-order logic | a mechanism that extends logics so that their sentences become values that can be quantified over |
+| GSSOTC | a temporal logic whose models are programs: functions from input sequences to output sequences |
+| Decidable conservative extensions | additions to the first-order theory of Boolean algebras that reduce back to it: cardinality, Cartesian product, quantified Boolean functions, homomorphisms, converse, infinitary operations, recurrence relations |
+| Algorithms | quantifier elimination and the finding of solutions, for the above |
+
+The Tau language is the combination of all four over chosen base logics. The
+monograph says there is no one Tau language: it depends on the logics that are
+extended.
+
+## The building blocks
+
+| Term | Meaning in the monograph |
+| --- | --- |
+| Boolean algebra | a ring in which `x * x = x`, read with meet, join and complement |
+| Boolean function | a polynomial function over a Boolean algebra, whose coefficients may be any elements |
+| simple Boolean function | a Boolean function whose coefficients are only 0 and 1 |
+| atom | a non-zero element with nothing strictly between it and 0 |
+| atomless | having no atoms: every non-zero element can be split |
+| Lindenbaum-Tarski algebra | the sentences of a logic, taken up to logical equivalence, as a Boolean algebra |
+| generalized system of Boolean equations | a combination, by `and` and `or`, of equations `f = 0` and inequations `g != 0` |
+
+In a Lindenbaum-Tarski algebra the order is entailment: `x <= y`, written
+`x * y' = 0`, says that the sentence `x` entails the sentence `y`. A sentence
+with exactly one model is an atom. A logic with infinitely many symbols in its
+signature has no such sentence, and its algebra is atomless.
+
+## Why atomless is the easy case
+
+Two classical results carry the construction. The monograph states both
+without proof.
+
+- All countable atomless Boolean algebras are isomorphic.
+- All atomless Boolean algebras satisfy the same first-order sentences.
+
+So a statement about "the sentences of this logic" does not depend on which
+logic it is, provided its algebra is atomless. The monograph then gives its own
+quantifier elimination. In an atomless algebra, with `f` and each `g_i` a
+Boolean function of `x`, and `'` for complement:
+
+```text
+exists x. f(x) = 0 and g_1(x) != 0 and ... and g_k(x) != 0
+
+holds exactly when
+
+f(0) * f(1) = 0   and, for each i,   f'(1) * g_i(1)  or  f'(0) * g_i(0)  is not 0
+```
+
+The right side has no `x`. Repeating the step removes every quantifier, which
+decides the sentence.
+
+Where the algebra has atoms, the same question becomes one of counting. The
+monograph reduces it to Hall's marriage theorem, and eliminates the quantifier
+only into a richer language, one that can state cardinalities.
+
+Decidable is not cheap. The monograph cites Kozen for the complexity of the
+theory with the constants 0 and 1 only: for the two-element algebra the problem
+is that of quantified Boolean formulas, and for infinite algebras it is
+complete for a class of alternating machines running in exponential time.
+
+## NSO: a logic that speaks of its own sentences
+
+Take base logics `L1 ... Ln` whose sentences form Boolean algebras. `NSO[L1,
+..., Ln]` is the many-sorted theory of those algebras, with the sentences of the
+base logics as constants. A sentence used as a constant is written in curly
+brackets.
+
+```text
+formula  :=  exists var : sort. formula | formula and formula | not formula | term = 0
+sort     :=  L1 | ... | Ln | NSO[L1, ..., Ln]
+term     :=  var | { formula of the sort } | 0 | 1 | term * term | term'
+```
+
+- A variable ranges over sentences, up to logical equivalence. The sentence
+  `forall x. exists y. x * y' = 0` reads "every sentence entails some
+  sentence".
+- A sentence is never opened. Its syntax cannot be inspected, only combined and
+  compared. The monograph gives this as the reason Tarski's undefinability of
+  truth does not apply: that result needs access to the syntax of sentences,
+  for example through a numbering.
+- Where the base logics are atomless, satisfiability in the extension is
+  decidable exactly when it is decidable in the base logics.
+- The last sort is NSO itself, which is what lets the language refer to its own
+  sentences. For that, its own algebra must be made atomless, by adding
+  infinitely many uninterpreted constants or function symbols.
+
+```mermaid#show
+flowchart LR
+    L[base logic L] -->|sentences up to equivalence| A[Boolean algebra of L]
+    A -->|first-order theory, sentences of L as constants| N[NSO over L]
+    N -->|sentences up to equivalence, made atomless| B[Boolean algebra of NSO]
+    B -->|as one more sort| N
+```
+
+## GSSOTC: a specification is a set of programs
+
+The name stands for guarded-successor second-order time-compatible.
+
+A program is read as a function from sequences of inputs to sequences of
+outputs that is **time-compatible**: the output at a moment depends on inputs
+and outputs up to that moment, never on later ones. State is not a separate
+notion. It is an earlier output.
+
+A specification is a formula over the inputs `x` and outputs `y` at a moment
+`n` and at a fixed number of earlier moments, the **lookback**. Its models are
+the programs that satisfy it at every moment. With a lookback of one:
+
+```text
+phi(x[n-1], x[n], y[n-1], y[n])
+```
+
+The question "does a program exist?" is the infinite sentence `forall x1.
+exists y1. forall x2. exists y2. ...`. The monograph replaces it with a
+recurrence:
+
+```text
+phi_1  =  phi
+phi_n+1  =  phi  and  forall next input. exists next output. phi_n, one step later
+```
+
+Each `phi_n` implies the one before it. The monograph calls a theory **weakly
+omega-categorical** when it has only finitely many formulas, up to equivalence,
+over a fixed number of variables and a fixed finite set of constants. The
+theory of an atomless Boolean algebra is one. In such a theory the sequence
+must stop changing, at a fixed point the monograph writes with an infinity
+sign.
+
+| The fixed point gives | How |
+| --- | --- |
+| a decision | the specification has a program exactly when the fixed point can be satisfied for every first input |
+| a normal form | of the specification, read as a set of programs |
+| an execution | at each step, substitute the inputs and earlier outputs, and solve for the next output |
+| a comparison | one specification refines another exactly when its fixed point implies the other's |
+
+The monograph describes this decision method as unrelated to automata and to
+tableaux. It also notes that "always" and "sometimes" are no longer duals once
+a specification has inputs.
+
+## The Tau language
+
+Tau is GSSOTC over the base logics, over NSO formulas, and over Tau formulas
+themselves, with the conservative extensions available at both levels. Inputs
+and outputs may therefore be sentences of the language in which the program is
+specified. The chapter on the Tau language adds three things.
+
+| Addition | What it does |
+| --- | --- |
+| tables | functions from keys to elements of a Boolean algebra, with `set`, `select` and `common` as sugar that reduces to the base theory |
+| pointwise revision | an operation that combines a running specification with an update |
+| network specification | one formula for many clients and the messages between them, from which a specification for each client is extracted |
+
+### Pointwise revision
+
+A specification usually admits many programs, and an update should not have to
+restate the whole of it. Given the running specification `phi` and an update
+`psi`, the revised specification is:
+
+```text
+chi(x, y)  =  psi(x, y)  and  ( (exists t. phi(x, t) and psi(x, t))  implies  phi(x, y) )
+```
+
+At each moment the output must satisfy the update. Where some output satisfies
+both, the output must satisfy the old specification too. The monograph says the
+old behaviour is kept to the greatest extent the update allows.
+
+The update itself arrives as data. A designated output stream holds a sentence
+of Tau, and when the sentence is not 0 it becomes the specification that runs
+next. The monograph calls this operation extralogical.
+
+## Compared with LEN
+
+### A third relation between a statement and a program
+
+| Route | The statement is | The program is | What establishes the statement |
+| --- | --- | --- | --- |
+| type theory | a type | a term of the type | checking the term |
+| a code context | a signature or an assertion | a body | a build, or a run |
+| Tau | a formula over input and output streams | not written | a decision that some program satisfies it; the formula is then run by solving for each output |
+
+In the first two routes the program is an artifact that LEN records. In the
+third there is no such artifact: nothing corresponds to the result of
+`implement` in [[programs-as-proofs]], and running is done to the statement
+itself.
+
+### How the notions line up
+
+The table reads Tau in LEN's vocabulary so that the two can be compared. It is
+not a mapping LEN intends to build.
+
+| LEN notion | Nearest notion in Tau | LEN proposal |
+| --- | --- | --- |
+| a context and its logic | a Tau language, fixed by its base logics | [[LEN-0005]] |
+| the truth values of a context | true or false, for a closed sentence in the fixed algebra | [[LEN-0005]] |
+| a `formal` of a claim about behaviour | a specification over streams | [[LEN-0005]] |
+| a proof that a claim holds | a decision by fixed point, with no proof term | [[LEN-0006]] |
+| a proof that one `formal` entails another | a comparison of fixed points | [[LEN-0006]] |
+| an evaluation | a run of the specification on inputs | [[LEN-0006]] |
+| a claim about claims | an NSO sentence over the sentences of other logics | [[LEN-0005]], [[LEN-0012]] |
+
+### Three places where the two designs disagree
+
+- **Identity.** NSO takes a sentence up to logical equivalence, and cannot tell
+  two equivalent sentences apart. LEN identifies a `formal` by its content and
+  by the revision of its context ([[LEN-0007]]), and treats the
+  correspondence of two formals as a claim that must be established
+  ([[LEN-0005]]). Tau decides that correspondence and then forgets the
+  difference between the two texts. LEN keeps both texts and the result.
+- **Revision.** Pointwise revision merges the old specification into the new
+  one and runs the result. LEN's `revise` keeps the old revision and everything
+  derived from it, and marks what depended on it as stale ([[LEN-0008]],
+  [[LEN-0012]]). The first is a rule for what to do next. The second is a
+  record of what was known.
+- **Truth values.** The methods rest on complement: `x * x' = 0`. The four
+  values of a `four_valued` context do not form a Boolean algebra, because
+  `both` and `neither` are each their own negation. The monograph's algebra
+  therefore describes proof in a two-valued context, and has nothing to say
+  about a context that weighs evidence.
+
+## Cautions about the source
+
+- It is a draft. It contains two notes marked as still to be done, one
+  cross-reference that was never filled in, a reference to an introduction that
+  is not in the document, and a bibliography of surnames without titles or
+  years for most entries.
+- Several proofs are left as exercises, and the finding of satisfying
+  assignments in an atomless algebra, which execution depends on, is stated to
+  be omitted.
+- The preface says: "The methods here are protected from commercial use by
+  being patented." LEN implements none of them. This card describes the ideas
+  for comparison and reproduces no algorithm beyond the one elimination step
+  quoted above.
+- The public repository of the Tau language holds draft 0.25 of the monograph
+  under its documentation folder. Neither the repository's code nor its licence
+  was read for this card, so how far the implementation follows the monograph
+  is not known.
+
+## Questions the comparison raises for LEN
+
+These are questions about LEN's own design that the comparison makes visible.
+None of them asks whether to adopt Tau.
+
+- Tau treats a sentence of one logic as a value in another. [[LEN-0005]] has
+  no such notion: a claim about claims is an ordinary claim, and its formal
+  cannot mention another formal. Is that a limit LEN wants to keep?
+- Tau builds a language out of base logics. [[LEN-0005]] leaves open how
+  contexts compose. Is composition by extension the only kind LEN needs?
+- Tau's central result is a bare decision, with no proof term and no
+  countermodel. [[LEN-0006]] derives the type of a result from the verb and
+  the logic, and has no such type. Does any logic LEN does support produce
+  one?
+- Tau says what a revision should become. [[LEN-0012]] does not say what
+  `revise` takes. Does LEN want any rule that computes a revision, or only the
+  record of one?
+- Tau can state properties of its own specifications. Can LEN state a claim
+  about its own knowledge base, such as "no conclusion rests on a stale
+  result", and in which context would it be formal?
+
+## Reading
+
+Only the first entry was read. The second was listed, not read. The others are
+named by the monograph as its sources, and were not consulted.
+
+- Ohad Asor, [*Theories and Applications of Boolean Algebras*](https://tau.ai/Theories-and-Applications-of-Boolean-Algebras-0.29.pdf),
+  draft 0.29, 27 December 2024, 90 pages. The publisher's site refused an
+  automated download on 2026-11-30, so the copy read is the
+  [capture of 18 April 2025](https://web.archive.org/web/20250418063758/https://tau.ai/Theories-and-Applications-of-Boolean-Algebras-0.29.pdf)
+  held by the Internet Archive. SHA-256 of that file:
+  `ef7d7c57ea3ee51bb82637e0005564b42cde5aef613b89678dacbe60706ce7f7`.
+- The [Tau language repository](https://github.com/IDNI/tau-lang), whose file
+  listing was read on 2026-11-30 to find the monograph.
+- Sergiu Rudeanu, *Boolean Functions and Equations*, which the preface calls
+  the best source on its subject.
+- Frank Markham Brown, *Boolean Reasoning*.
+- Sabine Koppelberg, *Handbook of Boolean Algebras*.
+- Paul Halmos, *Algebraic Logic* (1962).
+- Dexter Kozen, on the complexity of the theory of Boolean algebras.

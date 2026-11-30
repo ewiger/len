@@ -40,7 +40,8 @@ named above where it disagrees with them.
   action in the same plan: a run of a binary that is not built yet.
 - What makes a result stale: the source file, the cases, the toolchain, the
   dependencies, the formal it was checked against.
-- Which backends are supported: Rust, Lean, Bend and Tauto.
+- Which backends are supported: Rust and Lean first. Bend and Tauto come
+  later, and the proposal only has to leave room for them.
 - How a context is written for a language that is a logic and a programming
   language at once, as Bend and Tauto are: whether it declares `logic`, `code`
   or both.

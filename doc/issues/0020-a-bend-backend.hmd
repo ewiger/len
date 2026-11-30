@@ -5,8 +5,11 @@ Proposals: [[LEN-0013]], [[LEN-0006]]
 Related: `crates/len-backend`, `crates/len-backend-bend`,
 `doc/models/research/programs-as-proofs.hmd`
 
-Bend is one of the four languages LEN supports for programs as results, with
-Rust, Lean and Tauto ([[0021-a-tauto-backend]]). By its README, Bend 2 has dependent types, keeps the laws a program
+Later work: this issue is not scheduled, and waits until the Rust and Lean
+backends run the examples end to end ([[0019-programs-as-proofs-end-to-end]]).
+
+Bend is one of the two languages LEN will support after Rust and Lean, with
+Tauto ([[0021-a-tauto-backend]]). By its README, Bend 2 has dependent types, keeps the laws a program
 must obey in one file and their proofs in another, requires recursion to
 terminate, and compiles to C, Metal, CUDA and JavaScript. That makes it the
 case the research on programs as proofs ([[programs-as-proofs]]) has no example
