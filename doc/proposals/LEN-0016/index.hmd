@@ -281,29 +281,59 @@ A module's **contract** is its public declarations. These are HQL's rules.
 
 ## Reference Implementation
 
-Imports exist today: `import m`, `from m import a, b` and `as` are parsed, a
-missing module, a missing name and a private name are reported
-(LEN-IMPORT-001, LEN-IMPORT-002, LEN-IMPORT-003), and a module exports only
-what it declares. The `module` statement is built: a `.len` file without it
-is `LEN-MODULE-001`, one that names another module is `LEN-MODULE-002`, and a
-statement that is not first, or is written twice, is `LEN-MODULE-003`;
-`module` is reserved; `mod.len` states the name of its folder; every example
-file carries its line. The rest is to build.
+What this record specifies for `.len` files is built, except where the list
+below says otherwise. Each rule has a stable identifier, and
+`examples/README.md` lists the examples.
 
-- `len-syntax`: the `module` statement; `*`, `except (…)`; `internal`
-  reserved; an import
-  after a declaration is an error; `private` before `import` and before `fact`
-  is reported, where today it is dropped without a word.
-- `len-elaborator`: the declared name checked against the path; `import a.b`
-  binds `b`; own names win; ambiguity at the
-  use; forms reached through `import`; the two signature rules of visibility;
-  cycle detection across the loader.
-- Every `.len` file under `examples/` gains its `module` line, and the
-  snapshots are blessed again.
-- `len-cli`: module roots from the project, the configuration, `--modules` and
-  `$LEN_PATH`, replacing the search of ancestor folders; `mod.len`; a module
-  under two roots; `len context` lists the roots.
-- Cards as modules wait for the card reader ([[LEN-0004]], issue 0005).
+| Rule | Reported when |
+| --- | --- |
+| `LEN-MODULE-001` | a `.len` file has no `module` line |
+| `LEN-MODULE-002` | the `module` line names another module than the path gives |
+| `LEN-MODULE-003` | the `module` line is not first, or is written twice |
+| `LEN-MODULE-004` | one module name has two files under one root, such as `a.len` beside `a/mod.len` |
+| `LEN-MODULE-005` | a module is found under two roots |
+| `LEN-IMPORT-001` | the imported module is not found under any root |
+| `LEN-IMPORT-002` | the module declares no public declaration of that name: in a `from` list, after `except`, or written `m.name` |
+| `LEN-IMPORT-003` | an import closes a cycle; the field `cycle` names every module in it |
+| `LEN-IMPORT-004` | a bare name is used whose module is imported with `import` |
+| `LEN-IMPORT-005` | a second `import` binds a module name that already names another module |
+| `LEN-IMPORT-006` | a name that two imports bind to two declarations is used |
+| `LEN-IMPORT-007` | an import comes after a declaration |
+| `LEN-IMPORT-008` | a parent imports its child (a warning) |
+| `LEN-VIS-001` | a public relation, constant or claim mentions a private type in its signature |
+| `LEN-VIS-002` | a public claim has a private relation as its atom |
+| `LEN-VIS-003` | `private` is written before an import |
+| `LEN-VIS-004` | `internal` is written where a visibility is |
+
+- `len-syntax`: the `module` statement; `import a.b as c`; `from m import *`
+  with `except x` and `except (x, y)`; `internal` and `except` reserved; a
+  type written through its module, `m.Person`; an import after a declaration;
+  `private` before `import` and before `fact` reported. `private` before
+  `fact` is `LEN-SPEC-001`, "not yet specified", because whether a fact may be
+  private is an open question below; the fact is read as public.
+- `len-elaborator`: `import a.b` binds `b`; own names win; ambiguity at the
+  use; forms reached through `import`; the signature rules of visibility;
+  cycles across the loader.
+- `len-cli`: the module roots, replacing the search of ancestor folders;
+  `mod.len`; one name with two files; a module under two roots;
+  `len context` lists the project, the vault, the level and the roots, as
+  text and with `--envelope json`.
+- `examples/modules/` holds the accepted examples, and `examples/reject/` the
+  rejected ones of the test plan.
+
+Not built:
+
+- Cards as modules, and the error for a `module` line in a cell. They wait
+  for the card reader ([[LEN-0004]], issue 0005).
+- Importing a formal-level declaration. A context, a method or a goal is not
+  exported yet, so `from m import SomeContext` reports that `m` declares no
+  such public name, and `private` before a formal-level noun is not recorded.
+- The error for a path segment that is not an identifier. Such a file cannot
+  state its own name, so it fails with `LEN-MODULE-001` or a syntax error
+  instead of an error of its own.
+- A check of an imported module's own diagnostics. `len check a.len` reports
+  what is wrong in `a.len`; what is wrong inside a module it imports is
+  reported when that module is checked.
 
 ## Test Plan
 
@@ -328,6 +358,14 @@ Rejected, each with one diagnostic, under `examples/reject/`:
 | `private import m` | an import is already private |
 | a `.len` file with no `module` line | the line to write |
 | `module a.b` in a file whose path gives `a.c` | both names |
+| a public constant of a private type | a private type in a public signature |
+| a public claim over a private relation | a private relation in a public claim |
+| `private fact` | not yet specified |
+| `internal type` | `internal` is reserved |
+
+A rejected example that needs several files keeps them beside it, and each
+of them is a rejected example with one diagnostic of its own: the two modules
+of the cycle, `a.len` and `a/mod.len`, and the two files under two roots.
 
 ## Open Questions
 
@@ -351,7 +389,71 @@ Rejected, each with one diagnostic, under `examples/reject/`:
   of its own would be named by its path from the home directory. Should a
   project be marked by `.len/config.toml` and not by `.len/` alone?
 
+- HQL writes a type of an imported module by its bare name, with no import
+  statement. This record gives `import` no such exception, and says a type
+  may be imported like any name; the checker follows this record, so a type
+  is `m.Person` after `import a.m`, or `Person` after `from a.m import
+  Person`. Should the difference be listed among those LEN does not take, or
+  should LEN take HQL's rule?
+- HQL lets the type of an input choose between two imported declarations of
+  one name, so that such a call is not ambiguous. This record says a name two
+  imports bind is ambiguous, with no such exception, and the checker reports
+  it. Is that the intent?
+- Which import "closes" a cycle depends on where the reading starts. The
+  checker reports a cycle in the module being checked, at the import of that
+  module that leads back to it, so every module of a cycle reports it when it
+  is the one checked. A module that only imports into a cycle it is not part
+  of reports nothing. Should it?
+- More generally: should checking a module report that a module it imports
+  has errors of its own?
+- A file outside every root is named by its file name alone. What if a module
+  of that name is under a root? The checker reads an `import` of that name as
+  the file importing itself, which is a cycle.
+- May a module name bound by `import` be the name of a declaration of the
+  importing module? The checker allows it: `b.name` is read through the
+  module `b`, and a bare `b` is the declaration.
+- Two imported relations may have forms with one pattern. The checker reports
+  it where an atom matches both (`LEN-ATOM-002`), not at the imports, and a
+  form of the module's own that matches wins, as a name does. This record
+  states the rule for names only.
+- A root may lie inside another, as a configured `lib/` lies inside the
+  project. The checker names a file under the innermost root that holds it,
+  and does not find it through the outer one. A vault inside a project is
+  such a case. Is that the rule?
+
 ## Changelog
+
+- 2026-11-30: the rest of this record is implemented for `.len` files (issue
+  0023). Decisions taken where the text was silent:
+  - A declaration has one identity, `module.path.name`, wherever it is named.
+    An importer's atoms and signatures show it, so a relation over an
+    imported `Person` reads `r(x: ontology.membership.Person)` in the
+    envelope of `len check`. Two modules' `Person` are two types.
+  - The roots in force for a file are found from the file: the nearest
+    directory above it that holds `.len/` is the project, and the nearest
+    that holds `.hmd/` is the vault. `len context` finds them from the
+    working directory. A path in `[modules] roots` of `~/.len/config.toml`
+    is read against `~/.len/`, as HQL reads its user file; `--modules` and
+    `$LEN_PATH` are read against the working directory. A root is listed
+    once, under the first reason it is one. A root that does not exist holds
+    nothing and is not an error.
+  - A configuration file that does not parse, or whose `[modules] roots` is
+    not a list of directories, fails the run with exit status 2, naming the
+    file.
+  - `-` is read as `_` when a module is looked for too, so `a-b.len` beside
+    `a_b.len` is one name with two files.
+  - A name after `except` that the module does not declare is an error at
+    the name, as in a `from` list.
+  - A private type is reported once for each declaration that mentions it. A
+    public claim whose parameter is of a private type is reported as a
+    relation is.
+  - `internal` and `private` before an import are reported, and what they
+    mark is still read, as public, so that one mistake is one diagnostic. An
+    import after a declaration is reported and still read.
+  - An argument written through its module, `m.Alice`, fills one slot of a
+    form.
+  - The module's own declaration of an imported name is no longer a second
+    declaration (`LEN-NAME-002`): it wins.
 
 - 2026-11-30: the `module` statement is implemented (`LEN-MODULE-001` to
   `003`). A directory under version control is no longer taken for a module

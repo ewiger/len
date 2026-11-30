@@ -174,8 +174,8 @@ Found by an audit of the proposals, the examples and the checker on
 | Group | Words | State |
 | --- | --- | --- |
 | Ontology | `import` `from` `as` `type` `const` `rel` `form` `fact` `claim` `private` | checked |
-| Modules | `module`, `import` `from` `as` work; module roots, an import of `mod.len`, `*`, `except`, cycles and ambiguity do not | designed in [[LEN-0016]], issue 0023 |
-| Ontology, undecided | `rule` (three candidate meanings), `query` and `?`, `except` | `rule` is refused; `query` is skipped without a word; `except` is unknown |
+| Modules | `module` `import` `from` `as` `except` `private`; `internal` is reserved | checked for `.len` files: module roots, `mod.len`, what `import` and `from` bind, `*` and `except`, own names first, ambiguity at the use, cycles and the visibility of signatures ([[LEN-0016]], issue 0023). A card as a module waits for the card reader (issue 0005); a context or a goal is not yet importable |
+| Ontology, undecided | `rule` (three candidate meanings), `query` and `?` | `rule` is refused; `query` is skipped without a word |
 | Context and its fields | `context` `logic` `truth` `semantics` `use` `facts` | parsed and name-checked; `semantics` and the syntax of `facts` have no rule in [[LEN-0005]] |
 | Verbs of meaning | `define` `formal` `assume` | parsed and name-checked |
 | Goal | `goal` `needs` `in` `for` `against` `using` `backend` `reason` | parsed and name-checked; `needs` is not settled as the word |

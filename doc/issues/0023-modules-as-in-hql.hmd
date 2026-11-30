@@ -16,30 +16,30 @@ two imports bind is ambiguous where it is used; imports form no cycle;
 
 ## Actual
 
-`import m`, `from m import a, b` and `as` parse. A module is searched for in
-the importing file's folder and the folders above it, with no roots. `import
-a.b` does not bind `b`. The `module` statement is built and checked against
-the file's path, and `mod.len` states its folder's name, but an import does
-not find a `mod.len`. There is no `*`, no `except`, no cycle check, and
-`private` before `fact` or `import` is dropped without a word.
+Built for `.len` files, as [[LEN-0016]] records under "Reference
+Implementation", with the rule identifiers. A module is looked for under the
+module roots and nowhere else, and `len context` lists them. What is left is
+the card: a card as a module, and a `module` line in a card's cell, wait for
+the card reader (issue 0005). A context or a goal is not importable yet, and
+a path segment that is not an identifier has no error of its own.
 
 ## Done when
 
-- [ ] Module roots come from the project, `[modules] roots`, `--modules` and
+- [x] Module roots come from the project, `[modules] roots`, `--modules` and
   `$LEN_PATH`, and `len context` lists them.
 - [x] A `.len` file without its `module` line, or with one that names another
   module, is an error; every example file carries its line.
 - [ ] A `module` line in a card's cell is an error (with the card reader,
   issue 0005).
-- [ ] `mod.len` is the module of its folder; `a.len` beside `a/mod.len`, and a
+- [x] `mod.len` is the module of its folder; `a.len` beside `a/mod.len`, and a
   module under two roots, are errors.
-- [ ] `import a.b` binds `b`; `as`, `*` and `except` work.
-- [ ] Own names win; ambiguity is reported at the use; a cycle names its
+- [x] `import a.b` binds `b`; `as`, `*` and `except` work.
+- [x] Own names win; ambiguity is reported at the use; a cycle names its
   modules.
-- [ ] `import` reaches the public forms of the module's relations.
-- [ ] The two signature rules of visibility are checked; `module` and
+- [x] `import` reaches the public forms of the module's relations.
+- [x] The two signature rules of visibility are checked; `module` and
   `internal` are reserved.
-- [ ] `examples/modules/` and the ten rejected examples of the [[LEN-0016]]
+- [x] `examples/modules/` and the ten rejected examples of the [[LEN-0016]]
   test plan exist.
 
 Cards as modules are issue 0005.
