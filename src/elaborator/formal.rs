@@ -197,7 +197,13 @@ impl Elaborator {
     fn used(&mut self, context: &mut Context, used: &Name) {
         let known = matches!(
             self.scope.get(&used.text),
-            Some(Entity::Type | Entity::Const(_) | Entity::Relation(_) | Entity::Claim(_))
+            Some(
+                Entity::Type(_)
+                    | Entity::Const(_)
+                    | Entity::Relation(_)
+                    | Entity::Function(_)
+                    | Entity::Claim(_)
+            )
         );
         if !known {
             if self.unbound(used) {
@@ -266,6 +272,9 @@ impl Elaborator {
             let found = match self.scope.get(&arg.text) {
                 Some(Entity::Const(ty)) => Type::Named(ty.clone()),
                 Some(Entity::Relation(relation)) => relation.signature(),
+                Some(Entity::Function(function)) => function.signature(),
+                Some(Entity::Claim(_)) => Type::ClaimRef,
+                Some(Entity::Type(_)) => Type::TypeRef,
                 _ => {
                     complete = false;
                     if self.unbound(arg) {
@@ -337,10 +346,13 @@ impl Elaborator {
         let found = self.context_of(context);
         let declared = matches!(
             self.scope.get(&symbol.text),
-            Some(Entity::Type | Entity::Const(_) | Entity::Relation(_))
+            Some(Entity::Type(_) | Entity::Const(_) | Entity::Relation(_) | Entity::Function(_))
         );
         if !declared && !self.unbound(symbol) {
-            let message = format!("`{}` is not a type, a constant or a relation", symbol.text);
+            let message = format!(
+                "`{}` is not a type, a constant, a relation or a function",
+                symbol.text
+            );
             self.report(
                 "LEN-FORMAL-002",
                 symbol.pos,
@@ -455,6 +467,11 @@ impl Elaborator {
             match ty {
                 Type::Named(name) => names.push(name.clone()),
                 Type::Rel(args) => args.iter().for_each(|arg| type_names(arg, names)),
+                Type::Fn(args, result) => {
+                    args.iter().for_each(|arg| type_names(arg, names));
+                    type_names(result, names);
+                }
+                Type::ClaimRef | Type::TypeRef | Type::String | Type::Integer | Type::Boolean => {}
             }
         }
         let mut about = vec![atom.relation.clone()];

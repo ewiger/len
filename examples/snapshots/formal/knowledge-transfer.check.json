@@ -1,0 +1,120 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "Target": "proposition(Meaning)",
+      "Transfer": "licensed(Proof, Meaning, Target, Classical)"
+    },
+    "constants": {
+      "Classical": "SemanticContext",
+      "Meaning": "Interpretation",
+      "Proof": "Witness"
+    },
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [
+          "checked(*, *)",
+          "faithful(*, *, *)"
+        ],
+        "fields": {},
+        "logic": "horn",
+        "name": "Policy",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Witness",
+          "Interpretation",
+          "SemanticContext",
+          "checked",
+          "faithful",
+          "licensed",
+          "Target"
+        ]
+      }
+    ],
+    "definitions": [
+      {
+        "body": {
+          "column": 5,
+          "line": 25,
+          "text": "licensed(w, i, c, ctx) :- checked(w, i), faithful(i, c, ctx)."
+        },
+        "context": "Policy",
+        "parameters": [],
+        "symbol": "licensed"
+      }
+    ],
+    "facts": [
+      "checked(Proof, Meaning)",
+      "faithful(Meaning, Target, Classical)"
+    ],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 28,
+          "text": "licensed(Proof, Meaning, Target, Classical)."
+        },
+        "claim": "Transfer",
+        "context": "Policy"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "TransferReview",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Policy",
+            "label": null,
+            "target": "Transfer",
+            "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Policy",
+            "label": null,
+            "target": "Transfer",
+            "verb": "conclude"
+          }
+        ],
+        "path": "TransferReview"
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "proposition(i: Interpretation)"
+      },
+      {
+        "forms": {},
+        "relation": "checked(w: Witness, i: Interpretation)"
+      },
+      {
+        "forms": {},
+        "relation": "faithful(i: Interpretation, c: ClaimRef, ctx: SemanticContext)"
+      },
+      {
+        "forms": {},
+        "relation": "licensed(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext)"
+      }
+    ],
+    "types": [
+      "Witness",
+      "Interpretation",
+      "SemanticContext"
+    ],
+    "unchecked": []
+  },
+  "module": "formal.knowledge_transfer",
+  "path": "formal/knowledge-transfer.len",
+  "status": "ok"
+}

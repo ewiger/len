@@ -13,15 +13,30 @@ pub use crate::syntax::{Body, Diagnostic, Level, Pos, Severity, Verbatim};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Type {
     Named(String),
+    /// Identity of a named claim declaration, not its truth or an instance.
+    ClaimRef,
+    /// Identity of a type declaration, without a universe or subtype relation.
+    TypeRef,
+    String,
+    Integer,
+    Boolean,
     /// The type of relations with this signature.
     Rel(Vec<Type>),
+    /// A mapping signature; it promises neither an implementation nor a proof.
+    Fn(Vec<Type>, Box<Type>),
 }
 
 impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Type::Named(name) => f.write_str(name),
+            Type::ClaimRef => f.write_str("ClaimRef"),
+            Type::TypeRef => f.write_str("TypeRef"),
+            Type::String => f.write_str("String"),
+            Type::Integer => f.write_str("Integer"),
+            Type::Boolean => f.write_str("Boolean"),
             Type::Rel(args) => write!(f, "Rel({})", join(args)),
+            Type::Fn(args, result) => write!(f, "Fn({}) -> {result}", join(args)),
         }
     }
 }
@@ -129,15 +144,59 @@ pub struct Claim {
     pub private: bool,
 }
 
+/// An uninterpreted mapping. Function application is deliberately not an L0 atom.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Function {
+    pub name: String,
+    pub params: Vec<(String, Type)>,
+    pub result: Type,
+    pub private: bool,
+}
+
+/// Optional contents of a nominal type, shared by inline and configured objects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Record {
+    pub fields: Vec<(String, Type)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum Value {
+    Ref(String),
+    String(String),
+    Integer(i64),
+    Boolean(bool),
+    Record(std::collections::BTreeMap<String, Value>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Object {
+    pub name: String,
+    pub ty: String,
+    pub fields: std::collections::BTreeMap<String, Value>,
+}
+
+impl Function {
+    pub fn signature(&self) -> Type {
+        Type::Fn(
+            self.params.iter().map(|(_, ty)| ty.clone()).collect(),
+            Box::new(self.result.clone()),
+        )
+    }
+}
+
 /// What a module declares, after elaboration. Imported names are not part of
 /// it: a module exports only what it declares.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Module {
     pub path: String,
     pub types: Vec<(String, bool)>,
+    pub records: Vec<(String, Record)>,
     /// Each constant with its type and whether it is private.
     pub constants: Vec<(String, String, bool)>,
+    pub objects: Vec<Object>,
     pub relations: Vec<Relation>,
+    pub functions: Vec<Function>,
     pub facts: Vec<Atom>,
     pub claims: Vec<Claim>,
     pub contexts: Vec<Context>,

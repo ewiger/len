@@ -14,6 +14,8 @@
 pub mod core;
 pub mod elaborator;
 pub mod horn;
+pub mod library;
+pub mod objects;
 pub mod state;
 pub mod sync;
 pub mod syntax;

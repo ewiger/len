@@ -1,0 +1,80 @@
+{
+  "revision": "22a54be92c2470285887af3edccb685e26e0fbeb",
+  "probes": {
+    "relations_as_arguments": {
+      "source": "type Seq\nrel sorts(a: Seq, b: Seq)\nrel total(r: Rel(Seq, Seq))\nclaim Exists { total(sorts) }",
+      "exit": 0,
+      "rules": []
+    },
+    "claim_identity": {
+      "source": "type Claim\ntype A\nconst a: A\nrel p(a: A)\nrel depends(a: Claim, b: Claim)\nclaim C { p(a) }\nclaim D { depends(C, C) }",
+      "exit": 1,
+      "rules": [
+        "LEN-NAME-001",
+        "LEN-NAME-001"
+      ]
+    },
+    "type_identity": {
+      "source": "type Type\ntype A\nrel open(t: Type)\nclaim C { open(A) }",
+      "exit": 1,
+      "rules": [
+        "LEN-NAME-001"
+      ]
+    },
+    "function_signature": {
+      "source": "type A\nfn identity(a: A) -> A",
+      "exit": 1,
+      "rules": [
+        "LEN-SYNTAX-001"
+      ]
+    },
+    "generic_collection": {
+      "source": "type Claim\ntype Set(T)\nrel members(s: Set(Claim))",
+      "exit": 1,
+      "rules": [
+        "LEN-SYNTAX-001",
+        "LEN-SYNTAX-001"
+      ]
+    },
+    "structured_const": {
+      "source": "type Context\nconst K: Context { logic: fol }",
+      "exit": 1,
+      "rules": [
+        "LEN-SYNTAX-001"
+      ]
+    },
+    "literal": {
+      "source": "type Text\nrel source(s: Text)\nfact source(\"data.csv\")",
+      "exit": 1,
+      "rules": [
+        "LEN-SPEC-001"
+      ]
+    },
+    "overload": {
+      "source": "type A\ntype B\nrel same(a: A)\nrel same(b: B)",
+      "exit": 1,
+      "rules": [
+        "LEN-NAME-002"
+      ]
+    },
+    "typed_context": {
+      "source": "type Context\nconst Classical: Context\nrel semantic(c: Context)\nclaim C { semantic(Classical) }",
+      "exit": 0,
+      "rules": []
+    },
+    "compound_claim": {
+      "source": "type A\nconst a: A\nrel p(a: A)\nclaim C {\np(a)\np(a)\n}",
+      "exit": 1,
+      "rules": [
+        "LEN-CLAIM-001"
+      ]
+    },
+    "decl": {
+      "source": "type Context\ndecl K: Context { logic: fol }",
+      "exit": 1,
+      "rules": [
+        "LEN-SYNTAX-001"
+      ]
+    }
+  }
+}

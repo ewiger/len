@@ -1,0 +1,54 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "ConsistentCollection": "std.knowledge.consistent(Combined, Review)",
+      "ContextIsOpen": "open_domain(std.knowledge.Context)",
+      "DependencyInspectable": "records_links(std.knowledge.depends_on)",
+      "FaithfulFormalization": "std.knowledge.faithful(Formalization, ConsistentCollection, Review)",
+      "IdentityPreserved": "std.knowledge.preserves(Lowering, DeclarationIdentity, Review)",
+      "MethodAdequate": "std.knowledge.inquiry.adequate_for(Checker, IdentityPreserved, Review)",
+      "ReflectionEdge": "std.knowledge.depends_on(ReflectionEdge, IdentityPreserved)"
+    },
+    "constants": {
+      "AdapterRepresentation": "std.knowledge.Representation",
+      "Checker": "std.knowledge.Method",
+      "Combined": "std.knowledge.Theory",
+      "DeclarationIdentity": "std.knowledge.Property",
+      "Formalization": "std.knowledge.Interpretation",
+      "InquiryModel": "std.knowledge.Theory",
+      "L0Model": "std.knowledge.Theory",
+      "L0Representation": "std.knowledge.Representation",
+      "Lowering": "std.knowledge.Transformation",
+      "Review": "std.knowledge.Context"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [
+      "std.knowledge.contains(L0Model, ContextIsOpen)",
+      "std.knowledge.contains(L0Model, DependencyInspectable)",
+      "std.knowledge.contains(InquiryModel, FaithfulFormalization)",
+      "std.knowledge.merged(L0Model, InquiryModel, Combined)",
+      "std.knowledge.contains(Combined, ConsistentCollection)",
+      "std.knowledge.interprets(Formalization, ConsistentCollection, Review)",
+      "std.knowledge.transforms(Lowering, L0Representation, AdapterRepresentation)"
+    ],
+    "formals": [],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "open_domain(t: TypeRef)"
+      },
+      {
+        "forms": {},
+        "relation": "records_links(r: Rel(ClaimRef, ClaimRef))"
+      }
+    ],
+    "types": [],
+    "unchecked": []
+  },
+  "module": "ontology.knowledge.reflection",
+  "path": "ontology/knowledge/reflection.len",
+  "status": "ok"
+}

@@ -163,7 +163,7 @@ pub fn lex(source: &str) -> Vec<Token> {
 /// Keywords of the ontology level.
 pub const ONTOLOGY_KEYWORDS: &[&str] = &[
     "module", "import", "from", "as", "except", "type", "const", "rel", "form", "fact", "claim",
-    "private", "internal", "rule", "query",
+    "private", "internal", "rule", "query", "fn", "decl",
 ];
 /// Formal-level nouns: things that exist once declared (LEN-0006).
 pub const FORMAL_NOUNS: &[&str] = &[
@@ -199,7 +199,12 @@ pub const WORK_VERBS: &[&str] = &[
 
 /// Whether a word is reserved at both levels and so cannot name a declaration.
 pub fn is_reserved(word: &str) -> bool {
-    ONTOLOGY_KEYWORDS.contains(&word) || is_formal_keyword(word)
+    ONTOLOGY_KEYWORDS.contains(&word)
+        || is_formal_keyword(word)
+        || matches!(
+            word,
+            "ClaimRef" | "TypeRef" | "String" | "Integer" | "Boolean" | "true" | "false"
+        )
 }
 
 fn is_formal_keyword(word: &str) -> bool {
@@ -217,6 +222,7 @@ pub enum TypeRef {
     Named(Name),
     /// `Rel(A, B)`: the type of relations with that signature.
     Rel(Vec<TypeRef>, Pos),
+    Fn(Vec<TypeRef>, Box<TypeRef>, Pos),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -259,16 +265,29 @@ pub enum Item {
     Type {
         name: Name,
         private: bool,
+        fields: Option<Vec<Param>>,
     },
     Const {
         names: Vec<Name>,
         ty: Name,
         private: bool,
     },
+    Object {
+        name: Name,
+        ty: Name,
+        fields: Vec<(Name, Value)>,
+        private: bool,
+    },
     Rel {
         name: Name,
         params: Vec<Param>,
         forms: Vec<FormDecl>,
+        private: bool,
+    },
+    Fn {
+        name: Name,
+        params: Vec<Param>,
+        result: TypeRef,
         private: bool,
     },
     /// The tokens of the atom, to be read after name resolution, because the
@@ -313,6 +332,21 @@ pub enum Item {
         keyword: String,
         pos: Pos,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Value {
+    pub pos: Pos,
+    pub kind: ValueKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ValueKind {
+    Ref(Name),
+    String(String),
+    Integer(i64),
+    Boolean(bool),
+    Record(Vec<(Name, Value)>),
 }
 
 /// Source text kept exactly as written: an object-language body, or a value
@@ -521,7 +555,7 @@ impl Parser {
                 Diagnostic::error(
                     "LEN-NAME-003",
                     name.pos,
-                    format!("`{}` is a keyword and cannot name {what}", name.text),
+                    format!("`{}` is reserved and cannot name {what}", name.text),
                 )
                 .with("name", name.text.clone()),
             );
@@ -645,7 +679,9 @@ impl Parser {
             }
             "type" => self.type_decl(private),
             "const" => self.const_decl(private),
+            "decl" => self.object_decl(private),
             "rel" => self.rel(private),
+            "fn" => self.function(private),
             "fact" => {
                 if private {
                     // LEN-0016 leaves open whether a fact may be private.
@@ -1257,7 +1293,27 @@ impl Parser {
             ));
             self.skip_item(name.pos.line);
         }
-        Some(Item::Type { name, private })
+        let fields = if self.eat("{") {
+            let mut fields = Vec::new();
+            while !self.peek_is("}") {
+                let name = self.name("a field")?;
+                if !self.expect(":") {
+                    return None;
+                }
+                let ty = self.type_ref()?;
+                fields.push(Param { name, ty });
+                self.eat(",");
+            }
+            self.at += 1;
+            Some(fields)
+        } else {
+            None
+        };
+        Some(Item::Type {
+            name,
+            private,
+            fields,
+        })
     }
 
     fn const_decl(&mut self, private: bool) -> Option<Item> {
@@ -1275,7 +1331,7 @@ impl Parser {
 
     fn type_ref(&mut self) -> Option<TypeRef> {
         let name = self.path("a type")?;
-        if name.text == "Rel" && self.eat("(") {
+        if (name.text == "Rel" || name.text == "Fn") && self.eat("(") {
             let mut args = Vec::new();
             if !self.peek_is(")") {
                 loop {
@@ -1288,9 +1344,114 @@ impl Parser {
             if !self.expect(")") {
                 return None;
             }
-            return Some(TypeRef::Rel(args, name.pos));
+            return if name.text == "Fn" {
+                if !self.expect("-") || !self.expect(">") {
+                    return None;
+                }
+                Some(TypeRef::Fn(args, Box::new(self.type_ref()?), name.pos))
+            } else {
+                Some(TypeRef::Rel(args, name.pos))
+            };
         }
         Some(TypeRef::Named(name))
+    }
+
+    /// An inline configuration object. Contents are checked against the
+    /// optional record schema on its nominal type, never treated as facts.
+    fn object_decl(&mut self, private: bool) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("an object")?;
+        if !self.expect(":") {
+            return None;
+        }
+        let ty = self.path("a type")?;
+        let fields = self.object_fields()?;
+        Some(Item::Object {
+            name,
+            ty,
+            fields,
+            private,
+        })
+    }
+
+    fn object_fields(&mut self) -> Option<Vec<(Name, Value)>> {
+        if !self.expect("{") {
+            return None;
+        }
+        let mut fields = Vec::new();
+        while !self.peek_is("}") {
+            let name = self.name("a field")?;
+            if !self.expect(":") {
+                return None;
+            }
+            fields.push((name, self.value()?));
+            self.eat(",");
+        }
+        self.at += 1;
+        Some(fields)
+    }
+
+    fn value(&mut self) -> Option<Value> {
+        let Some(first) = self.peek().cloned() else {
+            self.syntax("expected a value");
+            return None;
+        };
+        let kind = if first.is("{") {
+            ValueKind::Record(self.object_fields()?)
+        } else if first.kind == TokenKind::Str {
+            self.at += 1;
+            match serde_json::from_str::<String>(&first.text) {
+                Ok(text) => ValueKind::String(text),
+                Err(_) => {
+                    self.syntax("expected a quoted string with valid escapes");
+                    return None;
+                }
+            }
+        } else if first.kind == TokenKind::Number || first.is("-") {
+            self.at += 1;
+            let text = if first.is("-") {
+                let Some(digits) = self.peek().map(|t| t.text.clone()) else {
+                    self.syntax("expected digits after `-`");
+                    return None;
+                };
+                self.at += 1;
+                format!("-{digits}")
+            } else {
+                first.text.clone()
+            };
+            match text.parse::<i64>() {
+                Ok(number) => ValueKind::Integer(number),
+                Err(_) => {
+                    self.syntax("expected a signed 64-bit integer");
+                    return None;
+                }
+            }
+        } else if first.is("true") || first.is("false") {
+            self.at += 1;
+            ValueKind::Boolean(first.is("true"))
+        } else {
+            ValueKind::Ref(self.path("an object reference or a scalar value")?)
+        };
+        Some(Value {
+            pos: first.pos,
+            kind,
+        })
+    }
+
+    fn function(&mut self, private: bool) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("a function")?;
+        let params = self.params()?;
+        if !self.expect("-") || !self.expect(">") {
+            return None;
+        }
+        let result = self.type_ref()?;
+        Some(Item::Fn {
+            name,
+            params,
+            result,
+            private,
+        })
     }
 
     fn params(&mut self) -> Option<Vec<Param>> {

@@ -1,0 +1,62 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "CounterexampleChecks": "std.knowledge.inquiry.counterexample_to(Counterexample, IndependentContract)",
+      "ExtractedCorrect": "std.knowledge.conforms(ExtractedArtifact, Contract, RustContext)",
+      "IndependentCorrect": "std.knowledge.conforms(IndependentArtifact, Contract, RustContext)",
+      "ProofCheckerAdequate": "std.knowledge.inquiry.adequate_for(CheckProof, ProofPreserved, Comparison)",
+      "ProofPreserved": "std.knowledge.preserves(Extraction, FunctionalCorrectness, Comparison)",
+      "SameMeaning": "std.knowledge.corresponds(ExtractedCode, IndependentCode, Comparison)",
+      "SameSignature": "std.knowledge.signature_compatible(ExtractedCode, IndependentCode)",
+      "TerminationPreserved": "std.knowledge.preserves(Extraction, Termination, Comparison)",
+      "TranslationAdequate": "std.knowledge.preserves(IndependentTranslation, FunctionalCorrectness, Comparison)"
+    },
+    "constants": {
+      "CheckProof": "std.knowledge.Method",
+      "Comparison": "std.knowledge.Context",
+      "Compile": "std.knowledge.Method",
+      "ConstructiveTerm": "std.knowledge.Representation",
+      "Contract": "std.knowledge.Specification",
+      "Counterexample": "std.knowledge.inquiry.Witness",
+      "ExtractedArtifact": "std.knowledge.Artifact",
+      "ExtractedCode": "std.knowledge.Representation",
+      "Extraction": "std.knowledge.Transformation",
+      "FailingInput": "std.knowledge.Artifact",
+      "FormalContract": "std.knowledge.Interpretation",
+      "FunctionalCorrectness": "std.knowledge.Property",
+      "IndependentArtifact": "std.knowledge.Artifact",
+      "IndependentCode": "std.knowledge.Representation",
+      "IndependentContract": "std.knowledge.Interpretation",
+      "IndependentTranslation": "std.knowledge.Transformation",
+      "Proof": "std.knowledge.inquiry.Witness",
+      "ProofContext": "std.knowledge.Context",
+      "ProofFile": "std.knowledge.Artifact",
+      "RustContext": "std.knowledge.Context",
+      "Specification": "std.knowledge.Representation",
+      "Termination": "std.knowledge.Property"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [
+      "std.knowledge.interprets(FormalContract, ExtractedCorrect, ProofContext)",
+      "std.knowledge.inquiry.witness_artifact(Proof, ProofFile)",
+      "std.knowledge.inquiry.candidate_for(Proof, FormalContract)",
+      "std.knowledge.inquiry.witness_artifact(Counterexample, FailingInput)",
+      "std.knowledge.transforms(Extraction, ConstructiveTerm, ExtractedCode)",
+      "std.knowledge.transforms(IndependentTranslation, Specification, IndependentCode)",
+      "std.knowledge.depends_on(ExtractedCorrect, ProofPreserved)",
+      "std.knowledge.depends_on(IndependentCorrect, TranslationAdequate)",
+      "std.knowledge.interprets(IndependentContract, IndependentCorrect, RustContext)",
+      "std.knowledge.inquiry.candidate_for(Counterexample, IndependentContract)"
+    ],
+    "formals": [],
+    "goals": [],
+    "relations": [],
+    "types": [],
+    "unchecked": []
+  },
+  "module": "ontology.knowledge.program",
+  "path": "ontology/knowledge/program.len",
+  "status": "ok"
+}

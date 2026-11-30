@@ -36,3 +36,18 @@ The cards under `hmd/` are not read at all. Nothing here runs a backend.
 
 The fixtures come from the [design notes](../doc/notes/len-design/07-inquiry-cycles.md).
 Names such as Alice, Bob and CERN are fictional.
+## Knowledge ontology experiment
+
+`ontology/knowledge/` contains checked sorting, numerical representation,
+scientific-model, program-correctness, conflicting-knowledge and reflection
+studies. `inline.len` and `configured.len` compare `decl` with objects supplied
+by this project's `.len/config.toml`.
+
+They import the bundled `std.knowledge` library. All of these files are checked
+in both normal and ontology-only modes by the corpus tests. Their claims remain
+open; checking the ontology does not prove them. The finite policy in
+`formal/knowledge-transfer.len` also has a backend test that removes each
+required premise and checks that transfer is no longer derived.
+
+See [the expressiveness assessment](../doc/notes/knowledge-ontology/assessment.md)
+for capabilities, limits and commands.

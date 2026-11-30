@@ -1,0 +1,201 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "ContextReview": "reviewable(Classical)",
+      "EvidenceRelevance": "std.knowledge.inquiry.supports(Cases, ContextReview, Classical)",
+      "WitnessAccepted": "std.knowledge.inquiry.establishes(Proof, Meaning, Classical)"
+    },
+    "constants": {
+      "Bindings": "std.knowledge.BindingMap",
+      "Build": "std.knowledge.Method",
+      "Cases": "std.knowledge.inquiry.Evidence",
+      "CasesFile": "std.knowledge.Artifact",
+      "CasesSource": "std.knowledge.Resource",
+      "Classical": "std.knowledge.Context",
+      "Execution": "Environment",
+      "Formula": "std.knowledge.Representation",
+      "Meaning": "std.knowledge.Interpretation",
+      "Proof": "std.knowledge.inquiry.Witness",
+      "ProofFile": "std.knowledge.Artifact",
+      "ProofSource": "std.knowledge.Resource",
+      "RustCompiler": "std.knowledge.Adapter"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [
+      "std.knowledge.artifact_resource(ProofFile, ProofSource)",
+      "std.knowledge.artifact_resource(CasesFile, CasesSource)"
+    ],
+    "formals": [],
+    "goals": [],
+    "objects": [
+      {
+        "name": "Classical",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "classical review"
+          }
+        }
+      },
+      {
+        "name": "ProofSource",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "lean"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "fixtures/Sort.lean"
+          }
+        }
+      },
+      {
+        "name": "CasesSource",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "csv"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "fixtures/sort-cases.csv"
+          }
+        }
+      },
+      {
+        "name": "Meaning",
+        "type": "std.knowledge.Interpretation",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "Classical"
+          },
+          "representation": {
+            "kind": "ref",
+            "value": "Formula"
+          },
+          "subject": {
+            "kind": "ref",
+            "value": "ContextReview"
+          }
+        }
+      },
+      {
+        "name": "Proof",
+        "type": "std.knowledge.inquiry.Witness",
+        "value": {
+          "artifact": {
+            "kind": "ref",
+            "value": "ProofFile"
+          },
+          "interpretation": {
+            "kind": "ref",
+            "value": "Meaning"
+          }
+        }
+      },
+      {
+        "name": "Cases",
+        "type": "std.knowledge.inquiry.Evidence",
+        "value": {
+          "artifact": {
+            "kind": "ref",
+            "value": "CasesFile"
+          }
+        }
+      },
+      {
+        "name": "Build",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "RustCompiler"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "build"
+          }
+        }
+      },
+      {
+        "name": "Bindings",
+        "type": "std.knowledge.BindingMap",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "Classical"
+          },
+          "resource": {
+            "kind": "ref",
+            "value": "ProofSource"
+          }
+        }
+      },
+      {
+        "name": "Execution",
+        "type": "Environment",
+        "value": {
+          "reproducible": {
+            "kind": "boolean",
+            "value": false
+          },
+          "retries": {
+            "kind": "integer",
+            "value": 2
+          },
+          "toolchain": {
+            "kind": "record",
+            "value": {
+              "name": {
+                "kind": "string",
+                "value": "rustc"
+              },
+              "release": {
+                "kind": "string",
+                "value": "1.98.1"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "records": [
+      {
+        "fields": {
+          "name": "String",
+          "release": "String"
+        },
+        "name": "Toolchain"
+      },
+      {
+        "fields": {
+          "reproducible": "Boolean",
+          "retries": "Integer",
+          "toolchain": "Toolchain"
+        },
+        "name": "Environment"
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "reviewable(ctx: std.knowledge.Context)"
+      }
+    ],
+    "types": [
+      "Toolchain",
+      "Environment"
+    ],
+    "unchecked": []
+  },
+  "module": "ontology.knowledge.inline",
+  "path": "ontology/knowledge/inline.len",
+  "status": "ok"
+}

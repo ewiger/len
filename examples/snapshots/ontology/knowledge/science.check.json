@@ -1,0 +1,70 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "AmbientStable": "applicable_assumption(ConstantAmbient, Cooling)",
+      "ErrorUnderstood": "std.knowledge.answers(FiniteDifference, SimulationError, Numerical)",
+      "ExplainsCooling": "std.knowledge.explains(DifferentialEquation, Cooling, ModelReview)",
+      "ModelAdequate": "std.knowledge.models(LumpedTemperature, Cooling, Laboratory)",
+      "SimulationVerified": "std.knowledge.conforms(Simulation, DiscretizationSpec, Numerical)",
+      "SmallGradient": "applicable_assumption(LowGradient, Cooling)"
+    },
+    "constants": {
+      "CalibrationMethod": "std.knowledge.Method",
+      "CampaignA": "std.knowledge.inquiry.Provenance",
+      "CampaignB": "std.knowledge.inquiry.Provenance",
+      "ConstantAmbient": "std.knowledge.Property",
+      "Contested": "std.knowledge.inquiry.Status",
+      "Cooling": "std.knowledge.Phenomenon",
+      "DifferentialEquation": "std.knowledge.Representation",
+      "DiscretizationSpec": "std.knowledge.Specification",
+      "Earlier": "std.knowledge.inquiry.Judgment",
+      "FiniteDifference": "std.knowledge.Representation",
+      "Laboratory": "std.knowledge.Context",
+      "LowGradient": "std.knowledge.Property",
+      "LumpedTemperature": "std.knowledge.Model",
+      "ModelReview": "std.knowledge.Context",
+      "Numerical": "std.knowledge.Context",
+      "Revised": "std.knowledge.inquiry.Judgment",
+      "Simulation": "std.knowledge.Artifact",
+      "SimulationError": "std.knowledge.Question",
+      "SpatialTemperature": "std.knowledge.Model",
+      "Supported": "std.knowledge.inquiry.Status",
+      "ThermometerA": "std.knowledge.inquiry.Evidence",
+      "ThermometerB": "std.knowledge.inquiry.Evidence"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [
+      "std.knowledge.model_assumes(LumpedTemperature, SmallGradient)",
+      "std.knowledge.model_assumes(LumpedTemperature, AmbientStable)",
+      "std.knowledge.represents_model(DifferentialEquation, LumpedTemperature)",
+      "std.knowledge.represents_model(FiniteDifference, LumpedTemperature)",
+      "std.knowledge.inquiry.evidence_origin(ThermometerA, CampaignA)",
+      "std.knowledge.inquiry.evidence_origin(ThermometerB, CampaignB)",
+      "std.knowledge.inquiry.supports(ThermometerA, ModelAdequate, Laboratory)",
+      "std.knowledge.inquiry.opposes(ThermometerB, ModelAdequate, Laboratory)",
+      "std.knowledge.inquiry.concerns(Earlier, ModelAdequate)",
+      "std.knowledge.inquiry.justified_by(Earlier, ThermometerA)",
+      "std.knowledge.inquiry.has_status(Earlier, Supported)",
+      "std.knowledge.inquiry.concerns(Revised, ModelAdequate)",
+      "std.knowledge.inquiry.justified_by(Revised, ThermometerB)",
+      "std.knowledge.inquiry.has_status(Revised, Contested)",
+      "std.knowledge.inquiry.supersedes(Revised, Earlier)",
+      "std.knowledge.revises_model(SpatialTemperature, LumpedTemperature)"
+    ],
+    "formals": [],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "applicable_assumption(property: std.knowledge.Property, phenomenon: std.knowledge.Phenomenon)"
+      }
+    ],
+    "types": [],
+    "unchecked": []
+  },
+  "module": "ontology.knowledge.science",
+  "path": "ontology/knowledge/science.len",
+  "status": "ok"
+}

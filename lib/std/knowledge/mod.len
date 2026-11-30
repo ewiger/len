@@ -1,0 +1,76 @@
+// Experimental vocabulary; importing it does not install reasoning rules.
+module std.knowledge
+
+// ClaimRef names real claim declarations. Proposition is a separately
+// identified content object; no equality/quotient of claim bodies is implied.
+type Proposition
+type Theory
+// The schema supplies descriptive data, not an inference system. Several
+// logics/languages/adapters may still be related to one context below.
+type Context { description: String }
+type Logic
+type Language
+type ExecutionEnvironment
+type Adapter
+type Interpretation { subject: ClaimRef context: Context representation: Representation }
+type Representation
+type Property
+type Transformation
+type Artifact
+type Resource { uri: String format: String }
+type BindingMap { context: Context resource: Resource }
+type Method { adapter: Adapter operation: String }
+type Question
+type Model
+type Phenomenon
+type Specification
+
+rel expresses(c: ClaimRef, p: Proposition)
+rel contains(t: Theory, c: ClaimRef)
+rel extends(a: Theory, b: Theory)
+rel merged(a: Theory, b: Theory, result: Theory)
+rel fragment_of(part: Theory, whole: Theory)
+rel entails(a: ClaimRef, b: ClaimRef, ctx: Context)
+rel entails_from(premises: Theory, conclusion: ClaimRef, ctx: Context)
+rel contradicts(a: ClaimRef, b: ClaimRef, ctx: Context)
+rel equivalent(a: ClaimRef, b: ClaimRef, ctx: Context)
+rel independent(c: ClaimRef, premises: Theory, ctx: Context)
+rel consistent(t: Theory, ctx: Context)
+rel complete_for(t: Theory, questions: Theory, ctx: Context)
+rel depends_on(a: ClaimRef, b: ClaimRef)
+rel conservative_extension(a: Theory, b: Theory, ctx: Context)
+
+rel uses_logic(ctx: Context, logic: Logic)
+rel uses_language(ctx: Context, language: Language)
+rel uses_environment(ctx: Context, environment: ExecutionEnvironment)
+rel uses_adapter(ctx: Context, adapter: Adapter)
+rel assumes(ctx: Context, c: ClaimRef)
+rel interprets(i: Interpretation, c: ClaimRef, ctx: Context)
+rel represented_by(i: Interpretation, r: Representation)
+rel faithful(i: Interpretation, c: ClaimRef, ctx: Context)
+rel representation_resource(r: Representation, resource: Resource)
+rel artifact_resource(a: Artifact, resource: Resource)
+rel binding_context(b: BindingMap, ctx: Context)
+rel binding_resource(b: BindingMap, resource: Resource)
+
+rel implemented_by(m: Method, adapter: Adapter)
+rel accepts(m: Method, input: TypeRef)
+rel produces(m: Method, output: TypeRef)
+rel method_environment(m: Method, environment: ExecutionEnvironment)
+rel reproducible(m: Method, environment: ExecutionEnvironment)
+
+rel transforms(t: Transformation, source: Representation, target: Representation)
+rel preserves(t: Transformation, property: Property, ctx: Context)
+rel loses(t: Transformation, property: Property, ctx: Context)
+rel applicable_under(t: Transformation, assumption: ClaimRef)
+rel bounded(r: Representation)
+rel signature_compatible(a: Representation, b: Representation)
+rel corresponds(a: Representation, b: Representation, ctx: Context)
+
+rel conforms(a: Artifact, spec: Specification, ctx: Context)
+rel models(m: Model, phenomenon: Phenomenon, ctx: Context)
+rel model_assumes(m: Model, assumption: ClaimRef)
+rel represents_model(r: Representation, m: Model)
+rel answers(r: Representation, question: Question, ctx: Context)
+rel explains(r: Representation, phenomenon: Phenomenon, ctx: Context)
+rel revises_model(new: Model, old: Model)

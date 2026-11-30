@@ -386,7 +386,7 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
             })
         })
         .collect();
-    json!({
+    let mut result = json!({
         "path": path,
         "module": module.path,
         "status": if errors { "error" } else { "ok" },
@@ -403,7 +403,36 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
             "goals": module.goals.iter().map(goal).collect::<Vec<_>>(),
             "unchecked": module.unchecked,
         },
-    })
+    });
+    if !module.functions.is_empty() {
+        result["elaborated"]["functions"] = json!(module
+            .functions
+            .iter()
+            .map(|function| {
+                json!({ "name": function.name, "signature": function.signature().to_string() })
+            })
+            .collect::<Vec<_>>());
+    }
+    if !module.objects.is_empty() {
+        result["elaborated"]["objects"] = json!(module
+            .objects
+            .iter()
+            .map(|object| {
+                json!({ "name": object.name, "type": object.ty, "value": object.fields })
+            })
+            .collect::<Vec<_>>());
+    }
+    if !module.records.is_empty() {
+        result["elaborated"]["records"] = json!(module
+            .records
+            .iter()
+            .map(|(name, schema)| {
+                json!({ "name": name, "fields": schema.fields.iter().map(|(name, ty)|
+                (name.clone(), ty.to_string())).collect::<std::collections::BTreeMap<_, _>>() })
+            })
+            .collect::<Vec<_>>());
+    }
+    result
 }
 
 /// Source text kept as written, with where it starts.

@@ -1,0 +1,34 @@
+module std.knowledge.inquiry
+import std.knowledge as k
+
+// Evidence and Witness are roles with their own identity and provenance;
+// the same artifact may fill both roles. Proof/counterexample are relations,
+// not a rigid subtype hierarchy.
+type Evidence { artifact: k.Artifact }
+type Witness { artifact: k.Artifact interpretation: k.Interpretation }
+type Judgment
+type Status
+type Provenance
+
+rel evidence_artifact(e: Evidence, artifact: k.Artifact)
+rel witness_artifact(w: Witness, artifact: k.Artifact)
+rel evidence_origin(e: Evidence, origin: Provenance)
+rel derived_evidence(new: Evidence, old: Evidence)
+rel supports(e: Evidence, c: ClaimRef, ctx: k.Context)
+rel opposes(e: Evidence, c: ClaimRef, ctx: k.Context)
+rel candidate_for(w: Witness, i: k.Interpretation)
+rel establishes(w: Witness, i: k.Interpretation, ctx: k.Context)
+rel proof_of(w: Witness, i: k.Interpretation)
+rel counterexample_to(w: Witness, i: k.Interpretation)
+rel concerns(j: Judgment, c: ClaimRef)
+rel made_in(j: Judgment, ctx: k.Context)
+rel about_interpretation(j: Judgment, i: k.Interpretation)
+rel justified_by(j: Judgment, e: Evidence)
+rel established_by(j: Judgment, w: Witness)
+rel produced_by(j: Judgment, m: k.Method)
+rel has_status(j: Judgment, status: Status)
+rel judgment_origin(j: Judgment, origin: Provenance)
+rel depends_on_judgment(a: Judgment, b: Judgment)
+rel supersedes(new: Judgment, old: Judgment)
+rel invalidates(new: Judgment, old: Judgment)
+rel adequate_for(m: k.Method, c: ClaimRef, ctx: k.Context)

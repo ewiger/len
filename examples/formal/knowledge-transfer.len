@@ -1,0 +1,33 @@
+// A finite policy proof, not a proof that arbitrary formalizations are faithful.
+module formal.knowledge_transfer
+type Witness
+type Interpretation
+type SemanticContext
+const Proof: Witness
+const Meaning: Interpretation
+const Classical: SemanticContext
+rel proposition(i: Interpretation)
+rel checked(w: Witness, i: Interpretation)
+rel faithful(i: Interpretation, c: ClaimRef, ctx: SemanticContext)
+rel licensed(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext)
+claim Target { proposition(Meaning) }
+claim Transfer { licensed(Proof, Meaning, Target, Classical) }
+
+// Explicit premises of this policy example. The checker supplies neither.
+fact checked(Proof, Meaning)
+fact faithful(Meaning, Target, Classical)
+context Policy {
+    logic: horn
+    use Witness, Interpretation, SemanticContext, checked, faithful, licensed, Target
+    facts: checked(*, *), faithful(*, *, *)
+}
+define licensed in Policy {
+    licensed(w, i, c, ctx) :- checked(w, i), faithful(i, c, ctx).
+}
+formal Transfer in Policy {
+    licensed(Proof, Meaning, Target, Classical).
+}
+goal TransferReview {
+    prove Transfer in Policy
+    conclude Transfer in Policy
+}

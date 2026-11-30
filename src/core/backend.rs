@@ -146,6 +146,19 @@ impl Inputs {
             .cloned()
             .collect();
         facts.sort_by_key(ToString::to_string);
+        // Selected fact arguments are declaration identities, including
+        // ClaimRef/TypeRef/function/relation references. In Horn they remain
+        // opaque constants; their bodies are never inserted as premises.
+        constants.extend(facts.iter().flat_map(|fact| fact.args.iter().cloned()));
+        constants.extend(
+            module
+                .claims
+                .iter()
+                .filter(|claim| uses(&claim.name))
+                .map(|claim| claim.name.clone()),
+        );
+        constants.sort();
+        constants.dedup();
         let mut definitions: Vec<(String, Vec<String>, Body)> = module
             .definitions
             .iter()

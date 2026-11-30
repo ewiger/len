@@ -130,6 +130,8 @@ LEN is at 0.1.1 and is being built. This is how far it reaches:
 | Part | State |
 | --- | --- |
 | The ontology level: `type`, `const`, `rel`, `fact`, `claim`, modules | built: checked by `len check` |
+| Knowledge ontology experiment: `fn`, declaration references, typed `decl` and TOML objects | built on this branch: checked data and signatures; no automatic inference |
+| Standard library: `std.knowledge`, `.inquiry`, `.truth` | bundled LEN source, compiled by the normal checker on import |
 | Contexts, `define`, `formal`, `assume`, goals | in part: parsed and name-checked; only Horn bodies are read |
 | `len plan` and `len apply` | in part: for `prove` in a Horn context, and `conclude` in a two-valued one |
 | Records and stale results | in part: one record for each claim; a changed input lists the run again |
@@ -163,6 +165,22 @@ len --ontology-only check examples/ontology/membership.len
 ```
 
 ## Documentation
+
+The knowledge ontology experiment and its measured limits are documented in
+[the L0 expressiveness assessment](doc/notes/knowledge-ontology/assessment.md).
+The [standard library](lib/README.md) ships with LEN; importing it needs no
+project module path. For example:
+
+```len
+module investigation
+import std.knowledge as k
+
+decl Review: k.Context { description: "review of candidate evidence" }
+```
+
+`decl` supplies an object inline. The same typed contents can come from
+`.len/config.toml`; neither form establishes a claim or executes an adapter.
+See [configuration objects](doc/notes/knowledge-ontology/configuration.md).
 
 | Where | What |
 | --- | --- |

@@ -7,13 +7,22 @@ mod formal;
 
 use std::collections::HashMap;
 
-use crate::core::{Atom, Claim, Diagnostic, Form, Level, Module, Piece, Pos, Relation, Type};
+use crate::core::{
+    Atom, Claim, Diagnostic, Form, Function, Level, Module, Object, Piece, Pos, Record, Relation,
+    Type, Value,
+};
 use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
 /// Supplies the source of an imported module.
 pub trait Loader {
     /// The source of the module with this dotted path, if it exists.
     fn load(&self, module: &str) -> Option<String>;
+
+    /// Objects supplied by a host or project configuration, expressed through
+    /// the same `decl` frontend as inline objects. Names must not collide.
+    fn configuration(&self, _module: &str) -> Result<String, String> {
+        Ok(String::new())
+    }
 
     /// Why the module with this dotted path has no single source: two files
     /// with one name, or two module roots that both hold it (LEN-0016).
@@ -38,7 +47,7 @@ impl Conflict {
     }
 }
 
-/// A loader for a module that imports nothing.
+/// A loader without project modules. The bundled standard library remains available.
 pub struct NoImports;
 
 impl Loader for NoImports {
@@ -59,7 +68,13 @@ pub fn check(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Che
         stack: vec![path.to_string()],
         ..Session::default()
     };
-    check_module(source, path, level, loader, &mut session)
+    check_module(
+        source,
+        path,
+        level,
+        &crate::library::WithLibrary(loader),
+        &mut session,
+    )
 }
 
 /// Parses and checks a `.len` file, which opens with `module <name>`, where
@@ -124,7 +139,17 @@ fn check_module(
     loader: &dyn Loader,
     session: &mut Session,
 ) -> Checked {
-    let (syntax, diagnostics) = crate::syntax::parse(source, level);
+    let config = loader.configuration(path);
+    let combined = format!("{source}\n{}", config.as_deref().unwrap_or_default());
+    let config_start = source.chars().filter(|c| *c == '\n').count() as u32 + 2;
+    let (syntax, mut diagnostics) = crate::syntax::parse(&combined, level);
+    if let Err(error) = config {
+        diagnostics.push(Diagnostic::error(
+            "LEN-CONFIG-001",
+            Pos { line: 1, column: 1 },
+            error,
+        ));
+    }
     let mut elaborator = Elaborator {
         module: Module {
             path: path.to_string(),
@@ -135,8 +160,16 @@ fn check_module(
         forms: Vec::new(),
         imported_forms: Vec::new(),
         relations: HashMap::new(),
+        schemas: HashMap::new(),
     };
     elaborator.run(&syntax, level, loader, session);
+    for diagnostic in &mut elaborator.diagnostics {
+        if diagnostic.pos.line >= config_start {
+            diagnostic
+                .fields
+                .push(("source", ".len/config.toml (generated decl)".into()));
+        }
+    }
     sort(&mut elaborator.diagnostics);
     Checked {
         module: elaborator.module,
@@ -154,10 +187,11 @@ fn check_module(
 /// types and a relation imported `as` another name is still that relation.
 #[derive(Clone, Debug)]
 enum Entity {
-    Type,
+    Type(Option<Record>),
     /// A constant, with its type.
     Const(String),
     Relation(Relation),
+    Function(Function),
     /// A claim with its atom, if the body elaborated.
     Claim(Option<Atom>),
     Context,
@@ -216,9 +250,10 @@ impl Scope {
 impl Entity {
     fn kind(&self) -> &'static str {
         match self {
-            Entity::Type => "a type",
+            Entity::Type(_) => "a type",
             Entity::Const(_) => "a constant",
             Entity::Relation(_) => "a relation",
+            Entity::Function(_) => "a function",
             Entity::Claim(_) => "a claim",
             Entity::Context => "a context",
             Entity::Goal => "a goal",
@@ -237,9 +272,97 @@ struct Elaborator {
     imported_forms: Vec<Form>,
     /// The relations forms belong to, by identity.
     relations: HashMap<String, Relation>,
+    schemas: HashMap<String, Record>,
 }
 
 impl Elaborator {
+    fn object_fields(
+        &mut self,
+        pos: Pos,
+        fields: &[(Name, crate::syntax::Value)],
+        schema: Option<&Record>,
+    ) -> Option<std::collections::BTreeMap<String, Value>> {
+        let Some(schema) = schema else {
+            self.error(
+                "LEN-OBJECT-001",
+                pos,
+                "typed contents require a record schema: declare fields on the type".to_string(),
+            );
+            return None;
+        };
+        let mut out = std::collections::BTreeMap::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut valid = true;
+        for (name, value) in fields {
+            if !seen.insert(name.text.clone()) {
+                self.error(
+                    "LEN-OBJECT-002",
+                    name.pos,
+                    format!("field `{}` is supplied twice", name.text),
+                );
+                valid = false;
+                continue;
+            }
+            let Some((_, expected)) = schema.fields.iter().find(|(field, _)| *field == name.text)
+            else {
+                self.error(
+                    "LEN-OBJECT-003",
+                    name.pos,
+                    format!("unknown field `{}`", name.text),
+                );
+                valid = false;
+                continue;
+            };
+            if let Some(value) = self.object_value(value, expected) {
+                out.insert(name.text.clone(), value);
+            } else {
+                valid = false;
+            }
+        }
+        for (field, _) in &schema.fields {
+            if !seen.contains(field) {
+                self.error("LEN-OBJECT-004", pos, format!("missing field `{field}`"));
+                valid = false;
+            }
+        }
+        valid.then_some(out)
+    }
+
+    fn object_value(&mut self, value: &crate::syntax::Value, expected: &Type) -> Option<Value> {
+        use crate::syntax::ValueKind;
+        match (&value.kind, expected) {
+            (ValueKind::Ref(name), _) => {
+                let token = Token {
+                    kind: TokenKind::Ident,
+                    text: name.text.clone(),
+                    pos: name.pos,
+                    offset: 0,
+                };
+                self.argument(&[token], expected, &[]).map(Value::Ref)
+            }
+            (ValueKind::String(text), Type::String) => Some(Value::String(text.clone())),
+            (ValueKind::Integer(number), Type::Integer) => Some(Value::Integer(*number)),
+            (ValueKind::Boolean(boolean), Type::Boolean) => Some(Value::Boolean(*boolean)),
+            (ValueKind::Record(fields), Type::Named(id)) => {
+                let schema = self.schema(id);
+                self.object_fields(value.pos, fields, schema.as_ref())
+                    .map(Value::Record)
+            }
+            _ => {
+                self.error(
+                    "LEN-OBJECT-005",
+                    value.pos,
+                    format!("value is incompatible with `{expected}`"),
+                );
+                None
+            }
+        }
+    }
+
+    fn schema(&self, id: &str) -> Option<Record> {
+        self.schemas.get(id).cloned()
+    }
+
     fn error(&mut self, rule: &'static str, pos: Pos, message: String) -> &mut Diagnostic {
         self.diagnostics.push(Diagnostic::error(rule, pos, message));
         self.diagnostics.last_mut().expect("just pushed")
@@ -336,15 +459,46 @@ impl Elaborator {
             }
         }
         for item in &syntax.items {
-            if let Item::Type { name, private } = item {
-                if self.bind(name, Entity::Type) {
+            if let Item::Type { name, private, .. } = item {
+                if self.bind(name, Entity::Type(None)) {
                     self.module.types.push((name.text.clone(), *private));
                 }
             }
         }
         for item in &syntax.items {
-            if let Item::Const { names, ty, private } = item {
-                self.constants(names, ty, *private);
+            if let Item::Type {
+                name,
+                fields: Some(fields),
+                private,
+            } = item
+            {
+                if !private {
+                    self.hidden_types(fields, "record", &name.text);
+                }
+                if let Some(fields) = self.params(fields) {
+                    let schema = Record { fields };
+                    if let Some(Entity::Type(held)) = self.scope.own.get_mut(&name.text) {
+                        *held = Some(schema.clone());
+                        self.schemas.insert(name.text.clone(), schema.clone());
+                        self.module.records.push((name.text.clone(), schema));
+                    }
+                }
+            }
+        }
+        let mut objects = Vec::new();
+        for item in &syntax.items {
+            match item {
+                Item::Const { names, ty, private } => self.constants(names, ty, *private),
+                Item::Object {
+                    name, ty, private, ..
+                } => {
+                    let before = self.module.constants.len();
+                    self.constants(std::slice::from_ref(name), ty, *private);
+                    if self.module.constants.len() > before {
+                        objects.push(name.pos);
+                    }
+                }
+                _ => {}
             }
         }
         for item in &syntax.items {
@@ -359,6 +513,27 @@ impl Elaborator {
             }
         }
         for item in &syntax.items {
+            if let Item::Fn {
+                name,
+                params,
+                result,
+                private,
+            } = item
+            {
+                self.function(name, params, result, *private);
+            }
+        }
+        // Prebind identities independently of bodies. References (including
+        // cycles) are edges in the ontology, never evaluation or premises.
+        let mut claims = Vec::new();
+        for item in &syntax.items {
+            if let Item::Claim { name, .. } = item {
+                if self.bind(name, Entity::Claim(None)) {
+                    claims.push(name.pos);
+                }
+            }
+        }
+        for item in &syntax.items {
             match item {
                 Item::Fact { pos, atom } => self.fact(*pos, atom),
                 Item::Claim {
@@ -366,10 +541,29 @@ impl Elaborator {
                     params,
                     atoms,
                     private,
-                } => {
-                    self.claim(name, params, atoms, *private);
-                }
+                } if claims.contains(&name.pos) => self.claim(name, params, atoms, *private),
                 _ => {}
+            }
+        }
+        for item in &syntax.items {
+            if let Item::Object {
+                name, ty, fields, ..
+            } = item
+            {
+                if objects.contains(&name.pos) {
+                    if let Some((id, Entity::Type(schema))) = self.scope.lookup(&ty.text) {
+                        let id = id.to_string();
+                        let schema = schema.clone();
+                        if let Some(fields) = self.object_fields(name.pos, fields, schema.as_ref())
+                        {
+                            self.module.objects.push(Object {
+                                name: name.text.clone(),
+                                ty: id,
+                                fields,
+                            });
+                        }
+                    }
+                }
             }
         }
         self.formal_level(syntax);
@@ -416,8 +610,25 @@ impl Elaborator {
             };
             let cuts = session.cuts;
             session.stack.push(path.clone());
-            let module = check_module(&source, &path, level, loader, session).module;
+            let imported = check_module(&source, &path, level, loader, session);
             session.stack.pop();
+            if let Some(error) = imported
+                .diagnostics
+                .iter()
+                .find(|d| d.severity == crate::core::Severity::Error)
+            {
+                self.error(
+                    "LEN-IMPORT-009",
+                    import.pos,
+                    format!(
+                        "module `{path}` failed checking: {} [{}]",
+                        error.message, error.rule
+                    ),
+                );
+                self.field("module", &path);
+                return;
+            }
+            let module = imported.module;
             if session.cuts == cuts {
                 session.read.insert(path.clone(), module.clone());
             }
@@ -447,7 +658,29 @@ impl Elaborator {
             );
         }
 
+        // A selected public record can contain a type imported by its
+        // defining module. Keep schemas reachable without binding their names
+        // in the caller's scope (imports still do not re-export names).
+        for (owner, loaded) in &session.read {
+            for (name, schema) in &loaded.records {
+                self.schemas.insert(
+                    identity(owner, name),
+                    Record {
+                        fields: schema
+                            .fields
+                            .iter()
+                            .map(|(name, ty)| (name.clone(), identity_of_type(owner, ty)))
+                            .collect(),
+                    },
+                );
+            }
+        }
         let exports = exports_of(&imported);
+        for (_, bound) in &exports {
+            if let Entity::Type(Some(schema)) = &bound.entity {
+                self.schemas.insert(bound.id.clone(), schema.clone());
+            }
+        }
         match &import.binds {
             // `import a.b` binds `b`: declarations are written `b.name`, and
             // the public forms of the module's relations are usable.
@@ -573,6 +806,10 @@ impl Elaborator {
             match ty {
                 TypeRef::Named(name) => names.push(name),
                 TypeRef::Rel(args, _) => args.iter().for_each(|arg| leaves(arg, names)),
+                TypeRef::Fn(args, result, _) => {
+                    args.iter().for_each(|arg| leaves(arg, names));
+                    leaves(result, names);
+                }
             }
         }
         let mut names = Vec::new();
@@ -610,7 +847,7 @@ impl Elaborator {
 
     fn constants(&mut self, names: &[Name], ty: &Name, private: bool) {
         let id = match self.scope.lookup(&ty.text) {
-            Some((id, Entity::Type)) => Some(id.to_string()),
+            Some((id, Entity::Type(_))) => Some(id.to_string()),
             _ => None,
         };
         if id.is_none() && !self.unbound(ty) {
@@ -635,7 +872,15 @@ impl Elaborator {
     fn resolve_type(&mut self, ty: &TypeRef) -> Option<Type> {
         match ty {
             TypeRef::Named(name) => {
-                if let Some((id, Entity::Type)) = self.scope.lookup(&name.text) {
+                match name.text.as_str() {
+                    "ClaimRef" => return Some(Type::ClaimRef),
+                    "TypeRef" => return Some(Type::TypeRef),
+                    "String" => return Some(Type::String),
+                    "Integer" => return Some(Type::Integer),
+                    "Boolean" => return Some(Type::Boolean),
+                    _ => {}
+                }
+                if let Some((id, Entity::Type(_))) = self.scope.lookup(&name.text) {
                     return Some(Type::Named(id.to_string()));
                 }
                 if !self.unbound(name) {
@@ -655,6 +900,14 @@ impl Elaborator {
                     .into_iter()
                     .collect::<Option<Vec<_>>>()
                     .map(Type::Rel)
+            }
+            TypeRef::Fn(args, result, _) => {
+                let args = args
+                    .iter()
+                    .map(|a| self.resolve_type(a))
+                    .collect::<Option<Vec<_>>>();
+                let result = self.resolve_type(result);
+                Some(Type::Fn(args?, Box::new(result?)))
             }
         }
     }
@@ -702,6 +955,30 @@ impl Elaborator {
             self.relations
                 .insert(relation.name.clone(), relation.clone());
             self.module.relations.push(relation);
+        }
+    }
+
+    fn function(&mut self, name: &Name, params: &[Param], result: &TypeRef, private: bool) {
+        if !private {
+            let mut signature = params.to_vec();
+            signature.push(Param {
+                name: name.clone(),
+                ty: result.clone(),
+            });
+            self.hidden_types(&signature, "function", &name.text);
+        }
+        let params = self.params(params);
+        let result = self.resolve_type(result);
+        if let (Some(params), Some(result)) = (params, result) {
+            let function = Function {
+                name: name.text.clone(),
+                params,
+                result,
+                private,
+            };
+            if self.bind(name, Entity::Function(function.clone())) {
+                self.module.functions.push(function);
+            }
         }
     }
 
@@ -811,14 +1088,15 @@ impl Elaborator {
             self.field("claim", &name.text);
             self.field("relation", &relation);
         }
-        if self.bind(name, Entity::Claim(atom.clone())) {
-            self.module.claims.push(Claim {
-                name: name.text.clone(),
-                params: params.unwrap_or_default(),
-                atom,
-                private,
-            });
-        }
+        self.scope
+            .own
+            .insert(name.text.clone(), Entity::Claim(atom.clone()));
+        self.module.claims.push(Claim {
+            name: name.text.clone(),
+            params: params.unwrap_or_default(),
+            atom,
+            private,
+        });
     }
 
     /// Elaborates the tokens of an atom to its canonical application.
@@ -853,6 +1131,15 @@ impl Elaborator {
                 args.len()
             );
             self.error("LEN-ATOM-003", first.pos, message);
+            self.field("relation", &relation.name);
+            return None;
+        }
+        if args.iter().any(Vec::is_empty) {
+            self.error(
+                "LEN-ATOM-003",
+                first.pos,
+                "an atom argument is empty".to_string(),
+            );
             self.field("relation", &relation.name);
             return None;
         }
@@ -976,9 +1263,11 @@ impl Elaborator {
             match resolved.map(|(id, entity)| (id.to_string(), entity.clone())) {
                 Some((id, Entity::Const(ty))) => (id, Type::Named(ty)),
                 Some((id, Entity::Relation(relation))) => (id, relation.signature()),
+                Some((id, Entity::Function(function))) => (id, function.signature()),
+                Some((id, Entity::Claim(_))) => (id, Type::ClaimRef),
+                Some((id, Entity::Type(_))) => (id, Type::TypeRef),
                 Some((_, other)) => {
-                    let message =
-                        format!("`{name}` is {}, not a constant or a relation", other.kind());
+                    let message = format!("`{name}` is {}, not an L0 argument", other.kind());
                     self.error("LEN-NAME-001", first.pos, message);
                     self.field("name", &name);
                     return None;
@@ -1026,6 +1315,11 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
     match ty {
         Type::Named(name) => Type::Named(identity(path, name)),
         Type::Rel(args) => Type::Rel(args.iter().map(|a| identity_of_type(path, a)).collect()),
+        Type::Fn(args, result) => Type::Fn(
+            args.iter().map(|a| identity_of_type(path, a)).collect(),
+            Box::new(identity_of_type(path, result)),
+        ),
+        Type::ClaimRef | Type::TypeRef | Type::String | Type::Integer | Type::Boolean => ty.clone(),
     }
 }
 
@@ -1044,7 +1338,18 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
     };
     for (name, private) in &module.types {
         if !private {
-            offer(name, Entity::Type);
+            let schema = module
+                .records
+                .iter()
+                .find(|(id, _)| id == name)
+                .map(|(_, schema)| Record {
+                    fields: schema
+                        .fields
+                        .iter()
+                        .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
+                        .collect(),
+                });
+            offer(name, Entity::Type(schema));
         }
     }
     for (name, ty, private) in &module.constants {
@@ -1073,6 +1378,21 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
             private: false,
         };
         offer(&relation.name, Entity::Relation(exported));
+    }
+    for function in module.functions.iter().filter(|f| !f.private) {
+        offer(
+            &function.name,
+            Entity::Function(Function {
+                name: identity(path, &function.name),
+                params: function
+                    .params
+                    .iter()
+                    .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
+                    .collect(),
+                result: identity_of_type(path, &function.result),
+                private: false,
+            }),
+        );
     }
     for claim in module.claims.iter().filter(|c| !c.private) {
         // An argument that is a parameter of the claim is not a declaration.
