@@ -1,0 +1,187 @@
+# Relations, functions and forms
+
+This card describes the language as built. Every program in it was checked
+with `len check`.
+
+A relation has one exact spelling, `member(Ben, Readers)`, and nobody talks
+that way. This card gives a relation other spellings, then separates two
+things most languages run together: a relation, which may hold of some things
+and not others, and a function, which names one result.
+
+## Writing a relation the way it is said
+
+A relation may carry **forms**: other ways of writing it, each with a name.
+
+```len
+rel member(person: Person, club: Club) {
+    form english: person belongs_to club
+    form inverse: club has person
+}
+
+fact member(Ada, Readers)
+fact Readers has Ben
+
+claim BenIsAMember {
+    Ben belongs_to Readers
+}
+```
+
+A form adds no meaning. `Readers has Ben` is the fact `member(Ben, Readers)`,
+and the claim is the claim of the previous card. A form may reorder the
+places, as `inverse` does, because it names them and does not count them.
+
+Prolog has the infix half of this in `op/3`:
+
+```prolog
+:- op(700, xfx, belongs_to).
+ben belongs_to readers.
+```
+
+The difference is what the new word is. In Prolog `belongs_to` is a new
+predicate that happens to be written between its arguments, and connecting
+it to `member/2` takes a rule. In LEN it is the same relation, so there is
+nothing to connect and nothing to keep in step.
+
+Two relations may not offer one pattern. The checker reports the second:
+
+```len
+rel acquainted(x: Person, y: Person) {
+    form english: x knows y
+}
+
+rel trusts(x: Person, y: Person) {
+    form english: x knows y
+}
+```
+
+```text
+ambiguous-form.len:13:5: error[LEN-FORM-002]: form `trusts.english` has the same pattern as `acquainted.english`
+```
+
+## A table of facts
+
+A form may also be **scoped**: some places go in a header, and each row
+fills the rest.
+
+```len
+rel member(person: Person, club: Club) {
+    form roll: members_of(club) { person }
+}
+
+fact members_of(Writers) {
+    Ada
+    Cy
+}
+```
+
+That block asserts two facts, `member(Ada, Writers)` and
+`member(Cy, Writers)`. Each row is checked against the type of the place it
+fills, so a club in the list of members is the same error it was before.
+
+This is how a domain gets its own notation without the compiler learning
+anything. A project that wants to write `premises_of(Proof) { … }` or
+`depends_on(Cli) { … }` declares a form.
+
+## Functions
+
+A **function** names a result:
+
+```len
+fn founder(club: Club) -> Person
+```
+
+`founder(Readers)` is a term of type `Person`. It can stand wherever a person
+can, inside a claim:
+
+```len
+claim FounderBelongs {
+    member(founder(Readers), Readers)
+}
+```
+
+A function has no body. LEN does not compute `founder(Readers)`; it lets a
+sentence mention the founder of the readers, whoever that is. Function
+application is the first thing in this book that is L1: an ontology-only
+check stops at it.
+
+```text
+club.len:29:5: error[LEN-L0-001]: function application is L1; this run is ontology-only
+```
+
+## A relation is not a function
+
+Prolog has only relations. Its `append/3` relates three lists, and that is
+why it runs in every direction. Division does not, and Prolog says so only
+when it fails at run time:
+
+```prolog
+divide(A, B, Q) :- B =\= 0, Q is A // B.
+```
+
+LEN keeps both words because they claim different things. A relation
+`divide(a, b, q)` says three numbers stand in the relation, and says nothing
+about whether a `q` exists for every `a` and `b`, or whether there is only
+one. A function `quotient(a, b)` says there is a result, every time. The link
+between them is not built in. It is a claim, and it can be wrong:
+
+```len
+type Nat
+
+rel nonzero(n: Nat)
+rel divide(a: Nat, b: Nat, result: Nat)
+fn quotient(a: Nat, b: Nat) -> Nat
+
+claim DivideTotal {
+    forall a, b: Nat { nonzero(b) implies exists q: Nat { divide(a, b, q) } }
+}
+claim QuotientDivides {
+    forall a, b: Nat { nonzero(b) implies divide(a, b, quotient(a, b)) }
+}
+```
+
+`DivideTotal` is the sentence a Prolog mode declaration only hints at.
+`QuotientDivides` says the function computes the relation.
+[[/book/02-verification-by-design/specifying-a-program|Specifying a program]]
+returns to this pair, where a relation is a specification and a function is
+the program that is supposed to meet it.
+
+## Relations about relations
+
+A place of a relation may hold a relation, a function or a claim, and its
+type says which:
+
+```len
+type Seq
+
+rel sorts(input: Seq, output: Seq)
+fn sort(input: Seq) -> Seq
+
+rel total(r: Rel(Seq, Seq))
+rel realizes(f: Fn(Seq) -> Seq, r: Rel(Seq, Seq))
+
+claim SortExists { total(sorts) }
+claim SortCorrect { realizes(sort, sorts) }
+
+rel doubted(c: ClaimRef)
+fact doubted(SortCorrect)
+```
+
+`total(sorts)` passes the relation itself, the way Prolog's `call/N` and
+`maplist/3` pass a predicate. Unlike Prolog, the place is typed:
+`Rel(Seq, Seq)` accepts a relation over two sequences and nothing else, and
+`ClaimRef` accepts the name of a declared claim. All of this is L0. The fact
+`doubted(SortCorrect)` is a plain statement about a sentence, and
+[[/book/03-advanced-reasoning/knowledge-as-vocabulary|Knowledge as vocabulary]]
+is built from statements of that kind.
+
+## What we have
+
+| Word | Says |
+| --- | --- |
+| `form` | the relation may also be written like this |
+| a scoped form | fix some places in a header, and list the rest as rows |
+| `fn` | there is a result of this type for arguments of these types |
+| `Rel(…)`, `Fn(…) -> …` | this place holds a relation, or a function |
+| `ClaimRef` | this place holds a claim, by name |
+
+Next: [[modules|splitting an ontology over files]].

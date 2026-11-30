@@ -1,44 +1,73 @@
 # 3. Advanced reasoning
 
-This chapter describes the design. One part of it is built: `len apply`
-writes a record for each claim, and a changed input lists the run again.
+This chapter describes vocabulary that is built and checked, one policy that
+is derived by `len apply`, and a knowledge base that is design. Each part
+says which.
 
-The first two chapters treat a LEN program as a file. In use, LEN works
-inside a knowledge base, and most of what makes it useful happens there.
+The first two chapters asked questions about families, crates, intervals and
+programs. This one asks about the answers. What does a passing test say about
+a general claim? When a proof is checked in one logic, what follows in
+another? What happens to a conclusion when two measurements disagree?
 
-## The parts
+Those are questions about knowledge, and the usual way to handle them is to
+build the answers into a tool: a test runner that prints green, a prover
+that prints `Qed`. LEN does the opposite. It builds in nothing, and gives
+the words to say it.
+
+## No new language
+
+A reader who has finished the first chapter knows all the syntax this
+chapter uses. Contexts, interpretations, evidence, witnesses, judgments and
+truth values are types and relations of three library modules, written in
+LEN at L0:
+
+| Module | Declares |
+| --- | --- |
+| `std.knowledge` | contexts, logics, representations, artifacts, methods, models, and relations such as `entails`, `faithful`, `conforms` and `depends_on` |
+| `std.knowledge.inquiry` | evidence, witnesses, judgments, and relations such as `supports`, `opposes`, `establishes` and `supersedes` |
+| `std.knowledge.truth` | truth domains, their values, and mappings between them |
+
+Prolog programmers will recognise the move. It is the meta-interpreter:
+statements held as data, with a predicate such as `holds/2` over them, so
+that the program can reason about its own clauses. RDF calls it reification.
+LEN's version is typed. A place of type `ClaimRef` holds a declared claim
+and nothing else, so a statement about a statement is checked like any
+other.
+
+## The sections
+
+- [[knowledge-as-vocabulary|Knowledge as vocabulary]]. What can be said
+  about a claim: what it means in a context, what speaks for it, what was
+  judged, and what a result may be carried over to. Checked today; one
+  policy runs.
+
+## LEN in a knowledge base
+
+This part is design. One piece of it is built: `len apply` writes a record
+for each goal, and a changed input lists the run again.
+
+A LEN program has so far been a folder of files. In use, LEN works inside a
+knowledge base.
 
 | Part | What it does |
 | --- | --- |
-| A HyperMarkdown vault | holds the cards: the documents the knowledge is written in, and the links between them |
+| A HyperMarkDown vault | holds the cards the knowledge is written in, and the links between them |
 | LEN | states claims about what the cards describe, has the work done, and writes each result into a record beside its card |
-| HQL | reads the vault: the cards, their metadata and the records LEN wrote |
-| Extensions | bring in the reasoners that settle an obligation |
+| HQL | reads the vault: the cards, their frontmatter and the records LEN wrote |
+| Extensions | implement vocabulary natively, and bring in the reasoners that settle a goal |
 
 LEN and HQL do not overlap. HQL reads the knowledge base and reasons about
-nothing. LEN produces and maintains what HQL reads. Much of the integration
-with HyperMarkdown is done by HQL: finding cards, following links, building
-the tables a report needs.
-
-## Reasoners and judges
-
-A backend is anything that can settle an obligation. A Horn evaluator is
-one, and it is built in. A prover for first-order logic is another. So are a
-proof assistant, a test runner for a programming language, a statistical
-model, and a person who reads the evidence and judges.
-
-Each enters the same way: it is named in the project's configuration, a goal
-asks for work in a context, and the plan shows which backend would do it. A
-result from a person is recorded like any other, with who judged and on what.
+nothing. LEN produces and maintains what HQL reads.
 
 ## The life of a result
 
-| Stage | What happens |
-| --- | --- |
-| Recorded | the outcome, the artifact and a digest of every input are written beside the card |
-| Relied on | later work takes the result as a premise |
-| Stale | an input changed, so the record's stamp no longer matches |
-| Revised | the work is listed again, and what relied on the old result is listed with it |
+| Stage | What happens | State |
+| --- | --- | --- |
+| Recorded | the outcome, the artifact and a digest of every input are written | built |
+| Stale | an input changed, so the stamp no longer matches, and the run is listed again | built |
+| Drifted | the record was edited by hand; LEN stops and asks for a person | built |
+| Judged | a result becomes a `Judgment`, an object later claims can be about | design |
+| Relied on | later work takes a judgment as a premise, and is listed again when it is revised | design |
 
 A knowledge base maintained this way can answer a question a plain document
 cannot: what a statement was based on, and whether that still holds.
@@ -48,10 +77,7 @@ cannot: what a statement was based on, and whether that still holds.
 These sections are planned:
 
 - LEN in a card: `len#eval` cells, and a card as a module.
-- Records: what one holds, where it is kept, and how an edit is detected.
-- Reading results with HQL.
-- Evidence: sources, observations, and conclusions that are `true`, `false`,
-  `both` or `neither`.
-- Bringing in a reasoner: backends as extensions.
-- A person as a judge: `justify`, `review` and `challenge`.
-- Stale results, and what a change reaches.
+- Reading records with HQL.
+- Results as judgments: feeding what `apply` found back into the ontology.
+- A backend that weighs evidence, and a person as a judge.
+- Comparing the results of two resolvers over one vocabulary.

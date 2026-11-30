@@ -1,0 +1,292 @@
+# Knowledge as vocabulary
+
+This card describes the language as built. The programs are the
+[knowledge examples](https://github.com/ewiger/len/tree/main/examples/ontology/knowledge)
+and
+[knowledge-transfer.len](https://github.com/ewiger/len/blob/main/examples/formal/knowledge-transfer.len)
+of the repository. All but the last are L0 and pass
+`len check --ontology-only`. Their claims are open: checking an ontology
+proves nothing in it. The last is derived by `len apply`, and its output is
+what the command printed.
+
+The previous chapter ended with three results about one sorting routine that
+are not the same kind of result: a proof in Lean, a build in Rust, a test
+that passed. A report would line them up as three green ticks. This card
+shows what LEN lets you say instead.
+
+## One claim, two meanings
+
+Start with the claim that sorting is possible:
+
+```len
+module ontology.knowledge.sorting
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+type Seq
+rel sorts(input: Seq, output: Seq)
+fn sort(input: Seq) -> Seq
+rel total(r: Rel(Seq, Seq))
+rel realizes(f: Fn(Seq) -> Seq, r: Rel(Seq, Seq))
+
+claim SortExists { total(sorts) }
+claim SortCorrect { realizes(sort, sorts) }
+```
+
+A classical logician and a constructive one read `SortExists` differently.
+For the first it says that no input lacks a sorted output. For the second it
+says there is a method that produces one. The second is stronger, and a
+proof of it contains a program. LEN records the two readings as two
+**interpretations** of one claim, each in its **context**:
+
+```len
+const Classical, Constructive, Computational, TranslationReview: k.Context
+const FOL, DependentTypes: k.Logic
+const RustLanguage: k.Language
+const ClassicalExistence, ConstructiveExistence: k.Interpretation
+const ClassicalFormula, DependentPair: k.Representation
+
+fact k.uses_logic(Classical, FOL)
+fact k.uses_logic(Constructive, DependentTypes)
+fact k.uses_language(Computational, RustLanguage)
+fact k.interprets(ClassicalExistence, SortExists, Classical)
+fact k.interprets(ConstructiveExistence, SortExists, Constructive)
+fact k.represented_by(ClassicalExistence, ClassicalFormula)
+fact k.represented_by(ConstructiveExistence, DependentPair)
+```
+
+Nothing here is new syntax. `k.interprets` is a relation with three places,
+and its second place has the type `ClaimRef`, so `SortExists` is passed by
+name, as a relation was passed to `total`. These are facts in the plain
+sense of the first chapter: the author asserts that these interpretations
+exist and what they are of.
+
+## A candidate is not a proof
+
+Now the part every tool gets wrong by being helpful.
+
+```len
+const ConstructiveWitness: q.Witness
+const ProofArtifact: k.Artifact
+
+fact q.candidate_for(ConstructiveWitness, ConstructiveExistence)
+fact q.witness_artifact(ConstructiveWitness, ProofArtifact)
+
+claim ConstructiveFaithful { k.faithful(ConstructiveExistence, SortExists, Constructive) }
+claim ProofChecks { q.establishes(ConstructiveWitness, ConstructiveExistence, Constructive) }
+claim ConstructiveImpliesExistence { k.entails(ProofChecks, SortExists, TranslationReview) }
+
+fact k.depends_on(ConstructiveImpliesExistence, ConstructiveFaithful)
+fact k.depends_on(ConstructiveImpliesExistence, ProofChecks)
+```
+
+Look at which lines are facts and which are claims. That a proof file
+exists, and that it is put forward as a witness for the constructive
+reading, are facts. That the witness *establishes* that reading is a claim.
+That the reading is *faithful* to what `SortExists` was meant to say is a
+second claim. That the two together give `SortExists` is a third, and the
+last two lines say it depends on the others.
+
+This is the chain the previous chapter kept pointing at. "Lean accepted the
+proof" licenses the conclusion "sorting is possible" only through a claim
+that the Lean statement means what the claim means. In most projects that
+step is taken by a person nodding. Here it has a name,
+`ConstructiveFaithful`, and it can be open while everything around it is
+settled.
+
+## Evidence
+
+A test is not a witness. It does not establish an interpretation; it
+speaks for a claim, in a context, and something else may speak against:
+
+```len
+const Cases: q.Evidence
+claim CasesSupportCorrectness { q.supports(Cases, SortCorrect, Computational) }
+```
+
+The science example has both directions, and time. An excerpt:
+
+```len
+const ThermometerA, ThermometerB: q.Evidence
+const Earlier, Revised: q.Judgment
+const Supported, Contested: q.Status
+
+claim ModelAdequate { k.models(LumpedTemperature, Cooling, Laboratory) }
+
+fact q.supports(ThermometerA, ModelAdequate, Laboratory)
+fact q.opposes(ThermometerB, ModelAdequate, Laboratory)
+fact q.concerns(Earlier, ModelAdequate)
+fact q.justified_by(Earlier, ThermometerA)
+fact q.has_status(Earlier, Supported)
+fact q.concerns(Revised, ModelAdequate)
+fact q.justified_by(Revised, ThermometerB)
+fact q.has_status(Revised, Contested)
+fact q.supersedes(Revised, Earlier)
+```
+
+A model of cooling was judged adequate on one thermometer's readings. A
+second campaign disagreed, and a second **judgment** superseded the first.
+Both judgments are in the ontology. The earlier one is not deleted and not
+false: it was made, on that evidence, and it has been superseded. A
+knowledge base that can only hold the current answer cannot say this, and
+this is most of what a laboratory notebook is for.
+
+## More than two truth values
+
+The first chapter refused to turn "not derived" into "false". Here is the
+same refusal as vocabulary:
+
+```len
+import std.knowledge.truth as t
+
+const OpenWorld, ClosedDataset: k.Context
+const BooleanDomain, InformationStates: t.TruthDomain
+const True, False, Neither, Both: t.TruthValue
+
+fact t.truth_domain(OpenWorld, InformationStates)
+fact t.truth_domain(ClosedDataset, BooleanDomain)
+fact t.belongs(True, BooleanDomain)
+fact t.belongs(False, BooleanDomain)
+fact t.belongs(Neither, InformationStates)
+fact t.belongs(Both, InformationStates)
+```
+
+A proof lives in a context with two values. A body of evidence does not.
+Evidence can be missing, and it can conflict, so its context needs two more:
+*neither*, when nothing speaks either way, and *both*, when something
+speaks each way. This is Belnap's four-valued logic, which was designed for
+exactly this: a database that is told things by sources that may disagree.
+
+Prolog's negation as failure is, in these terms, a mapping from one domain
+to the other that sends *neither* to *false*. The example declares a mapping
+between its two contexts, and its comment records that it leaves that arrow
+out:
+
+```len
+const Export: t.TruthMapping
+fact t.mapping_source(Export, OpenWorld)
+fact t.mapping_target(Export, ClosedDataset)
+// No map from Neither/Both to False: absence and conflict are not falsity.
+```
+
+A project that wants the closed world can have it. It has to declare the
+arrow, and then the assumption is a fact with an author.
+
+## A policy that runs
+
+Everything above is description. The descriptions are data, and data can be
+reasoned over with the tools of the first chapter. Here is the faithfulness
+argument as a rule, small enough to read whole:
+
+```len
+module formal.knowledge_transfer
+import std.knowledge as k
+import std.resolution as r
+
+type Witness
+type Interpretation
+type SemanticContext
+const Proof: Witness
+const Meaning: Interpretation
+const Classical: SemanticContext
+
+rel proposition(i: Interpretation)
+rel checked(w: Witness, i: Interpretation)
+rel faithful(i: Interpretation, c: ClaimRef, ctx: SemanticContext)
+rel licensed(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext)
+
+claim Target { proposition(Meaning) }
+claim Transfer { licensed(Proof, Meaning, Target, Classical) }
+
+fact checked(Proof, Meaning)
+fact faithful(Meaning, Target, Classical)
+
+claim TransferPolicy {
+    forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext {
+        checked(w, i) and faithful(i, c, ctx) implies licensed(w, i, c, ctx)
+    }
+}
+```
+
+The policy says a witness licenses a claim in a context when it was checked
+against an interpretation *and* that interpretation is faithful to the
+claim there. A variable of the rule ranges over claims: `c: ClaimRef`. This
+is Prolog's meta-interpreter with types on it.
+
+A `horn` resolver that takes both relations as premises and assumes the
+policy answers the goal:
+
+```len
+decl Horn: r.Backend { name: "horn" }
+decl Review: k.Context { description: "Explicit transfer policy" }
+decl Policy: r.Resolver { backend: Horn context: Review }
+fact r.premises(Policy, checked)
+fact r.premises(Policy, faithful)
+fact r.assumes(Policy, TransferPolicy)
+fact r.handles(Policy, licensed)
+goal TransferReview { Transfer }
+```
+
+```text
+  > resolve TransferReview in Policy   backend horn   satisfied: proved in 1 clause step
+```
+
+Delete the line `fact faithful(Meaning, Target, Classical)` and apply
+again:
+
+```text
+  > resolve TransferReview in Policy   backend horn   unsatisfied: not derived; the least model has 1 atoms
+```
+
+A checked proof alone licenses nothing. The step a person usually takes by
+nodding is now a premise, and without it the conclusion does not come out.
+
+This is a finite policy over named objects. It shows that such a rule can be
+stated, selected and run. It does not show that any particular
+formalization is faithful, which no engine can.
+
+## Objects from configuration
+
+Contexts and resources often belong to a project's setup more than to its
+ontology: which file holds the proof, which compiler is in use. A `decl` can
+be written inline, as the resolvers were:
+
+```len
+decl Classical: k.Context { description: "classical review" }
+decl ProofSource: k.Resource { uri: "fixtures/Sort.lean" format: "lean" }
+```
+
+Or the same objects can be supplied by `.len/config.toml`, under the name
+of the module that owns them:
+
+```toml
+[objects."ontology.knowledge.configured.Classical"]
+type = "k.Context"
+value = { description = "classical review" }
+
+[objects."ontology.knowledge.configured.ProofSource"]
+type = "k.Resource"
+value = { uri = "fixtures/Sort.lean", format = "lean" }
+```
+
+Terraform users will see variables and a `.tfvars` file. The ontology says
+what kinds of object it needs, and each checkout says which ones it has.
+The two spellings produce the same inputs and the same results.
+
+## What this buys, and what it does not
+
+The vocabulary can describe a method, a proof's validity, a truth value or
+an implementation. Describing them decides none of them. No fact in this
+card was verified by LEN, and no claim in it was settled, except the one
+policy `horn` derived.
+
+What the vocabulary buys is that the gaps have names. "The proof was
+checked", "the formal statement means what we meant", "the tests support
+it" and "therefore it is correct" are four sentences, and a knowledge base
+written this way can show which of the four is still open.
+
+Two things are not built. A record written by `apply` is not yet a
+`Judgment` in the ontology, so results do not feed back as premises. And no
+backend weighs `supports` against `opposes`:
+[membership-inquiry.len](https://github.com/ewiger/len/blob/main/examples/formal/membership-inquiry.len)
+asks for exactly that, and its plan says no resolver is declared.

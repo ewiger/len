@@ -35,6 +35,9 @@ The language is in active development.
   code lives in extensions.
 - Records state the requested `proposition`. Historical records with `atom`
   still read.
+- **The LEN Book is rewritten for the relational grammar.** It teaches L0 and
+  L1 beside Prolog and Datalog, proves and refutes interval claims in Lean,
+  and presents the knowledge vocabulary. Every program in it was run.
 
 ## [0.1.1] — 2026-11-30
 

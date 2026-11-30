@@ -1,0 +1,309 @@
+# Intervals, proved in Lean
+
+This card describes the language as built. The programs are
+[interval.len](https://github.com/ewiger/len/blob/main/examples/mathematics/interval.len),
+[investigation.len](https://github.com/ewiger/len/blob/main/examples/mathematics/investigation.len)
+and the
+[intervals extension](https://github.com/ewiger/len/tree/main/examples/extensions/intervals)
+of the repository. The output is what `len` printed, with Lean 4.36.0 on the
+path.
+
+## The vocabulary
+
+```len
+/// Intervals of numbers and the relations between them. This module is
+/// vocabulary only: it says nothing about how intervals are implemented.
+module mathematics.interval
+
+type Number
+type Interval
+
+fn lower(i: Interval) -> Number
+fn upper(i: Interval) -> Number
+
+/// A point lies within the interval, bounds included.
+rel contains(i: Interval, x: Number)
+/// Every point of `a` lies within `b`.
+rel subset(a: Interval, b: Interval)
+rel less_equal(a: Number, b: Number)
+```
+
+There are no constants and no facts. Nobody will list the intervals. A line
+that starts `///` documents the declaration below it, and the tools show it
+again later.
+
+## Three claims
+
+```len
+/// Membership is preserved by inclusion.
+claim SubsetPreservesMembership {
+    forall a, b: Interval, x: Number {
+        subset(a, b) and contains(a, x)
+            implies contains(b, x)
+    }
+}
+
+/// Any two intervals share a point. This is false of real intervals.
+claim OverlappingIntervals {
+    forall a, b: Interval {
+        exists x: Number { contains(a, x) and contains(b, x) }
+    }
+}
+
+/// The bounds of a nonempty interval are ordered.
+claim BoundsOrdered {
+    forall i: Interval, x: Number {
+        contains(i, x) implies less_equal(lower(i), upper(i))
+    }
+}
+```
+
+The second claim is wrong, on purpose. A claim is put forward, not asserted,
+so a module may hold a false one without harm. The interesting question is
+whether anything can find out.
+
+`len check` accepts the module. So far this is a page of mathematics with
+its types checked.
+
+## The extension
+
+An extension is a folder with a manifest. This one says what each
+declaration of `mathematics.interval` is in Lean:
+
+```toml
+[extension]
+name = "intervals"
+version = "0.1.0"
+backend = "lean"
+description = "Closed intervals of natural numbers"
+sources = ["Intervals.lean"]
+
+[modules."mathematics.interval".types]
+Number = "Intervals.Number"
+Interval = "Intervals.Interval"
+
+[modules."mathematics.interval".functions]
+lower = "Intervals.Interval.lower"
+upper = "Intervals.Interval.upper"
+
+[modules."mathematics.interval".relations]
+contains = "Intervals.contains"
+subset = "Intervals.subset"
+less_equal = "Intervals.lessEqual"
+
+[proofs]
+"mathematics.interval.SubsetPreservesMembership" = { file = "proofs/SubsetPreservesMembership.lean" }
+"mathematics.interval.BoundsOrdered" = { file = "proofs/BoundsOrdered.lean" }
+"mathematics.investigation.OverlapRefuted" = { file = "proofs/OverlapRefuted.lean" }
+```
+
+The native source is ordinary Lean, and it is where the decision the
+vocabulary avoided gets made. A number is a natural number, and an interval
+is a pair of bounds:
+
+```lean
+namespace Intervals
+
+abbrev Number := Nat
+
+structure Interval where
+  lower : Number
+  upper : Number
+
+def contains (i : Interval) (x : Number) : Prop :=
+  i.lower ≤ x ∧ x ≤ i.upper
+
+def subset (a b : Interval) : Prop :=
+  b.lower ≤ a.lower ∧ a.upper ≤ b.upper
+
+def lessEqual (a b : Number) : Prop :=
+  a ≤ b
+
+end Intervals
+```
+
+A project has to allow an extension before anything reads it, in
+`.len/config.toml`:
+
+```toml
+[extensions]
+intervals = { path = "extensions/intervals" }
+```
+
+`len extensions` shows what the project allows and how much of each module
+is covered, the way a compiler checks an `impl` against its trait:
+
+```text
+intervals  0.1.0  backend lean  extensions/intervals
+  Closed intervals of natural numbers
+  sources: Intervals.lean
+  proof:   mathematics.interval.BoundsOrdered
+  proof:   mathematics.interval.SubsetPreservesMembership
+  proof:   mathematics.investigation.OverlapRefuted
+  mathematics.interval: 7 of 7 declarations bound
+    type      Number      Intervals.Number
+    type      Interval    Intervals.Interval
+    function  lower       Intervals.Interval.lower
+    function  upper       Intervals.Interval.upper
+    relation  contains    Intervals.contains
+                          // A point lies within the interval, bounds included.
+    relation  subset      Intervals.subset
+                          // Every point of `a` lies within `b`.
+    relation  less_equal  Intervals.lessEqual
+```
+
+## The investigation
+
+A third file composes the two. It is an ordinary LEN module:
+
+```len
+module mathematics.investigation
+import mathematics.interval as i
+import std.knowledge as k
+import std.resolution as r
+
+decl Lean: r.Backend { name: "lean" }
+decl Mathematical: k.Context { description: "Intervals of natural numbers, as Lean defines them" }
+decl Intervals: r.Extension { name: "intervals" }
+decl Proofs: r.Resolver { backend: Lean context: Mathematical }
+fact r.uses(Proofs, Intervals)
+fact r.handles(Proofs, i.contains)
+fact r.handles(Proofs, i.subset)
+fact r.handles(Proofs, i.less_equal)
+
+goal MembershipProof { i.SubsetPreservesMembership }
+/// A proof of the negation, not a failure to prove the claim, refutes it.
+goal OverlapRefuted { not i.OverlappingIntervals }
+goal Bounds { i.BoundsOrdered }
+```
+
+The resolver is the one from the first chapter with two changes: its backend
+is `lean`, and `r.uses` selects an extension. The context says, in words,
+which intervals these results are about.
+
+The middle goal is the one the last card promised. It does not ask whether
+`OverlappingIntervals` can be derived. It asks for `not
+OverlappingIntervals`: a proof that the claim is false.
+
+## Apply
+
+```text
+Ran:
+  > resolve MembershipProof in Proofs   backend lean   satisfied: proved in Lean, using no axioms
+                                        lean sha256:5ea404786764ff5ac6c5ad3b1c047ee731ea0aa8c6aee9d7bfeeac0b40297e11
+  > resolve OverlapRefuted in Proofs    backend lean   satisfied: proved in Lean, using no axioms
+                                        lean sha256:a4c524174a64650d1370868dbf1d66cffd0352aa1c96e48dc291d735be7b1d96
+  > resolve Bounds in Proofs            backend lean   satisfied: proved in Lean, using no axioms
+                                        lean sha256:6c1da8b10f6115d7b7f172e0c273a9f7b2e271f9782e67f943c498c8d667e1db
+
+Wrote:
+  created   len/goals/mathematics/investigation/MembershipProof.record.yaml   record goal/mathematics.investigation.MembershipProof
+  created   len/goals/mathematics/investigation/OverlapRefuted.record.yaml   record goal/mathematics.investigation.OverlapRefuted
+  created   len/goals/mathematics/investigation/Bounds.record.yaml   record goal/mathematics.investigation.Bounds
+
+Apply: 3 run, 3 written, 0 skipped, 0 failed.
+```
+
+All three are satisfied, and the second being satisfied means a claim was
+refuted. The artifact of that run is the Lean file LEN generated and Lean
+accepted:
+
+```lean
+import Intervals
+
+namespace LenGoal
+
+theorem OverlapRefuted :
+    ¬(∀ (a : Intervals.Interval) (b : Intervals.Interval), (∃ (x : Intervals.Number), ((Intervals.contains a x) ∧ (Intervals.contains b x)))) := by
+  intro h
+  obtain ⟨x, ⟨_, h1⟩, ⟨h2, _⟩⟩ := h ⟨0, 0⟩ ⟨1, 1⟩
+  exact absurd (Nat.le_trans h2 h1) (by decide)
+
+end LenGoal
+
+#print axioms LenGoal.OverlapRefuted
+
+/- Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'LenGoal.OverlapRefuted' does not depend on any axioms
+-/
+```
+
+Read it against the sources. The statement of the theorem was written by
+nobody. LEN produced it from the goal's proposition: `forall` became `∀`,
+`exists` became `∃`, `and` became `∧`, `not` became `¬`, and each name went
+through the bindings of the manifest. The three lines after `by` are the
+extension's proof, and they say what a mathematician would: take the
+intervals from 0 to 0 and from 1 to 1, and a shared point would have to be
+at most 0 and at least 1. The last lines are Lean's own report of which
+axioms the proof used, kept with the result.
+
+This is the division of labour. The author of the vocabulary wrote the
+question and never saw Lean. The author of the extension wrote the
+definitions and the proof and could not change the question.
+
+## When the proof is wrong
+
+A backend that only ever said yes would be worth little. Replace the proof
+of `BoundsOrdered` with one that does not prove it, and plan:
+
+```text
+Run:
+  > run       resolve Bounds in Proofs            backend lean
+  = 2 results current
+
+Write:
+  ~ update    len/goals/mathematics/investigation/Bounds.record.yaml   record goal/mathematics.investigation.Bounds
+              known after apply: resolve Bounds in Proofs
+  = 2 resources unchanged
+
+Plan: 1 to run, 1 to update.
+```
+
+The proof file is an input of that one goal, so that one result is stale
+and the other two stand. Applying:
+
+```text
+  > resolve Bounds in Proofs   backend lean   unsatisfied: Lean rejects the supplied proof
+```
+
+Unsatisfied, and not refuted: a bad proof of a statement says nothing about
+the statement. Now try the proof every Lean user has typed at some point,
+`sorry`:
+
+```text
+Ran:
+  ! resolve Bounds in Proofs   backend lean   no result: inconclusive: the proof uses `sorry`
+
+Wrote:
+  skipped   len/goals/mathematics/investigation/Bounds.record.yaml   record goal/mathematics.investigation.Bounds   a run it waits for left no result
+```
+
+Lean accepts `sorry`, with a warning. LEN reads the axiom report, finds the
+placeholder, and writes no record at all.
+
+Finally, remove the binding of `less_equal` from the manifest:
+
+```text
+Run:
+  > run       resolve MembershipProof in Proofs   backend lean
+  > run       resolve OverlapRefuted in Proofs    backend lean
+  x no run    resolve Bounds in Proofs            not runnable: the relation `mathematics.interval.less_equal` has no Lean binding in the extensions resolver `Proofs` uses
+  = 0 results current
+```
+
+A claim that mentions something the extension does not implement cannot be
+translated, so it is not attempted, and the plan names the missing symbol.
+
+## What was established
+
+`SubsetPreservesMembership` and `BoundsOrdered` hold, and
+`OverlappingIntervals` fails, for closed intervals of natural numbers as
+`Intervals.lean` defines them. The records say exactly that: the
+proposition, the resolver, the context, the Lean version, and the axioms.
+
+They do not say that the claims hold of intervals. A second extension could
+bind `Number` to the reals, and it would have to bring its own proofs. A
+second resolver would use it, in a second context, and the two sets of
+records would sit side by side.
+
+Next: [[specifying-a-program|the same method, pointed at programs]].

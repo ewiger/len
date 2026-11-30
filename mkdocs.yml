@@ -111,8 +111,18 @@ nav:
           - 1. The language:
               - book/01-the-language.md
               - A first ontology: book/01-the-language/a-first-ontology.md
-          - 2. Verification by design: book/02-verification-by-design.md
-          - 3. Advanced reasoning: book/03-advanced-reasoning.md
+              - Relations, functions and forms: book/01-the-language/relations-functions-and-forms.md
+              - Modules: book/01-the-language/modules.md
+              - Rules are claims: book/01-the-language/rules-are-claims.md
+              - Goals and resolvers: book/01-the-language/goals-and-resolvers.md
+              - What Horn cannot say: book/01-the-language/what-horn-cannot-say.md
+          - 2. Verification by design:
+              - book/02-verification-by-design.md
+              - Intervals, proved in Lean: book/02-verification-by-design/intervals-in-lean.md
+              - Specifying a program: book/02-verification-by-design/specifying-a-program.md
+          - 3. Advanced reasoning:
+              - book/03-advanced-reasoning.md
+              - Knowledge as vocabulary: book/03-advanced-reasoning/knowledge-as-vocabulary.md
       - Examples: https://github.com/ewiger/len/tree/main/examples
   - Status: status.md
   - Design: https://github.com/ewiger/len/tree/main/doc/proposals

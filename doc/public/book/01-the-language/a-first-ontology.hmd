@@ -1,13 +1,31 @@
 # A first ontology
 
-This chapter describes the language as built. Every program in it was checked
+This card describes the language as built. Every program in it was checked
 with `len check`, and the output shown is what the command printed.
 
 Before anything can be claimed, we have to say what we are talking about. In
-LEN that is the **ontology level**: the kinds of things there are, the
-particular things, the relations they can stand in, and which statements about
-them we assert or put forward. Nothing at this level is proved, tested or
-weighed. It is vocabulary, and a few sentences written in it.
+LEN that is the **ontology level**, L0: the kinds of things there are, the
+particular things, the relations they can stand in, and which statements
+about them we assert or put forward. Nothing at this level is proved, tested
+or weighed. It is vocabulary, and a few sentences written in it.
+
+## Where Prolog starts
+
+A Prolog program starts in the middle:
+
+```prolog
+member(ada, readers).
+```
+
+That line says Ada is a member of the readers. It also decides, without
+saying so, that there is a predicate `member` with two places, that `ada` and
+`readers` are things, and that the first place holds a person. None of that
+is written down, so none of it can be checked. `member(readers, ada).` is as
+good a line as the first, and `membre(ada, readers).` quietly starts a second
+predicate.
+
+LEN makes the same statement in the same shape. It asks for the part Prolog
+left out first.
 
 ## A module, types and constants
 
@@ -32,28 +50,38 @@ const Ada, Ben: Person
 const Readers: Club
 ```
 
+A Prolog reader should stop here for a moment. In Prolog a capital letter
+makes a variable: `Ada` would stand for anything. In LEN a name is whatever
+it was declared to be, and `Ada` is one person. There are no variables at
+this level at all. They arrive with `forall`, in
+[[rules-are-claims|Rules are claims]], and each is introduced by name.
+
 ## A relation
 
-A **relation** says how things can be connected. It names its places and gives
-each a type:
+A **relation** says how things can be connected. It names its places and
+gives each a type:
 
 ```len
 rel member(person: Person, club: Club)
 ```
 
 `member` does not say who is a member of what. It says that membership is
-something a person and a club can have between them.
+something a person and a club can have between them. Datalog systems that
+check their programs ask for the same line, written `.decl member(person:
+Person, club: Club)` in Soufflé, and a SQL reader will recognise a table
+with two typed columns and no rows.
 
 ## A fact and a claim
 
-A **fact** is a statement we assert:
+A **fact** is a statement we assert. It is the Prolog line, and the row of
+the table:
 
 ```len
 fact member(Ada, Readers)
 ```
 
-A **claim** is a statement we put forward, with a name, so that later work can
-be about it:
+A **claim** is a statement we put forward, with a name, so that later work
+can be about it:
 
 ```len
 claim BenIsAMember {
@@ -61,9 +89,11 @@ claim BenIsAMember {
 }
 ```
 
-The difference is the point of the language. A fact is taken as given. A claim
-is open: nothing has settled it, and the later parts of this book are about
-what could.
+Prolog has no word for this. Whatever is in the file is in force. A claim is
+in the file and is not in force: it is open, nothing has settled it, and no
+reasoning may use it unless a resolver says it assumes it. The name is what
+lets the rest of the language talk about the sentence. A goal can ask for
+it, a record can report on it, and another claim can be about it.
 
 ## Checking
 
@@ -76,8 +106,9 @@ len check club.len
 The command prints nothing and exits with 0. It has read the file, resolved
 every name and checked every type.
 
-Now make two mistakes. Swap the places of a fact, and name a club that was
-never declared:
+Now make the mistakes Prolog would have accepted. Swap the places of a fact,
+name a club that was never declared, misspell the relation, and write a
+capital `X` in the hope that it is a variable:
 
 ```len
 module wrong
@@ -92,50 +123,34 @@ rel member(person: Person, club: Club)
 
 fact member(Readers, Ada)
 fact member(Ada, Writers)
+fact membre(Ada, Readers)
+fact member(X, Readers)
 ```
 
 ```text
 wrong.len:11:13: error[LEN-TYPE-001]: `Readers` is of type `Club`, expected `Person`
 wrong.len:11:22: error[LEN-TYPE-001]: `Ada` is of type `Person`, expected `Club`
 wrong.len:12:18: error[LEN-NAME-001]: `Writers` is not declared
+wrong.len:13:6: error[LEN-NAME-001]: `membre` is not a relation
+wrong.len:14:13: error[LEN-NAME-001]: `X` is not declared
 ```
 
 The command exits with 1. Each line names the file, the line and the column,
 then a code that identifies the rule, then the mistake. The types did their
-work before any reasoning started: a statement that puts a club where a person
-belongs is not false, it is not a statement.
-
-## Writing a relation the way it is said
-
-`member(Ben, Readers)` is exact and reads badly. A relation may carry a
-**form**: a second way of writing it, with a word between its places.
-
-```len
-rel member(person: Person, club: Club) {
-    form english: person belongs_to club
-}
-
-claim BenIsAMember {
-    Ben belongs_to Readers
-}
-```
-
-A form adds no meaning. The claim above is the same claim as before, and
-`len check` reads it as `member(Ben, Readers)`. A relation may have several
-forms, and the checker reports a sentence that two of them could mean.
+work before any reasoning started: a statement that puts a club where a
+person belongs is not false, it is not a statement.
 
 ## What we have
 
-| Word | Says |
-| --- | --- |
-| `module` | this file is this module |
-| `type` | there is this kind of thing |
-| `const` | there is this thing, of this type |
-| `rel` | things of these types can be connected this way |
-| `form` | the relation may also be written like this |
-| `fact` | this statement is asserted |
-| `claim` | this statement is put forward, under a name |
+| Word | Says | In Prolog |
+| --- | --- | --- |
+| `module` | this file is this module | `:- module(club, …).` |
+| `type` | there is this kind of thing | nothing |
+| `const` | there is this thing, of this type | an atom, on first use |
+| `rel` | things of these types can be connected this way | a predicate, on first use |
+| `fact` | this statement is asserted | `member(ada, readers).` |
+| `claim` | this statement is put forward, under a name | nothing |
 
-So far a claim is only a named sentence. The rest of this chapter gives it a
-meaning, in a logic or in a programming language, and asks for the work that
-would settle it.
+So far a claim is only a named sentence. Next:
+[[relations-functions-and-forms|other ways to write a relation]], and the
+difference between a relation and a function.

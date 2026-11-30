@@ -1,102 +1,71 @@
 # 2. Verification by design
 
-This chapter describes the design. The program below is checked by
-`len check` and planned by `len plan` today; nothing yet proves it or runs
-its tests.
+This chapter describes what is built for Lean and what is stated for
+programs. The interval claims are proved by `len apply` today. The program
+examples are checked and planned, and wait for extensions that do not exist
+yet. Each card says which at its head.
 
-Some requirements cannot be seen in one run of a program. That an order is
-placed once, however many times the request arrives, is a statement about
-every pair of requests, including two that arrive at the same moment. A test
-can show a case where it holds. Only an argument shows that it always does.
+Some requirements cannot be seen in one run of a program. That a sort
+returns its input in order is a statement about every input. That an order
+is never shipped before it is paid is a statement about every path through
+the code. A test shows a case where the requirement holds. Only an argument
+shows that it always does.
 
-Verification by design means the requirement is written down first, as a
-claim, and the design is then made to answer it in two ways:
+Verification by design means the requirement is written first, as a claim,
+in a vocabulary that says nothing about how anything is built. The design
+then has to answer it.
 
-- by a **proof**, in a logic, that the rule the design follows implies the
-  requirement;
-- by a **program with its tests**, in a programming language, as evidence
-  that the code follows the rule.
+## The vocabulary is an interface
 
-Neither replaces the other. The proof is about the rule and says nothing
-about the code. The tests are about the code and cover only the cases they
-run.
+In the first chapter the question of what a relation *is* never came up.
+`parent` was whatever the facts said. That stops working as soon as the
+things are numbers, lists or the states of a program, which nobody
+enumerates.
 
-## The running example: an order placed once
+LEN's answer has two parts, and they are kept in different places.
 
-A client sends a request to place an order. The network may deliver it
-twice, or the client may retry. Each request carries an **idempotency key**,
-and the requirement is that requests with one key create one order.
+| Part | Lives in | Says | Like |
+| --- | --- | --- | --- |
+| The vocabulary and its claims | a LEN module | what there is to talk about, and what is claimed | a Rust trait, an ML signature, a C header |
+| An implementation | an **extension** | what each declaration is, natively | the `impl`, the structure, the `.c` file |
 
-The ontology says what there is. The claim says what is required:
+A Prolog reader knows a weak form of this as the foreign predicate: a name
+the program uses, whose definition is in C. The difference is in the claims.
+An extension implements types, relations and functions. It never implements
+a claim. A claim is translated through the extension's bindings into a
+proposition of the native language, and then it has to be proved there.
 
-```len
-module orders
+That gives the method its shape:
 
-type Request
-type Key
-type Order
+1. Write the vocabulary: `type`, `rel`, `fn`.
+2. Write the requirements as claims over it.
+3. Bind the vocabulary to an implementation, in an extension.
+4. Ask. A goal names a claim, a resolver names a backend and an extension,
+   and the backend checks a proof of the translated proposition.
 
-rel carries(request: Request, key: Key)
-rel creates(request: Request, order: Order)
-rel same_order(a: Order, b: Order)
+Steps 1 and 2 can be finished, reviewed and argued over before step 3
+starts. That is the *by design* in the title.
 
-// Requests that carry one key create one order.
-rel idempotent(r: Rel(Request, Order))
+## What a proof is worth
 
-claim PlacedOnce {
-    idempotent(creates)
-}
-```
+A result of this chapter is stronger than a result of the last, and it is
+still about something in particular. Lean checks that a proposition holds
+*of the definitions the extension gave*. Whether those definitions are what
+the vocabulary's author had in mind is a different question, and LEN does
+not answer it. It can state it, as a claim about faithfulness, and
+[[/book/03-advanced-reasoning/knowledge-as-vocabulary|the last chapter]]
+shows how.
 
-A context in first-order logic says what the claim means, and a goal asks
-for the proof:
+So two implementations of one vocabulary are two contexts, and a claim may
+be proved in one and refuted in the other. Intervals of natural numbers and
+intervals of reals agree on much and not on everything.
 
-```len
-context Spec {
-    logic: fol
-    use Request, Key, Order, carries, creates, same_order
-}
+## The sections
 
-formal PlacedOnce in Spec {
-    forall a, b: Request, k: Key, x, y: Order {
-        (carries(a, k) and carries(b, k) and creates(a, x) and creates(b, y))
-        implies same_order(x, y)
-    }
-}
-
-goal OrdersPlacedOnce {
-    prove PlacedOnce in Spec
-}
-```
-
-`len check` accepts the program. `len plan` lists the proof, and says
-plainly that nothing can run it yet:
-
-```text
-Run:
-  x no run    prove PlacedOnce in Spec   not runnable: no backend for logic `fol`
-  = 0 results current
-
-Write:
-  = 0 resources unchanged
-
-Plan: 0 to run, 1 not runnable, nothing to write.
-```
-
-## Where the chapter goes
-
-These sections are planned:
-
-- The rule the design follows: a key is stored with its order, and the store
-  refuses a second order for a stored key. Stated as assumptions of the
-  context.
-- The proof that the rule implies `PlacedOnce`.
-- The same claim in a programming language: the signature of the function
-  that places an order, and tests that send one request twice and two
-  requests at once.
-- What the tests are worth: evidence for the claim, and one failing case as
-  evidence against it.
-- Concurrency: why two requests at the same moment are the case a test is
-  least able to cover, and what the proof assumes about the store.
-- A second example: an order is never shipped before it is paid, where the
-  types of the program carry the claim.
+- [[intervals-in-lean|Intervals, proved in Lean]]. A vocabulary of
+  intervals, an extension that implements it, two claims proved and one
+  refuted. Built.
+- [[specifying-a-program|Specifying a program]]. Sorting as a relation and a
+  function, division, and an order that is paid before it is shipped. The
+  requirements are stated and checked; the extensions that would answer them
+  are design.

@@ -1,0 +1,166 @@
+# What Horn cannot say
+
+This card describes the language as built. The program is
+[crate-layering.len](https://github.com/ewiger/len/blob/main/examples/formal/crate-layering.len)
+from the repository, and the output is what `len` printed.
+
+The family tree is the example everybody starts with. This one is closer to
+work: the layers of a program, and the rule that a lower layer never depends
+on a higher one. It is the first requirement in this book that a derivation
+cannot settle, and the reason is the most useful thing Datalog has to teach.
+
+## Layers
+
+A compiler is built in layers. The syntax knows nothing of the rest, the
+core builds on the syntax, and the command line sits on top:
+
+```len
+module formal.crate_layering
+import std.knowledge as k
+import std.resolution as r
+
+type Crate
+const Syntax, Core, Elaborator, Cli: Crate
+
+rel depends_on(a: Crate, b: Crate)
+rel reaches(a: Crate, b: Crate)
+
+fact depends_on(Core, Syntax)
+fact depends_on(Elaborator, Syntax)
+fact depends_on(Elaborator, Core)
+fact depends_on(Cli, Syntax)
+fact depends_on(Cli, Core)
+fact depends_on(Cli, Elaborator)
+
+claim Direct {
+    forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }
+}
+claim Through {
+    forall a, b, c: Crate { depends_on(a, b) and reaches(b, c) implies reaches(a, c) }
+}
+```
+
+`reaches` is ancestry again, under another name: the transitive closure of
+a graph. A SQL reader would write it `WITH RECURSIVE`. Three things are worth
+knowing about the layers, and each is a claim:
+
+```len
+claim CliReachesSyntax { reaches(Cli, Syntax) }
+claim CoreIndependentOfCli { not reaches(Core, Cli) }
+claim NoDependencyCycle {
+    forall c: Crate { not reaches(c, c) }
+}
+```
+
+One resolver, and a goal for each. A claim's name stands for its
+proposition, so a goal can simply name the claim:
+
+```len
+decl Horn: r.Backend { name: "horn" }
+decl Workspace: k.Context { description: "Declared crate dependencies" }
+decl Layers: r.Resolver { backend: Horn context: Workspace }
+fact r.premises(Layers, depends_on)
+fact r.assumes(Layers, Direct)
+fact r.assumes(Layers, Through)
+fact r.handles(Layers, reaches)
+
+goal Reachable { CliReachesSyntax }
+goal Independent { CoreIndependentOfCli }
+goal Acyclic { NoDependencyCycle }
+```
+
+## The plan refuses two of them
+
+```text
+Run:
+  > run       resolve Reachable in Layers     backend horn
+  x no run    resolve Independent in Layers   not runnable: `horn` answers a conjunction of ground atoms, and goal `Independent` requests `not reaches(Core, Cli)`
+  x no run    resolve Acyclic in Layers       not runnable: `horn` answers a conjunction of ground atoms, and goal `Acyclic` requests `forall c: Crate { not reaches(c, c) }`
+  = 0 results current
+```
+
+`Reachable` runs and is satisfied in one clause step. The other two are the
+ones an architect cares about, and `horn` will not attempt them.
+
+## What Prolog would have said
+
+Prolog answers at once:
+
+```prolog
+?- \+ reaches(core, cli).
+true.
+```
+
+`\+` is negation as failure. It tries to prove `reaches(core, cli)`, fails,
+and reports the failure as the truth of the negation. Datalog does the same
+with more care, by stratifying its rules so that a negated relation is
+complete before it is consulted. Both rest on the **closed world
+assumption**: the facts in the file are all the facts there are, so what
+cannot be derived is false.
+
+That assumption is sometimes exactly right. It is also invisible. Nothing in
+a Prolog file says it is being made, and so nothing notices when it stops
+being true. Suppose someone adds a dependency to a manifest and forgets to
+add the fact. The program still proves that `Core` is independent of `Cli`.
+It proves it *because* the fact is missing. A closed world turns every
+omission into a confident negative, and omissions are the commonest fault a
+knowledge base has.
+
+## What LEN says instead
+
+`horn` keeps to what a derivation shows. For a positive goal it returns one
+of two outcomes, and neither is "false":
+
+| Outcome | Means |
+| --- | --- |
+| `satisfied` | the atom is in the least model, and here is its derivation |
+| `unsatisfied` | the atom is not in the least model, and here is the model |
+
+"Not derived" is a statement about a resolver and its premises. It becomes
+"false" only with a further premise, that the premises are complete, and
+that premise is a claim like any other. Somebody has to state it and
+somebody has to assume it.
+
+A goal with `not` in it asks for something stronger than a failure. It asks
+for a **refutation**: a proof of the negation, from premises, by an engine
+that can produce one. So the plan says the honest thing. This resolver
+cannot answer the question, and the question remains open, with a name and
+a place in the plan, until a resolver that can is given it.
+
+For this example that means two things, one of them built. A backend that
+proves negations exists: Lean, in
+[[/book/02-verification-by-design/intervals-in-lean|the next chapter]],
+proves that a claim about intervals is false. A backend that takes a stated
+closure of `depends_on` and answers `Independent` by search does not exist
+yet.
+
+## The outcomes
+
+That completes the set. A goal ends a plan or an apply in one of four
+states:
+
+| State | Seen in | Means |
+| --- | --- | --- |
+| satisfied | `apply` | the backend established the proposition, and kept the proof |
+| unsatisfied | `apply` | the backend ran and did not establish it, and kept what it found |
+| not runnable | `plan` | no resolver, no such backend, a missing extension, or a proposition outside what the backend answers |
+| no result | `apply` | the run was inconclusive, and no record is written |
+
+Only the first is a yes, and none of them is a no. A no is a `satisfied`
+goal whose proposition begins with `not`.
+
+## Where the chapter leaves us
+
+The language is all here. L0 declares kinds, things, relations and
+functions, asserts facts and puts claims forward. L1 writes relations as
+they are said, builds propositions from them, and requests them as goals. A
+library module, written in LEN, says who attempts a goal and from what. The
+commands plan, apply and record.
+
+What is missing is strength. `horn` derives ground atoms, and the claims
+people care about are mostly universal, negative, or about values and
+programs. The next chapter brings in a backend that can prove them, and with
+it the question this chapter kept postponing: what the vocabulary actually
+*is*.
+
+Next: [[/book/02-verification-by-design/index|Verification by design]].
