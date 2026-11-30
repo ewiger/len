@@ -12,7 +12,7 @@
 //
 // examples/formal/contexts.len introduces the words used here. Three are new
 // and specified nowhere yet: the context field `code`, the truth value set
-// `inhabited`, and the verb `implement`.
+// `witnessed`, and the verb `implement`.
 
 // ---------------------------------------------------------------- ontology
 // What sorting is about. Nothing here mentions a programming language.
@@ -61,11 +61,12 @@ formal SortExists in Spec {
 // a type: `forall` a function, `exists` a pair of a value and a proof about
 // it. A result here is never "true". It is a term of the type: a function
 // that takes any `i` and returns an `o` together with the proof that `o`
-// sorts `i`. Having such a term is what `inhabited` means.
+// sorts `i`. A statement with such a term, checked, is `witnessed`. One
+// without is open, and never "false".
 
 context Types {
     logic: type_theory
-    truth: inhabited
+    truth: witnessed
     use Seq, sorted, permutation, sorts
 }
 
@@ -85,7 +86,7 @@ formal SortExists in Types {
 
 context Impl {
     code: rust
-    truth: inhabited
+    truth: witnessed
     toolchain: "1.98"
     crates: std
     use Seq, sorts, Shuffled, Ordered

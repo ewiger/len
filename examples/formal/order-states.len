@@ -4,7 +4,7 @@
 //
 // The rule: an order is never shipped before it is paid.
 //
-// The words `code`, `inhabited` and `implement` are introduced in
+// The words `code`, `witnessed` and `implement` are introduced in
 // examples/formal/sorting-program.len and are specified nowhere yet.
 
 // ---------------------------------------------------------------- ontology
@@ -27,7 +27,7 @@ claim PaidBeforeShipped {
 
 context Impl {
     code: rust
-    truth: inhabited
+    truth: witnessed
     toolchain: "1.98"
     crates: std
     surface: closed

@@ -145,8 +145,16 @@ flowchart TB
 | Word | Kind | Stands where | Meaning |
 | --- | --- | --- | --- |
 | `code` | context field | `logic` | names the programming language of everything written `in` the context |
-| `inhabited` | value of `truth` | `boolean` | a statement is established by an artifact of its type; there is no value for "false" |
+| `witnessed` | value of `truth` | `boolean` | a statement is either witnessed, by an artifact that was checked against it, or open; there is no value for "false" |
 | `implement` | verb of work | `prove` | a program of the formal's type is wanted; its result is a program artifact |
+
+The word is `witnessed` and not the type theorist's "inhabited" for a reason.
+In a general programming language every type is inhabited, by a function that
+never returns, so the word would say nothing about a code context. What a
+result records is narrower and holds in both kinds of context: this artifact
+was checked against this statement. A term witnesses a type, a body witnesses
+a signature, and a run witnesses an assertion. A refutation is not a second
+value: it is a witness of a different statement, the one `disprove` names.
 
 ### The wiring
 
@@ -185,7 +193,7 @@ what the construct means in a logic context.
   recorded as a counterexample, which satisfies `disprove` of the general
   claim.
 - A general claim supported only by runs MUST be concluded in a context that
-  weighs evidence, not in the `inhabited` context where the runs happened.
+  weighs evidence, not in the `witnessed` context where the runs happened.
 - Erasure from a type context to a code context is a translation that
   preserves and does not reflect: a term of the type gives a program of the
   signature, and a program of the signature gives no term. A result MUST NOT
@@ -217,7 +225,7 @@ were built and run, and the Lean term was checked, by hand.
 ```len
 context Types {
     logic: type_theory
-    truth: inhabited
+    truth: witnessed
     use Seq, sorted, permutation, sorts
 }
 
@@ -227,7 +235,7 @@ formal SortExists in Types {
 
 context Impl {
     code: rust
-    truth: inhabited
+    truth: witnessed
     toolchain: "1.98"
     crates: std
     use Seq, sorts, Shuffled, Ordered
@@ -298,7 +306,7 @@ program, and running it to a fixed point is the proof.
   is one more object language of a context.
 - [[LEN-0005]] names a context's language with `logic` or `foundation`, and
   defines two sets of truth values, `boolean` and `four_valued`. It has no
-  `code` field, no `inhabited`, and no rule for a context where nothing is
+  `code` field, no `witnessed`, and no rule for a context where nothing is
   ever false.
 - [[LEN-0005]] leaves open how a translation is declared and how its
   guarantees are stated. Erasure needs both.
@@ -318,8 +326,10 @@ program, and running it to a fixed point is the proof.
 
 ## Open questions
 
-- Is `inhabited` one set of truth values for type contexts and code contexts
-  alike, when only the first can be read as a consistent logic?
+- Is `witnessed` one set of truth values for type contexts and code contexts
+  alike, when only the first can be read as a consistent logic? And does it
+  belong under `truth` at all, when what it describes is a judgment and not a
+  truth value?
 - May a build ever satisfy `prove`, or does it always satisfy a narrower verb
   (`verify`), leaving `prove` to contexts whose language is total?
 - How does a context state that its functions terminate: as an assumption, or
