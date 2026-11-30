@@ -10,9 +10,11 @@
 //! ancestor(x, z) :- parent(x, y), ancestor(y, z).
 //! ```
 //!
-//! The crate is self-contained: it knows nothing about ontologies or
-//! contexts. The caller passes the body text, the set of names that are
-//! constants, and the facts the context accepts as premises.
+//! The evaluator knows nothing about ontologies or contexts. The caller
+//! passes the body text, the set of names that are constants, and the facts
+//! the context accepts as premises. The one place that knows a context is
+//! [`HornBackend`], which builds a program from the inputs of a run and
+//! settles a `prove` obligation with it.
 //!
 //! * [`parse_program`] reads clauses, [`parse_query`] reads one ground atom.
 //! * [`evaluate`] computes the least model of a [`Program`] bottom-up.
@@ -45,12 +47,14 @@
 //! assert!(matches!(prove(&program, &query), Outcome::Proved(_)));
 //! ```
 
+mod backend;
 mod eval;
 mod output;
 mod parse;
 
 use std::fmt;
 
+pub use backend::HornBackend;
 pub use eval::{evaluate, prove, Derivation, Justification, Model, ModelFact, Origin, Outcome};
 pub use parse::{parse_program, parse_query, ParseError, ParseErrorKind};
 

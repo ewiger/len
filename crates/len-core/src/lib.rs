@@ -2,6 +2,9 @@
 //! ontology level (LEN-0003), and the contexts, meanings and goals of the
 //! formal level (LEN-0005, LEN-0006).
 
+pub mod backend;
+pub mod digest;
+
 use std::fmt;
 
 pub use len_syntax::{Body, Diagnostic, Level, Pos, Severity, Verbatim};

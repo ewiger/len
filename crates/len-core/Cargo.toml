@@ -10,3 +10,4 @@ workspace = true
 
 [dependencies]
 len-syntax = { path = "../len-syntax" }
+sha2 = "0.10"
