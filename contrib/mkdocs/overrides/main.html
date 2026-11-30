@@ -1,0 +1,25 @@
+{#-
+  Every page. Adds what a site needs to show a shared link as a card: Open
+  Graph tags and their Twitter counterparts. A page's own `title` and
+  `description` front matter, when it has them, take the place of its heading
+  and the site's description. There is no card image yet.
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {%- if page.meta and page.meta.title -%}
+    {%- set og_title = page.meta.title -%}
+  {%- elif page.title and not page.is_homepage -%}
+    {%- set og_title = page.title | striptags ~ " · " ~ config.site_name -%}
+  {%- else -%}
+    {%- set og_title = config.site_name ~ ": a declarative language for reasoning about knowledge" -%}
+  {%- endif -%}
+  {%- set og_description = (page.meta.description if page.meta and page.meta.description else config.site_description) -%}
+  <meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ og_title }}">
+  <meta property="og:description" content="{{ og_description }}">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ og_title }}">
+  <meta name="twitter:description" content="{{ og_description }}">
+{% endblock %}

@@ -1,0 +1,816 @@
+/* The LEN site. The layout is the sibling HQL site's; the palette is LEN's
+   own: basalt for the ground, acid green for the accent, lava for what speaks
+   against. Every colour is a variable here, so a different palette is a
+   change to this first block and nothing else. */
+
+:root {
+  --len-basalt: #0a0c09;
+  --len-ash: #e4ead9;
+}
+
+/* The dark scheme is the site's first face. */
+[data-md-color-scheme="slate"] {
+  --len-acid: #b9ff2c;
+  --len-acid-ink: #0c1400;
+  --len-acid-soft: rgba(185, 255, 44, 0.09);
+  --len-lava: #ff6a3d;
+  --len-lava-soft: rgba(255, 91, 46, 0.1);
+  --len-sulfur: #ffd84a;
+  --len-band: #11140e;
+  --len-grid-dot: rgba(228, 234, 217, 0.07);
+
+  --md-default-bg-color: #0a0c09;
+  --md-default-fg-color: #e4ead9;
+  --md-default-fg-color--light: #a3ad95;
+  --md-default-fg-color--lighter: #6d7662;
+  --md-default-fg-color--lightest: #262b20;
+  --md-code-bg-color: #10130d;
+  --md-code-fg-color: #d9e0cc;
+  --md-typeset-a-color: #b9ff2c;
+  --md-accent-fg-color: #e6ff8a;
+  --md-footer-bg-color: #070806;
+  --md-footer-bg-color--dark: #050604;
+  --md-typeset-table-color: #262b20;
+  --md-typeset-kbd-color: #1b1f16;
+
+  --md-code-hl-keyword-color: #b9ff2c;
+  --md-code-hl-constant-color: #ffd84a;
+  --md-code-hl-function-color: #ff9a6b;
+  --md-code-hl-name-color: #d9e0cc;
+  --md-code-hl-string-color: #e6db74;
+  --md-code-hl-number-color: #7fe0c3;
+  --md-code-hl-operator-color: #a3ad95;
+  --md-code-hl-punctuation-color: #8b957c;
+  --md-code-hl-comment-color: #6d7662;
+  --md-code-hl-special-color: #ff6a3d;
+}
+
+[data-md-color-scheme="default"] {
+  --len-acid: #3f7a00;
+  --len-acid-ink: #0c1400;
+  --len-acid-soft: rgba(110, 180, 0, 0.12);
+  --len-lava: #c8380c;
+  --len-lava-soft: rgba(200, 56, 12, 0.08);
+  --len-sulfur: #8a6a00;
+  --len-band: #f2f5ea;
+  --len-grid-dot: rgba(10, 12, 9, 0.08);
+
+  --md-default-bg-color: #fbfcf7;
+  --md-default-fg-color: #14180f;
+  --md-default-fg-color--light: #4d5644;
+  --md-default-fg-color--lighter: #8a927f;
+  --md-default-fg-color--lightest: #dfe4d4;
+  --md-code-bg-color: #f1f4e8;
+  --md-code-fg-color: #1c2114;
+  --md-typeset-a-color: #3f7a00;
+  --md-accent-fg-color: #c8380c;
+
+  --md-code-hl-keyword-color: #3f7a00;
+  --md-code-hl-constant-color: #8a6a00;
+  --md-code-hl-function-color: #b3400f;
+  --md-code-hl-name-color: #1c2114;
+  --md-code-hl-string-color: #7a5c00;
+  --md-code-hl-number-color: #00756a;
+  --md-code-hl-operator-color: #4d5644;
+  --md-code-hl-punctuation-color: #6a735e;
+  --md-code-hl-comment-color: #8a927f;
+  --md-code-hl-special-color: #c8380c;
+}
+
+/* The header is basalt in both schemes, so the bright acid is used on it. */
+:root,
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: var(--len-basalt);
+  --md-primary-fg-color--light: #1a1e15;
+  --md-primary-fg-color--dark: #050604;
+  --md-primary-bg-color: var(--len-ash);
+  --md-primary-bg-color--light: rgba(228, 234, 217, 0.7);
+}
+
+.md-header,
+.md-tabs {
+  --len-acid: #b9ff2c;
+}
+
+/* A red link marks a card worth writing later, not a build failure. */
+.hmd-redlink {
+  border-bottom: 1px dashed currentColor;
+  color: var(--len-lava);
+  opacity: 0.8;
+  cursor: help;
+}
+
+/* A single glyph beside the site name wants to be a little larger than a
+   wordmark to sit level with it. */
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* LEN is mostly read as code, so code is where the accent is spent: a rule
+   down the gutter, not a tint over the text. */
+.md-typeset pre > code {
+  border-left: 3px solid var(--len-acid);
+  border-radius: 0 0.4rem 0.4rem 0;
+}
+
+.md-typeset pre {
+  border-radius: 0.4rem;
+}
+
+/* What a command printed follows the program as a quieter block. */
+.md-typeset .language-text pre > code {
+  border-left-color: var(--md-default-fg-color--lighter);
+  color: var(--md-default-fg-color--light);
+}
+
+/* Header: a hairline of the accent under the bar. */
+.md-header {
+  box-shadow: 0 1px 0 var(--len-acid);
+}
+
+.md-tabs__link--active,
+.md-tabs__item--active .md-tabs__link {
+  color: var(--len-acid);
+  opacity: 1;
+}
+
+.md-typeset table:not([class]) th {
+  font-weight: 700;
+}
+
+/* The state of a part of the language: built, built in part, or designed. */
+.md-typeset .len-state {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  font-family: var(--md-code-font-family);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+}
+
+.md-typeset .len-state--built {
+  color: var(--len-acid);
+  background: var(--len-acid-soft);
+}
+
+.md-typeset .len-state--part {
+  color: var(--len-sulfur);
+}
+
+.md-typeset .len-state--design {
+  color: var(--len-lava);
+  border-style: dashed;
+}
+
+/* A tab with children opens a menu of them on hover or keyboard focus. The
+   tab bar scrolls sideways on narrow screens; letting it overflow visibly is
+   what lets the menu hang below it. Its markup is in
+   `contrib/mkdocs/overrides/partials/tabs-item.html`. */
+.md-tabs,
+.md-tabs__list {
+  overflow: visible;
+  contain: none;
+}
+
+.len-tabs__item--menu {
+  position: relative;
+}
+
+.len-tabs__menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 10rem;
+  margin: 0;
+  padding: 0.3rem 0;
+  list-style: none;
+  background-color: var(--md-primary-fg-color);
+  border-top: 2px solid var(--len-acid);
+  box-shadow: var(--md-shadow-z2);
+  z-index: 4;
+}
+
+.len-tabs__item--menu:hover > .len-tabs__menu,
+.len-tabs__item--menu:focus-within > .len-tabs__menu {
+  display: block;
+}
+
+.len-tabs__menu-link {
+  display: block;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.7rem;
+  color: var(--md-primary-bg-color);
+  opacity: 0.8;
+}
+
+.len-tabs__menu-link:hover,
+.len-tabs__menu-link:focus {
+  color: var(--len-acid);
+  opacity: 1;
+}
+
+/* A sibling project's tab: an outlined pill, a door to another site. On hover
+   the pill stretches as the name spells itself out. */
+.md-tabs__item:has(> .len-sibling) {
+  display: flex;
+  align-items: center;
+}
+
+.md-tabs__link.len-sibling {
+  margin-top: 0;
+  padding: 0.2rem 0.7rem;
+  border: 1.5px solid var(--len-acid);
+  border-radius: 2rem;
+  color: var(--len-acid);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  opacity: 1;
+  transition: box-shadow 0.25s ease-out;
+}
+
+.md-tabs__link.len-sibling:hover,
+.md-tabs__link.len-sibling:focus-visible {
+  color: var(--len-acid);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--len-acid) 25%, transparent);
+}
+
+.len-sibling__text {
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* Each lower-case letter is a one-column grid whose column goes from nothing
+   to the letter's width. Expansion runs left to right, collapse right to left
+   on a shorter delay. */
+.len-sibling__ghost {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition: grid-template-columns 0.12s ease-out, opacity 0.12s ease-out;
+  transition-delay: calc((var(--len-n) - 1 - var(--len-i)) * 20ms);
+}
+
+.len-sibling__ghost > span {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.md-tabs__link.len-sibling:hover .len-sibling__ghost,
+.md-tabs__link.len-sibling:focus-visible .len-sibling__ghost {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  transition-delay: calc(var(--len-i) * 45ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .len-sibling__ghost {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Front page. `contrib/mkdocs/overrides/home.html` wraps it in `.len-home`,
+   so none of this reaches a book page. The page is a stack of bands; a band
+   is full width in colour and grid width in content.
+   ------------------------------------------------------------------------ */
+
+.md-main__inner:has(> .len-home) {
+  max-width: 72rem;
+  margin-top: 0;
+}
+
+.len-home {
+  margin: 0;
+}
+
+.len-home > .md-content__inner {
+  margin: 0 0.8rem;
+  padding-top: 0;
+  counter-reset: len-band;
+}
+
+.len-home > .md-content__inner::before {
+  display: none;
+}
+
+.md-typeset .len-band {
+  position: relative;
+  padding: 3.2rem 0;
+}
+
+/* Full bleed without breaking the grid: the background reaches the viewport
+   edges and the content stays put. */
+.md-typeset .len-band--alt,
+.md-typeset .len-band--cta {
+  box-shadow: 0 0 0 100vmax var(--len-band-bg);
+  clip-path: inset(0 -100vmax);
+  background: var(--len-band-bg);
+}
+
+.md-typeset .len-band--alt {
+  --len-band-bg: var(--len-band);
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+
+/* Section headings: a numbered kicker over a display line. */
+.len-home h2.len-section {
+  counter-increment: len-band;
+  margin: 0 0 1.2rem;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--md-default-fg-color);
+}
+
+.len-home h2.len-section::before {
+  content: counter(len-band, decimal-leading-zero) " ";
+  display: block;
+  margin-bottom: 0.3rem;
+  font-family: var(--md-code-font-family);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--len-acid);
+}
+
+.len-home h2.len-section .headerlink,
+.md-typeset h1.len-hero .headerlink {
+  display: none;
+}
+
+.md-typeset .len-lede {
+  max-width: 44rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Hero: a dotted ground, acid light from the upper right and a lava glow
+   from below. */
+.md-typeset .len-band--hero {
+  padding-top: 2.4rem;
+  isolation: isolate;
+}
+
+/* The ground is as wide as the window; the content keeps to the grid. */
+.md-typeset .len-band--hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(var(--len-grid-dot) 1px, transparent 1.2px),
+    radial-gradient(ellipse at 82% 0%, var(--len-acid-soft), transparent 55%),
+    radial-gradient(ellipse at 10% 100%, var(--len-lava-soft), transparent 50%);
+  background-size: 18px 18px, 100% 100%, 100% 100%;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.md-main {
+  overflow-x: clip;
+}
+
+.len-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 2.4rem;
+  align-items: start;
+}
+
+@media screen and (max-width: 60em) {
+  .len-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.md-typeset h1.len-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.6rem 0 0.4rem;
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset h1.len-hero::before {
+  content: "";
+  width: 3.2rem;
+  height: 3.2rem;
+  flex: none;
+  background: url("logo.svg") center / contain no-repeat;
+}
+
+/* On the light ground the bright mark is set on a basalt tile. */
+[data-md-color-scheme="default"] .md-typeset h1.len-hero::before {
+  background-color: var(--len-basalt);
+  background-size: 76%;
+  border-radius: 0.7rem;
+}
+
+.md-typeset .len-tagline {
+  margin: 0 0 1.2rem;
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  background: linear-gradient(100deg, var(--md-default-fg-color) 30%, var(--len-acid) 75%, var(--len-lava));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.md-typeset .len-hero-text > p:not(.len-tagline):not(.len-actions) {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset .len-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.4rem 0 1rem;
+}
+
+.md-typeset .len-actions .md-button {
+  margin: 0;
+  border-radius: 0.4rem;
+  color: var(--len-acid);
+  border-color: var(--len-acid);
+}
+
+.md-typeset .len-actions .md-button--primary,
+.md-typeset .len-actions .md-button:hover {
+  background-color: #b9ff2c;
+  border-color: #b9ff2c;
+  color: var(--len-acid-ink);
+}
+
+[data-md-color-scheme="default"] .md-typeset .len-actions .md-button--primary,
+[data-md-color-scheme="default"] .md-typeset .len-actions .md-button:hover {
+  border-color: #7fb800;
+}
+
+/* The demo: a window with a title bar around the tabbed programs. */
+.md-typeset .len-term {
+  position: relative;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.7rem;
+  background: var(--md-default-bg-color);
+  box-shadow:
+    0 1.2rem 2.4rem -1rem rgba(0, 0, 0, 0.5),
+    0 0 3rem -1.4rem var(--len-acid);
+  overflow: hidden;
+}
+
+.md-typeset .len-term::before {
+  content: "";
+  display: block;
+  height: 1.9rem;
+  background:
+    radial-gradient(circle at 1rem 50%, #ff5b2e 0.3rem, transparent 0.32rem),
+    radial-gradient(circle at 1.8rem 50%, #ffd84a 0.3rem, transparent 0.32rem),
+    radial-gradient(circle at 2.6rem 50%, #b9ff2c 0.3rem, transparent 0.32rem),
+    var(--len-basalt);
+  border-bottom: 2px solid var(--len-acid);
+}
+
+.md-typeset .len-term .tabbed-set {
+  margin: 0;
+  border: 0;
+}
+
+.md-typeset .len-term .tabbed-labels {
+  padding: 0 0.6rem;
+  box-shadow: 0 -0.05rem var(--md-default-fg-color--lightest) inset;
+}
+
+.md-typeset .len-term .tabbed-labels > label {
+  font-size: 0.68rem;
+}
+
+.md-typeset .len-term .tabbed-content {
+  padding: 0 0.8rem 0.4rem;
+}
+
+.md-typeset .len-term pre {
+  margin: 0.6rem 0;
+}
+
+.md-typeset .len-term pre > code {
+  max-height: 24rem;
+  font-size: 0.68rem;
+}
+
+/* Flow: five stages joined by arrows, a row when wide, a column when not. */
+.len-flow {
+  display: grid;
+  grid-template-columns: 1fr 1.6rem 1fr 1.6rem 1fr 1.6rem 1fr 1.6rem 1fr;
+  align-items: stretch;
+  margin: 2rem 0 1rem;
+}
+
+.md-typeset .len-flow__stage {
+  position: relative;
+  padding: 0.9rem 0.9rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+  background: var(--md-default-bg-color);
+}
+
+/* Corner ticks, as on a drawing. */
+.md-typeset .len-flow__stage::before,
+.md-typeset .len-flow__stage::after {
+  content: "";
+  position: absolute;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-color: var(--len-acid);
+  border-style: solid;
+}
+
+.md-typeset .len-flow__stage::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+.md-typeset .len-flow__stage::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+.md-typeset .len-flow__stage--key {
+  border-color: var(--len-acid);
+  background: var(--len-acid-soft);
+}
+
+.md-typeset .len-flow__label {
+  margin: 0 0 0.6rem;
+  font-family: var(--md-code-font-family);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--len-acid);
+}
+
+.md-typeset .len-flow__note {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset ul.len-flow__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset ul.len-flow__chips li {
+  margin: 0;
+  padding: 0.1rem 0.45rem;
+  font-family: var(--md-code-font-family);
+  font-size: 0.66rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+}
+
+.len-flow__arrow {
+  position: relative;
+}
+
+.len-flow__arrow::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0.2rem;
+  right: 0.45rem;
+  border-top: 2px solid var(--len-acid);
+}
+
+.len-flow__arrow::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.3rem);
+  right: 0.2rem;
+  border: 0.3rem solid transparent;
+  border-left: 0.4rem solid var(--len-acid);
+  border-right: 0;
+  margin-top: 1px;
+}
+
+/* The way back: a result whose inputs changed is listed again. */
+.md-typeset .len-flow__return {
+  margin: 0 0 2.4rem;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.75rem;
+  color: var(--md-default-fg-color--light);
+  border: 1px dashed var(--len-lava);
+  border-radius: 0.2rem;
+  background: var(--len-lava-soft);
+}
+
+.md-typeset .len-flow__return strong {
+  color: var(--len-lava);
+}
+
+@media screen and (max-width: 60em) {
+  .len-flow {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .len-flow__arrow {
+    height: 1.6rem;
+  }
+
+  .len-flow__arrow::before {
+    top: 0.2rem;
+    bottom: 0.45rem;
+    left: 50%;
+    right: auto;
+    border-top: 0;
+    border-left: 2px solid var(--len-acid);
+  }
+
+  .len-flow__arrow::after {
+    top: auto;
+    bottom: 0.1rem;
+    right: auto;
+    left: calc(50% - 0.25rem);
+    border: 0.3rem solid transparent;
+    border-top: 0.4rem solid var(--len-acid);
+    border-bottom: 0;
+  }
+}
+
+/* Three short statements under the flow. */
+.len-pillars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.6rem;
+}
+
+.md-typeset .len-pillars h3 {
+  margin: 0 0 0.4rem;
+  padding-top: 0.6rem;
+  font-size: 0.95rem;
+  border-top: 2px solid var(--len-acid);
+}
+
+.md-typeset .len-pillars p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Tiles: one for each part of the language, with its state. */
+.md-typeset .len-tiles > ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset .len-tiles--four > ul {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.md-typeset .len-tiles > ul > li {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.5rem;
+  background: var(--md-default-bg-color);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.md-typeset .len-tiles > ul > li:hover {
+  border-color: var(--len-acid);
+  transform: translateY(-2px);
+}
+
+.md-typeset .len-tiles li > strong {
+  display: block;
+  margin-bottom: 0.3rem;
+}
+
+.md-typeset .len-tiles li > span:not(.len-state) {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Comparison: the LEN row carries the accent. */
+.md-typeset .len-compare table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: 0.72rem;
+}
+
+.md-typeset .len-compare table:not([class]) tbody tr:first-child {
+  background: var(--len-acid-soft);
+  box-shadow: inset 3px 0 var(--len-acid);
+}
+
+/* The book's five parts. */
+.md-typeset .len-parts > ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.md-typeset .len-parts > ul > li {
+  margin: 0;
+  padding: 1rem 1rem 1.1rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-top: 3px solid var(--len-acid);
+  border-radius: 0.3rem;
+  background: var(--md-default-bg-color);
+}
+
+.md-typeset .len-part-no {
+  display: block;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.8rem;
+  line-height: 1;
+  color: var(--len-acid);
+  margin-bottom: 0.4rem;
+}
+
+.md-typeset .len-parts a {
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .len-parts li > span.len-part-text {
+  display: block;
+  margin: 0.4rem 0 0.6rem;
+  font-size: 0.72rem;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Closing call to action. */
+.md-typeset .len-band--cta {
+  --len-band-bg: var(--len-band);
+  border-top: 2px solid var(--len-acid);
+}
+
+/* The tab bar stays at every width. Material folds it into the drawer on
+   narrow screens, which hides the tabs on laptops and phones. */
+@media screen and (max-width: 76.2344em) {
+  .md-tabs {
+    display: block;
+  }
+
+  .md-tabs__list {
+    margin-left: 0.2rem;
+  }
+
+  .md-tabs__item {
+    padding-right: 0.8rem;
+  }
+}
+
+@media screen and (max-width: 60em) {
+  .md-typeset .len-parts > ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .md-typeset .len-tiles > ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 40em) {
+  .md-typeset .len-tiles > ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

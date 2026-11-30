@@ -1,0 +1,142 @@
+# The LEN site: Home, Install, the Book and the state of the language, built
+# from `doc/public/`. The setup follows the sibling HQL project. It is one
+# build: LEN has no releases yet, so nothing is versioned.
+#
+#   uv run mkdocs serve -a 127.0.0.1:8001
+
+site_name: LEN
+site_description: LEN is a declarative language for reasoning about knowledge. Model a domain as types, relations and facts, state what you claim, and say what each claim means. LEN works out what has to be proved, tested or judged, and keeps every result with what it rested on.
+
+# Served by GitHub Pages; see `.github/workflows/pages.yml`. The build emits
+# relative links and does not need this, but canonical URLs and `sitemap.xml`
+# are wrong without it.
+site_url: https://ewiger.github.io/len/
+
+repo_url: https://github.com/ewiger/len
+repo_name: ewiger/len
+edit_uri: edit/main/doc/public/
+
+copyright: © 2026 Yauhen Yakimovich · <a href="https://github.com/ewiger/len/blob/main/LICENSE">MIT</a>
+
+# Only `doc/public/` is published. The design of the language (the proposals,
+# the models, the issues and the notes) stays in the repository.
+docs_dir: doc/public
+
+# A card and its folder note share one URL, so directory URLs are required.
+use_directory_urls: true
+
+theme:
+  name: material
+  # Template overrides; outside `docs_dir`, so nothing in it is published.
+  custom_dir: contrib/mkdocs/overrides
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+
+  font:
+    text: Inter
+    code: JetBrains Mono
+
+  icon:
+    repo: fontawesome/brands/github
+
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - navigation.tracking
+    - navigation.tabs
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+
+  # Basalt, acid green and lava; every colour is set in
+  # `doc/public/assets/len.css`. The dark scheme is first, so it is the one a
+  # new reader sees.
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+
+plugins:
+  - search
+  # Pages are hyper-markdown. `doc/public/` is a vault of its own (it has an
+  # `.hmd/`), and the plugin resolves `[[…]]` against that root and registers
+  # each `.hmd` page under its `.md` name, so the nav below names `x.md`. A
+  # folder note `book/index.hmd` is the page `book.md`. The nav is authored,
+  # not derived.
+  - hypermarkdown:
+      root: doc/public
+      build_nav: false
+
+# `len_lexer.py` teaches the highlighter LEN, so a ```len block is coloured.
+hooks:
+  - contrib/mkdocs/len_lexer.py
+
+# A `.hmd` source is not served: the plugin registers the page it becomes, and
+# without this MkDocs would also copy the source into the site as a file.
+exclude_docs: |
+  *.hmd
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/ewiger/len
+      name: LEN on GitHub
+
+extra_css:
+  - assets/len.css
+
+# A top-level tab with children opens as a menu of them, and a tab that points
+# at a sibling project is drawn as a button; see
+# `contrib/mkdocs/overrides/partials/tabs-item.html`.
+nav:
+  - Home: index.md
+  - Learn:
+      - Install: install.md
+      - LEN Book:
+          - book.md
+          - 1. The language:
+              - book/01-the-language.md
+              - A first ontology: book/01-the-language/a-first-ontology.md
+          - 2. Verification by design: book/02-verification-by-design.md
+          - 3. Advanced reasoning: book/03-advanced-reasoning.md
+      - Examples: https://github.com/ewiger/len/tree/main/examples
+  - Status: status.md
+  - Design: https://github.com/ewiger/len/tree/main/doc/proposals
+  - HQL: https://hql-lang.org/
+  - HMD: https://hypermarkdown.org/
+
+validation:
+  links:
+    not_found: info
+    anchors: info
+    absolute_links: info
+
+markdown_extensions:
+  - admonition
+  - md_in_html
+  - attr_list
+  - footnotes
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tilde

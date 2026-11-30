@@ -1,0 +1,78 @@
+name: pages
+
+# The LEN site, built from `doc/public/` by MkDocs and published to GitHub
+# Pages. A pull request builds the site and publishes nothing. A push to
+# `main` builds it and deploys it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "doc/public/**"
+      - "contrib/mkdocs/**"
+      - "mkdocs.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "doc/public/**"
+      - "contrib/mkdocs/**"
+      - "mkdocs.yml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+# Read-only by default: `build` publishes nothing. The `deploy` job alone may
+# write, and only on `main`.
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      # From the lockfile, so the published site is built from the versions
+      # that were built locally.
+      - name: Install
+        run: uv sync --locked
+
+      # Nothing is published that does not build clean.
+      - name: Build
+        run: uv run mkdocs build --strict
+
+      - name: Upload the site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: deploy
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,19 @@
+# The documentation site's toolchain, and nothing else.
+#
+# LEN itself is Rust, and `Cargo.toml` is its only manifest. This file exists
+# so `uv sync` installs what the site needs: the `hypermarkdown` package with
+# its `mkdocs` extra, which is MkDocs, Material and the plugin that reads
+# `.hmd` pages. `package = false` because there is no Python distribution here
+# to build. The crates depend on none of it.
+
+[project]
+name = "len-site"
+version = "0.0.0"
+description = "The documentation site for LEN, built from doc/public/ by MkDocs."
+requires-python = ">=3.11"
+dependencies = [
+    "hypermarkdown[mkdocs]>=0.5,<0.6",
+]
+
+[tool.uv]
+package = false

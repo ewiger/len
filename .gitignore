@@ -2,3 +2,5 @@ target/
 .len/state/
 .len/local.toml
 .claude/worktrees/
+site/
+.venv/

@@ -1,0 +1,102 @@
+{#-
+  Material's tabs-item partial (9.7), with two changes. A top-level tab whose
+  children are pages or sections also lists them in a menu that opens on hover
+  or keyboard focus; the tab's own link still goes to its first page. A tab
+  that points at a sibling project is drawn as a button whose abbreviation
+  spells itself out on hover. Both are styled in `doc/public/assets/len.css`.
+-#}
+{% macro render_content(nav_item, ref) %}
+  {% set ref = ref or nav_item %}
+  {% if nav_item == ref or "navigation.indexes" in features %}
+    {% if nav_item.is_index and nav_item.meta.icon %}
+      {% include ".icons/" ~ nav_item.meta.icon ~ ".svg" %}
+    {% endif %}
+  {% endif %}
+  {{ ref.title }}
+{% endmacro %}
+{% macro first_url(nav_item) -%}
+  {%- if nav_item.children -%}
+    {{ first_url(nav_item.children | first) }}
+  {%- else -%}
+    {{ nav_item.url | url }}
+  {%- endif -%}
+{%- endmacro %}
+{% macro render_menu(nav_item) %}
+  <ul class="len-tabs__menu">
+    {% for child in nav_item.children if not (child.is_page and child.title == nav_item.title) %}
+      {% set external = child.url and (child.url.startswith("http://") or child.url.startswith("https://")) %}
+      <li class="len-tabs__menu-item">
+        <a href="{{ first_url(child) }}" class="len-tabs__menu-link"{% if external %} rel="noopener"{% endif %}>
+          {{- child.title -}}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+{#-
+  The sibling projects, each on its own host. The capitals of the full name
+  stay; every other letter is a ghost that collapses to zero width, carrying
+  its index for the CSS stagger.
+-#}
+{% set siblings = {
+  "https://hql-lang.org": "Hyper Query Language",
+  "https://hypermarkdown.org": "HyperMarkDown",
+} %}
+{% macro render_sibling(nav_item, full) %}
+  {% set ghosts = full | reject("upper") | list | length %}
+  {% set ns = namespace(i=0) %}
+  <a href="{{ nav_item.url }}" class="md-tabs__link len-sibling" rel="noopener" aria-label="{{ nav_item.title }}, {{ full }}">
+    <span class="len-sibling__text" aria-hidden="true">
+      {%- for letter in full -%}
+        {%- if letter.isupper() -%}
+          {{ letter }}
+        {%- else -%}
+          <span class="len-sibling__ghost" style="--len-i: {{ ns.i }}; --len-n: {{ ghosts }}"><span>{{ "&nbsp;" | safe if letter == " " else letter }}</span></span>
+          {%- set ns.i = ns.i + 1 -%}
+        {%- endif -%}
+      {%- endfor -%}
+    </span>
+  </a>
+{% endmacro %}
+{% macro render(nav_item, ref) %}
+  {% set ref = ref or nav_item %}
+  {% set class = "md-tabs__item" %}
+  {% if ref.active %}
+    {% set class = class ~ " md-tabs__item--active" %}
+  {% endif %}
+  {% set ns = namespace(full="") %}
+  {% if not nav_item.children and nav_item.url %}
+    {% for host, full in siblings.items() if nav_item.url.startswith(host) %}
+      {% set ns.full = full %}
+    {% endfor %}
+  {% endif %}
+  {% if nav_item.children %}
+    {% set first = nav_item.children | first %}
+    {% if nav_item == ref and nav_item.children | length > 1 %}
+      <li class="{{ class }} len-tabs__item--menu">
+        <a href="{{ first_url(nav_item) }}" class="md-tabs__link" aria-haspopup="true">
+          {{ render_content(nav_item) }}
+        </a>
+        {{ render_menu(nav_item) }}
+      </li>
+    {% elif first.children %}
+      {{ render(first, ref) }}
+    {% else %}
+      <li class="{{ class }}">
+        <a href="{{ first.url | url }}" class="md-tabs__link">
+          {{ render_content(first, ref) }}
+        </a>
+      </li>
+    {% endif %}
+  {% elif ns.full %}
+    <li class="{{ class }}">
+      {{ render_sibling(nav_item, ns.full) }}
+    </li>
+  {% else %}
+    <li class="{{ class }}">
+      <a href="{{ nav_item.url | url }}" class="md-tabs__link">
+        {{ render_content(nav_item) }}
+      </a>
+    </li>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,13 @@
+# Vault configuration for doc/public/, the published pages.
+#
+# This directory makes doc/public/ a vault of its own, nested inside doc/. An
+# HMD tool walking up from a page stops at the nearest .hmd/, so a page here
+# resolves against doc/public/ and never against the design vault above it.
+# The layout follows the HQL project, whose site is built from its own
+# doc/public/.
+
+location_path = "."
+
+[discovery]
+autodiscovery = true
+mode = "both"

@@ -1,0 +1,377 @@
+---
+# Every page of the site inherits this: publication is opt-in for each
+# folder note, and this is the root one.
+nav:
+  visibility: public
+# Full width, no sidebars; see `contrib/mkdocs/overrides/home.html`.
+template: home.html
+---
+<section class="len-band len-band--hero" markdown>
+<div class="len-hero-grid" markdown>
+<div class="len-hero-text" markdown>
+
+# LEN { .len-hero }
+
+<p class="len-tagline">A declarative language for reasoning about knowledge.</p>
+
+Model a domain as types, relations and facts, state what you claim about it,
+and say what each claim means in a logic or in a programming language. LEN
+works out what has to be proved, tested or judged, does it, and keeps every
+result with what it rested on. When something changes, it shows which
+conclusions no longer stand.
+
+<p class="len-actions" markdown>[[install|Install]]{ .md-button .md-button--primary } [[book/index|Read the book]]{ .md-button }</p>
+
+```sh
+git clone https://github.com/ewiger/len && cd len
+cargo install --path crates/len-cli
+```
+
+LEN is at 0.1.0 and is being built. [[status|What works today]] says how far
+each part reaches.
+
+</div>
+<div class="len-term" markdown>
+
+=== "Claim"
+
+    ```len
+    module family
+
+    type Person
+    const Alice, Bob, Carol: Person
+
+    rel parent(x: Person, y: Person)
+    rel ancestor(x: Person, y: Person)
+
+    fact parent(Alice, Bob)
+    fact parent(Bob, Carol)
+
+    claim AliceAncestorOfCarol {
+        ancestor(Alice, Carol)
+    }
+
+    context Family {
+        logic: horn
+        use Person, parent, ancestor
+        facts: parent(*, *)
+    }
+
+    define ancestor in Family {
+        ancestor(x, y) :- parent(x, y).
+        ancestor(x, z) :- parent(x, y), ancestor(y, z).
+    }
+
+    formal AliceAncestorOfCarol in Family {
+        ancestor(Alice, Carol).
+    }
+
+    goal AncestryOfCarol {
+        prove AliceAncestorOfCarol in Family
+        conclude AliceAncestorOfCarol in Family
+    }
+    ```
+
+=== "Plan"
+
+    ```sh
+    len plan family.len
+    ```
+
+    ```text
+    len will perform the following actions on target local (/home/ada/family):
+
+    Run:
+      > run       prove AliceAncestorOfCarol in Family   backend horn
+      = 0 results current
+
+    Write:
+      + create    len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
+                  known after apply: prove AliceAncestorOfCarol in Family
+      = 0 resources unchanged
+
+    Plan: 1 to run, 1 to create.
+    ```
+
+=== "Apply"
+
+    ```sh
+    len apply family.len
+    ```
+
+    ```text
+    Ran:
+      > prove AliceAncestorOfCarol in Family   backend horn   satisfied: proved in 2 clause steps
+                                               derivation sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
+
+    Wrote:
+      created   len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
+
+    Apply: 1 run, 1 written, 0 skipped, 0 failed.
+    ```
+
+=== "Record"
+
+    ```yaml
+    # A record written by `len apply`. The `len` key is its stamp: an edit to
+    # anything below it is detected by the next `len plan`.
+    len:
+      resource: claim/family.AliceAncestorOfCarol
+      digest: sha256:ed99f8ec5334fef6ffa5fa3e83264ead689dfcf9f6c4d9daed3d701d07ff21a6
+      inputs: sha256:8e5800bb9275df355c792e58b5f96c481aa4a45161d276604519fa5217239df6
+      applied: 2026-11-30T09:33:53Z
+    claim: AliceAncestorOfCarol
+    module: family
+    atom: ancestor(Alice, Carol)
+    results:
+    - obligation: prove AliceAncestorOfCarol in Family
+      context: Family
+      backend: horn
+      version: 0.1.0
+      inputs: sha256:7796d6ac120798ba056afe91c36cf4aa24c75fcd96c60c6a1bc3cf026a39cdf8
+      outcome: satisfied
+      artifact: sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
+      kind: derivation
+      summary: proved in 2 clause steps
+    conclusions:
+    - context: Family
+      value: 'true'
+      from: prove AliceAncestorOfCarol in Family
+      artifact: sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
+    ```
+
+=== "Stale"
+
+    Remove `fact parent(Bob, Carol)` and plan again. The proof rested on
+    that fact, so it is listed to run once more.
+
+    ```text
+    Run:
+      > run       prove AliceAncestorOfCarol in Family   backend horn
+      = 0 results current
+
+    Write:
+      ~ update    len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
+                  known after apply: prove AliceAncestorOfCarol in Family
+      = 0 resources unchanged
+
+    Plan: 1 to run, 1 to update.
+    ```
+
+</div>
+</div>
+</section>
+
+<section class="len-band" markdown>
+
+## One claim, end to end { .len-section }
+
+<p class="len-lede">A claim goes through the same stages every time. Nothing
+is run until a goal asks for it, and nothing is written until a plan has
+listed it.</p>
+
+<div class="len-flow" aria-label="A claim is stated, given meaning, wanted, run and recorded">
+  <div class="len-flow__stage">
+    <p class="len-flow__label">Stated</p>
+    <ul class="len-flow__chips"><li>type</li><li>const</li><li>rel</li><li>fact</li><li>claim</li></ul>
+    <p class="len-flow__note">What exists, what is asserted, and what is only put forward.</p>
+  </div>
+  <div class="len-flow__arrow" aria-hidden="true"></div>
+  <div class="len-flow__stage len-flow__stage--key">
+    <p class="len-flow__label">Given meaning</p>
+    <ul class="len-flow__chips"><li>context</li><li>define</li><li>formal</li><li>assume</li></ul>
+    <p class="len-flow__note">A context names a logic, its truth values and its premises.</p>
+  </div>
+  <div class="len-flow__arrow" aria-hidden="true"></div>
+  <div class="len-flow__stage">
+    <p class="len-flow__label">Wanted</p>
+    <ul class="len-flow__chips"><li>goal</li><li>prove</li><li>conclude</li></ul>
+    <p class="len-flow__note">Work that is desired and has not happened.</p>
+  </div>
+  <div class="len-flow__arrow" aria-hidden="true"></div>
+  <div class="len-flow__stage">
+    <p class="len-flow__label">Run</p>
+    <ul class="len-flow__chips"><li>len plan</li><li>len apply</li></ul>
+    <p class="len-flow__note">The plan lists the runs with their backends. The apply runs them.</p>
+  </div>
+  <div class="len-flow__arrow" aria-hidden="true"></div>
+  <div class="len-flow__stage">
+    <p class="len-flow__label">Recorded</p>
+    <ul class="len-flow__chips"><li>record</li><li>stamp</li></ul>
+    <p class="len-flow__note">The outcome, the artifact and a digest of every input.</p>
+  </div>
+</div>
+
+<p class="len-flow__return"><strong>Stale.</strong> When a fact, a definition
+or a context changes, the stamp of a record no longer matches, and the next
+plan lists the run again.</p>
+
+<div class="len-pillars" markdown>
+
+<div markdown>
+### A claim is not a fact
+
+A `fact` is taken as given. A `claim` is open until work settles it, and a
+statement of what the claim means is not evidence for it.
+</div>
+
+<div markdown>
+### Truth belongs to the context
+
+A result is about one context. A proof in a Horn context with its facts is
+not a proof in first-order logic, and LEN never treats it as one.
+</div>
+
+<div markdown>
+### A result says what it rested on
+
+Every record carries the obligation, the backend, the artifact and a digest
+of its inputs. An edit to a record is detected by the next plan.
+</div>
+
+</div>
+</section>
+
+<section class="len-band len-band--alt" markdown>
+
+## Where the ideas come from { .len-section }
+
+<p class="len-lede">LEN brings together three practices that are usually kept
+apart: relational modelling of a domain, formal verification by proof, and
+verification of software by design and by test. It borrows from four
+languages to do it.</p>
+
+<div class="len-tiles len-tiles--four" markdown>
+
+- **Prolog and Datalog**
+  <span>A domain is relations and facts. A definition in Horn clauses is already a program, and running it to a fixed point is a proof.</span>
+- **Terraform**
+  <span>You declare what is wanted. `plan` shows what would be done, `apply` does it, and what was recorded tells the next plan what has changed.</span>
+- **Lean**
+  <span>A claim can be stated as a type, and a term the checker accepts is its proof.</span>
+- **Rust**
+  <span>A strict checker that reports precisely, before anything runs. LEN is also written in Rust.</span>
+
+</div>
+
+LEN is developed together with [HyperMarkDown](https://hypermarkdown.org/),
+the format of the knowledge base it maintains, and [HQL](https://hql-lang.org/),
+the query language that reads it.
+
+</section>
+
+<section class="len-band" markdown>
+
+## What works today { .len-section }
+
+<p class="len-lede">LEN is young, and this site says so in each place. Built
+means it runs in the current source. In part means some of it does. Design
+means it is specified, or being specified, and not built.</p>
+
+<div class="len-tiles" markdown>
+
+- **The ontology level**
+  <span>`type`, `const`, `rel` with its forms, `fact` and `claim`, checked by `len check`.</span>
+  <span class="len-state len-state--built">built</span>
+- **Modules**
+  <span>`module`, `import` and `from`, module roots, visibility and cycles, for `.len` files.</span>
+  <span class="len-state len-state--built">built</span>
+- **Contexts and meaning**
+  <span>`context`, `define`, `formal` and `assume` are parsed and name-checked. Only Horn bodies are read.</span>
+  <span class="len-state len-state--part">in part</span>
+- **Goals**
+  <span>`goal` and `needs` are checked. `prove` and `conclude` have behaviour; the other verbs are reserved.</span>
+  <span class="len-state len-state--part">in part</span>
+- **Plan and apply**
+  <span>For `prove` in a Horn context, and `conclude` in a two-valued one.</span>
+  <span class="len-state len-state--part">in part</span>
+- **Records and stale results**
+  <span>One record for each claim, with its stamp. A changed input lists the run again.</span>
+  <span class="len-state len-state--part">in part</span>
+- **First-order logic**
+  <span>A frontend for `fol` contexts, and a prover behind it.</span>
+  <span class="len-state len-state--design">design</span>
+- **Evidence and four truth values**
+  <span>`evidence`, `justify`, and conclusions that are `true`, `false`, `both` or `neither`.</span>
+  <span class="len-state len-state--design">design</span>
+- **Programs as results**
+  <span>A context in a programming language, where a passing test is evidence for a claim.</span>
+  <span class="len-state len-state--design">design</span>
+
+</div>
+
+[[status|The full table]] lists every stage and every reserved word.
+
+</section>
+
+<section class="len-band len-band--alt" markdown>
+
+## How LEN compares { .len-section }
+
+<div class="len-compare" markdown>
+
+|            | What it is                                              | What a statement can be                                         | Evidence that conflicts or is missing              | What a result keeps                                            |
+| ---------- | ------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------- |
+| **LEN**    | Language for claims and the work that settles them      | A truth value of its context: two in a logic, four over evidence (design) | `both` and `neither` are truth values (design)     | Obligation, context, backend, artifact and a digest of inputs  |
+| Lean       | Proof assistant and programming language                | A type, established by a term the kernel checks                 | Outside the language                               | The checked term                                               |
+| Datalog    | Logic programming over facts and rules                  | Derived, or not derived                                         | Outside the language                               | The derived facts                                              |
+| OWL        | Ontology language of the semantic web                   | Entailed, or not entailed, under an open world                  | An inconsistent ontology entails everything        | What a reasoner inferred                                       |
+| Unit tests | Code that checks code                                   | Passed, or failed                                               | Left to the reader of the report                   | A report of one run                                            |
+| HQL        | Typed expression and query language                     | It reads results; it does not reason                            | Not its subject                                    | Reads the records LEN writes (design)                          |
+
+</div>
+
+LEN and [HQL](https://hql-lang.org/) work on the same knowledge base. HQL
+reads it. LEN produces and maintains what HQL reads.
+
+</section>
+
+<section class="len-band" markdown>
+
+## The book { .len-section }
+
+<div class="len-parts" markdown>
+
+- <span class="len-part-no">1</span> [[book/01-the-language/index|**The language**]]
+  <span class="len-part-text">The constructs: what exists, what it means, what is wanted. A context is a logic or a programming language, and one claim can be stated in both.</span>
+  <span class="len-state len-state--part">in part</span>
+- <span class="len-part-no">2</span> [[book/02-verification-by-design/index|**Verification by design**]]
+  <span class="len-part-text">Requirements from software, established by a proof and by a program with its tests. The example is an order placed once, by an idempotency key.</span>
+  <span class="len-state len-state--design">design</span>
+- <span class="len-part-no">3</span> [[book/03-advanced-reasoning/index|**Advanced reasoning**]]
+  <span class="len-part-text">LEN in a knowledge base: HyperMarkdown vaults, HQL, reasoners and judges as extensions, and the life of a result.</span>
+  <span class="len-state len-state--design">design</span>
+
+</div>
+
+One section is written so far: [[book/01-the-language/a-first-ontology|A first ontology]].
+
+</section>
+
+<section class="len-band len-band--cta" markdown>
+
+## Read the examples { .len-section }
+
+The repository keeps a corpus of examples, and the tests run every one of
+them. An example that must be rejected carries the diagnostic it expects.
+
+```sh
+git clone https://github.com/ewiger/len && cd len
+cargo build
+target/debug/len check examples/formal/contexts.len
+```
+
+[The examples](https://github.com/ewiger/len/tree/main/examples) ·
+[The design proposals](https://github.com/ewiger/len/tree/main/doc/proposals)
+
+</section>
+
+<section class="len-band" markdown>
+
+## Community { .len-section }
+
+Questions, bugs and proposals go to
+[GitHub issues](https://github.com/ewiger/len/issues). LEN is a sibling of
+[HQL](https://hql-lang.org/) and [HyperMarkDown](https://hypermarkdown.org/).
+
+</section>
