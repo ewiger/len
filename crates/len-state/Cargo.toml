@@ -1,0 +1,13 @@
+[package]
+name = "len-state"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+len-core = { path = "../len-core" }
+serde_json = "1"
