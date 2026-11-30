@@ -5,9 +5,10 @@ with `len check`, and the output shown is what the command printed.
 
 Before anything can be claimed, we have to say what we are talking about. In
 LEN that is the **ontology level**, L0: the kinds of things there are, the
-particular things, the relations they can stand in, and which statements
-about them we assert or put forward. Nothing at this level is proved, tested
-or weighed. It is vocabulary, and a few sentences written in it.
+particular things, the relations they can stand in, which statements about
+them we assert, and what can be asked of them. Nothing at this level is
+proved, tested or weighed. It is vocabulary, a few sentences written in it,
+and questions answered from those sentences.
 
 ## Where Prolog starts
 
@@ -52,9 +53,9 @@ const Readers: Club
 
 A Prolog reader should stop here for a moment. In Prolog a capital letter
 makes a variable: `Ada` would stand for anything. In LEN a name is whatever
-it was declared to be, and `Ada` is one person. There are no variables at
-this level at all. They arrive with `forall`, in
-[[rules-are-claims|Rules are claims]], and each is introduced by name.
+it was declared to be, and `Ada` is one person. A variable is never made by
+spelling. It is introduced by name, with its type: in a query, below, and
+with `forall` in [[rules-and-queries|Rules and queries]].
 
 ## A relation
 
@@ -71,7 +72,7 @@ check their programs ask for the same line, written `.decl member(person:
 Person, club: Club)` in Soufflé, and a SQL reader will recognise a table
 with two typed columns and no rows.
 
-## A fact and a claim
+## A fact
 
 A **fact** is a statement we assert. It is the Prolog line, and the row of
 the table:
@@ -80,20 +81,22 @@ the table:
 fact member(Ada, Readers)
 ```
 
-A **claim** is a statement we put forward, with a name, so that later work
-can be about it:
+## A query
+
+A **query** asks a question of what has been said. It is written `?-`, as at
+the Prolog prompt, and it stands in the file with the rest:
 
 ```len
-claim BenIsAMember {
-    member(Ben, Readers)
-}
+?- member(Ada, Readers)
+?- member(Ben, Readers)
+?- member(who: Person, Readers)
 ```
 
-Prolog has no word for this. Whatever is in the file is in force. A claim is
-in the file and is not in force: it is open, nothing has settled it, and no
-reasoning may use it unless a resolver says it assumes it. The name is what
-lets the rest of the language talk about the sentence. A goal can ask for
-it, a record can report on it, and another claim can be about it.
+The first two name every place and ask whether the statement holds. The
+third has a **variable**, `who`. A variable is written with its type where it
+first occurs, so `who: Person` asks for the people who are members of the
+readers. Prolog would write `?- member(Who, readers).` and leave the kind of
+thing `Who` is to the reader.
 
 ## Checking
 
@@ -103,8 +106,25 @@ Put these declarations in a file, `club.len`, and check it:
 len check club.len
 ```
 
-The command prints nothing and exits with 0. It has read the file, resolved
-every name and checked every type.
+```text
+club.len:13: member(Ada, Readers): yes
+club.len:14: member(Ben, Readers): not derived
+club.len:15: member(who, Readers): who = Ada
+```
+
+The command exits with 0. It has read the file, resolved every name, checked
+every type, and answered each query on the line where it stands. A file with
+no queries prints nothing.
+
+Ada is a member: the fact says so. Of Ben the answer is **not derived**, and
+the wording is careful. Prolog would print `false`. LEN says only that
+nothing in this file gives it, which is a statement about the file and not
+about Ben. The third query lists every name that fits, and here there is
+one.
+
+All of this is L0, and `len check --ontology-only club.len` prints the same
+three lines. A query is answered and nothing more: no file is written and
+nothing is recorded.
 
 Now make the mistakes Prolog would have accepted. Swap the places of a fact,
 name a club that was never declared, misspell the relation, and write a
@@ -149,8 +169,8 @@ person belongs is not false, it is not a statement.
 | `const` | there is this thing, of this type | an atom, on first use |
 | `rel` | things of these types can be connected this way | a predicate, on first use |
 | `fact` | this statement is asserted | `member(ada, readers).` |
-| `claim` | this statement is put forward, under a name | nothing |
+| `?-` or `query` | is this so, and for which things | `?- member(ada, readers).` |
 
-So far a claim is only a named sentence. Next:
+Next:
 [[relations-functions-and-forms|other ways to write a relation]], and the
 difference between a relation and a function.

@@ -1,4 +1,4 @@
-module ontology.knowledge.reflection
+module formal.knowledge.reflection
 import std.knowledge as k
 import std.knowledge.inquiry as q
 

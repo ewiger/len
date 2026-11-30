@@ -4,44 +4,53 @@ This chapter describes the language as built. Every program in it was
 checked, and where a program is planned or applied, the output shown is what
 `len` printed.
 
-A LEN program says three kinds of thing, and the language keeps them apart.
+A LEN program says four kinds of thing and asks one, and the language keeps
+them apart.
 
 | It says | With | Mood |
 | --- | --- | --- |
-| what exists and what is asserted | `type` `const` `rel` `fn` `fact` | it is so |
+| what exists and what is asserted | `type` `const` `rel` `fn` `fact` | asserted: it is so |
+| how more follows from that | `rule` | governs derivation |
 | what is put forward | `claim` | open: somebody said it |
 | what is wanted | `goal` | desired, and has not happened |
+| what is asked | `?-` | answered, and not kept |
 
-A Prolog program has the first and the third: facts and rules that are so,
-and a query. The second is what LEN adds. A claim may be as plain as
-"Ben is a member" or as strong as a recursive rule, and in both cases it is a
-sentence with a name and nothing more. It becomes a premise only where a
-resolver says it assumes it, and it becomes a result only when a goal asks
-and a backend answers.
+A Prolog program has the first two and the last: facts and rules that are
+in force, and a query at the prompt. LEN has those, and `len check` answers
+the query. What LEN adds is the middle of the table. A claim is a sentence
+with a name and nothing more: it is in the file and not in force. It becomes
+a premise only where a resolver says it assumes it, and it becomes a result
+only when a goal asks and a backend answers. A rule and a claim may state
+the very same formula. They are still two declarations, because a rule is
+for deriving with and a claim is for judging, and the keyword says which.
 
 ## Two levels
 
-The first three sections stay at **L0**, the ontology level: vocabulary, and
-single statements written in it. `len check --ontology-only` accepts exactly
-this level, and a knowledge base can be kept at it for as long as it only
-needs to say things.
+The first four sections stay at **L0**, the ontology level: vocabulary,
+facts, the rules that derive more from them, and queries. `len check
+--ontology-only` accepts exactly this level and answers its queries, so a
+knowledge base can be kept at it for as long as it only needs to say things
+and ask what follows.
 
-The last three are **L1**: propositions built with `and`, `implies` and
-`forall`, goals, and the resolvers that attempt them. L1 adds no new kind of
-thing to talk about. It composes what L0 declared.
+The last two are **L1**, the formal level: claims, goals, and the resolvers
+that attempt them. The proposal that defines the keywords counts `form` with
+L1 as well, though an ontology-only check accepts a form. L1 adds no new
+kind of thing to talk about. It puts up for judgment what L0 can only state
+or derive, chooses who judges and from what, and keeps the result.
 
 ## The sections
 
 - [[a-first-ontology|A first ontology]]. Types, constants, a relation, a
-  fact and a claim. What the checker does that Prolog leaves to you.
+  fact and a query. What the checker does that Prolog leaves to you.
 - [[relations-functions-and-forms|Relations, functions and forms]]. Writing
   a relation the way it is said, a table of facts in one block, and why a
   function is not a relation.
 - [[modules|Modules]]. One ontology over many files: `import`, `from`,
   `private` and module roots.
-- [[rules-are-claims|Rules are claims]]. Horn clauses written as quantified
-  propositions, and the difference between stating a rule and assuming it.
-- [[goals-and-resolvers|Goals and resolvers]]. The query, who answers it,
-  `len plan` and `len apply`, the record, and the stale result.
+- [[rules-and-queries|Rules and queries]]. Horn clauses written as
+  quantified implications, why a rule is not a claim, and what `?-` answers.
+- [[goals-and-resolvers|Goals and resolvers]]. Claims, the goal that asks
+  for one, who answers it, `len plan` and `len apply`, the record, and the
+  stale result.
 - [[what-horn-cannot-say|What Horn cannot say]]. Negation. Why "not derived"
   is not "false", and what LEN does instead of the closed world.

@@ -131,6 +131,12 @@ len render --ontology-only ...          as above, an ontology-only run
 A query asks which constants stand in a relation, and its answers are the
 cell's output.
 
+[[LEN-0018]] implements the query for `.len` files: the shorthand is `?-`,
+atoms are joined by `and`, the facts and rules in scope answer it, and
+`len check` prints the answers. Variables are typed at first occurrence as
+specified here. `show`, `as` and writing answers into a card are still to be
+built with the card reader.
+
 ````markdown
 ```len#eval
 fact member(Alice, CERN)
@@ -345,6 +351,7 @@ of them.
 
 ## Changelog
 
+- 2026-11-30: [[LEN-0018]] implements the query pattern for `.len` files, as `?-` with `and`
 - 2026-11-29: drafted
 - 2026-11-29: `len.individual` renamed to `len.const`, following [[LEN-0003]]
 - 2026-11-29: open questions added on what a cell's output is and on what

@@ -87,6 +87,8 @@ pub struct Inputs {
     pub constants: Vec<String>,
     /// The asserted facts the resolver selects as premises.
     pub facts: Vec<Atom>,
+    /// The rules the resolver selects, by identity, with their propositions.
+    pub rules: Vec<(String, Prop)>,
     /// The claims the resolver assumes, by identity, with their
     /// propositions.
     pub assumed: Vec<(String, Prop)>,
@@ -140,7 +142,7 @@ impl Inputs {
         fn line(out: &mut String, key: &str, value: &str) {
             let _ = writeln!(out, "{key} {} {value}", value.len());
         }
-        let mut out = String::from("len-run 3\n");
+        let mut out = String::from("len-run 4\n");
         line(&mut out, "backend", backend);
         line(&mut out, "version", version);
         line(&mut out, "module", &self.module);
@@ -161,6 +163,10 @@ impl Inputs {
         }
         for fact in &self.facts {
             line(&mut out, "fact", &fact.to_string());
+        }
+        for (id, prop) in &self.rules {
+            line(&mut out, "rule", id);
+            line(&mut out, "proposition", &prop.to_string());
         }
         for (id, prop) in &self.assumed {
             line(&mut out, "assume", id);

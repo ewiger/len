@@ -1,0 +1,12 @@
+// A rule states an implication. A sentence without premises is a fact, and a
+// proposition put up for judgment is a claim.
+
+module reject.rule_not_implication
+
+type Person
+const Alice, Bob: Person
+rel ancestor(x: Person, y: Person)
+
+rule Given {
+    ancestor(Alice, Bob)
+}

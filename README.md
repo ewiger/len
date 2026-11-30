@@ -15,11 +15,12 @@
 
 </div>
 
-**L0 defines the vocabulary of knowledge. L1 supplies universal mechanisms
-for expressing, deriving and obtaining knowledge using that vocabulary.**
+**L0 defines the vocabulary of knowledge, with its facts, rules and queries.
+L1 supplies universal mechanisms for stating, judging and obtaining knowledge
+using that vocabulary.**
 
-LEN declares typed objects, relations and functions, composes them into
-claims, and requests outcomes with goals. A configured resolver attempts each
+LEN declares typed objects, relations and functions, states facts and rules
+about them, composes them into claims, and requests outcomes with goals. A configured resolver attempts each
 goal with a backend, reading the premises and the extensions the ontology
 selects for it, and keeps the result with its inputs and artifacts. Two
 backends run today: `horn` derives ground atoms, and `lean` checks a proof of
@@ -56,10 +57,10 @@ fact parent(Alice, Bob)
 fact parent(Bob, Carol)
 claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-claim Direct {
+rule Direct {
     forall x, y: Person { parent(x, y) implies ancestor(x, y) }
 }
-claim Transitive {
+rule Transitive {
     forall x, y, z: Person {
         parent(x, y) and ancestor(y, z) implies ancestor(x, z)
     }
@@ -69,8 +70,8 @@ decl Horn: r.Backend { name: "horn" }
 decl World: k.Context { description: "Family relationships" }
 decl Family: r.Resolver { backend: Horn context: World }
 fact r.premises(Family, parent)
-fact r.assumes(Family, Direct)
-fact r.assumes(Family, Transitive)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Transitive)
 fact r.handles(Family, ancestor)
 
 goal AncestryOfCarol { AliceAncestorOfCarol }
@@ -105,8 +106,11 @@ the proof is listed to run once more, because it rested on that fact.
 
 The output above is shortened. A satisfied goal records derivability under
 its selected inputs; it does not automatically assert the claim as a fact.
-`Direct` and `Transitive` are claims like any other: naming them asserts
-nothing, and they become premises only because the resolver assumes them.
+`Direct` and `Transitive` are rules: declared inference principles, each
+with its own identity. Declaring them applies them nowhere. This resolver
+applies them because it selects them with `r.uses_rule`, and another
+resolver over the same file may select others. `AliceAncestorOfCarol` is a
+claim: a proposition put up for judgment, which the goal requests.
 
 ## Extensions
 
@@ -179,10 +183,10 @@ LEN is at 0.1.1 and is being built. This is how far it reaches:
 
 | Part | State |
 | --- | --- |
-| The ontology level: `type`, `const`, `rel`, `fact`, `claim`, modules | built: checked by `len check` |
+| The ontology level: `type`, `const`, `rel`, `fact`, `rule`, `query` and `?-`, modules | built: checked by `len check`, which also answers the queries |
 | Knowledge ontology experiment: `fn`, declaration references, typed `decl` and TOML objects | built on this branch: checked data and signatures; no automatic inference |
 | Standard library: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` | bundled LEN source, compiled by the normal checker on import |
-| L1: scoped forms, compound claims (`forall`, `exists`, `and`, `or`, `not`, `implies`, function application), `goal` | built on this branch: domain words are ordinary vocabulary |
+| L1: scoped forms, `claim` with a compound proposition (`forall`, `exists`, `and`, `or`, `not`, `implies`, function application), `goal`, resolvers that select rules with `r.uses_rule` | built on this branch: domain words are ordinary vocabulary |
 | `len plan` and `len apply` | configured `std.resolution` objects; `horn` and `lean` execute; missing backends and bindings are reported |
 | Extensions: manifests, project allow-list, `len extensions` | built on this branch: Lean and Horn sources; Rust is design |
 | Records and stale results | one record per resolved goal, with artifacts; changed inputs list the run again |
@@ -209,14 +213,62 @@ To build the latest source instead, clone the repository and run
 
 ## Two levels
 
-A LEN source has two levels. The **ontology level** says what exists and what
-is asserted. The **formal level** composes that vocabulary into rules and requested
-outcomes. A run with `--ontology-only` accepts the first and reports any
-construct of the second as an error, and it runs and writes nothing:
+A LEN source has two levels. The **ontology level** says what exists, what
+is asserted and how more is derived, and it asks queries. The **formal
+level** puts propositions up for judgment as claims and requests outcomes
+with goals. A run with `--ontology-only` accepts the first and reports any
+construct of the second as an error, and it runs and writes nothing. It
+still answers the queries:
 
 ```sh
 len --ontology-only check examples/ontology/membership.len
 ```
+
+```text
+examples/ontology/membership.len:20: member(Alice, CERN): yes
+examples/ontology/membership.len:21: member(who, CERN): who = Alice
+```
+
+A rule and a query need nothing from the formal level. A query is a
+conjunction of atoms, `?-` is its anonymous spelling, and a variable is
+written with its type where it first occurs:
+
+```len
+module family
+
+type Person
+const Alice, Bob, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+rule Transitive {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+
+?- ancestor(Alice, Carol)
+?- ancestor(Carol, Alice)
+?- ancestor(who: Person, Carol)
+```
+
+`len --ontology-only check family.len` answers each from the facts and the
+rules in scope, with no resolver and no record:
+
+```text
+family.len:19: ancestor(Alice, Carol): yes
+family.len:20: ancestor(Carol, Alice): not derived
+family.len:21: ancestor(who, Carol): who = Alice
+family.len:21: ancestor(who, Carol): who = Bob
+```
+
+Not derived is never a refutation. A claim or a goal in such a run is
+`LEN-L0-001`.
 
 ## Documentation
 

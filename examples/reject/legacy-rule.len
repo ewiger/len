@@ -1,7 +1,0 @@
-// `rule` is not a keyword: a rule is a claim a resolver assumes, such as
-// `claim Up { forall x: T { p(x) implies q(x) } }` with `r.assumes`.
-module reject.legacy_rule
-type T
-rel p(x: T)
-rel q(x: T)
-rule Up(x: T) { p(x) implies q(x) }

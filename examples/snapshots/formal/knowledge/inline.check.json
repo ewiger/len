@@ -13,6 +13,7 @@
       "CasesFile": "std.knowledge.Artifact",
       "CasesSource": "std.knowledge.Resource",
       "Classical": "std.knowledge.Context",
+      "Execution": "Environment",
       "Formula": "std.knowledge.Representation",
       "Meaning": "std.knowledge.Interpretation",
       "Proof": "std.knowledge.inquiry.Witness",
@@ -27,40 +28,26 @@
     "goals": [],
     "objects": [
       {
-        "name": "Bindings",
-        "type": "std.knowledge.BindingMap",
+        "name": "Classical",
+        "type": "std.knowledge.Context",
         "value": {
-          "context": {
-            "kind": "ref",
-            "value": "Classical"
-          },
-          "resource": {
-            "kind": "ref",
-            "value": "ProofSource"
-          }
-        }
-      },
-      {
-        "name": "Build",
-        "type": "std.knowledge.Method",
-        "value": {
-          "adapter": {
-            "kind": "ref",
-            "value": "RustCompiler"
-          },
-          "operation": {
+          "description": {
             "kind": "string",
-            "value": "build"
+            "value": "classical review"
           }
         }
       },
       {
-        "name": "Cases",
-        "type": "std.knowledge.inquiry.Evidence",
+        "name": "ProofSource",
+        "type": "std.knowledge.Resource",
         "value": {
-          "artifact": {
-            "kind": "ref",
-            "value": "CasesFile"
+          "format": {
+            "kind": "string",
+            "value": "lean"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "fixtures/Sort.lean"
           }
         }
       },
@@ -75,16 +62,6 @@
           "uri": {
             "kind": "string",
             "value": "fixtures/sort-cases.csv"
-          }
-        }
-      },
-      {
-        "name": "Classical",
-        "type": "std.knowledge.Context",
-        "value": {
-          "description": {
-            "kind": "string",
-            "value": "classical review"
           }
         }
       },
@@ -121,18 +98,86 @@
         }
       },
       {
-        "name": "ProofSource",
-        "type": "std.knowledge.Resource",
+        "name": "Cases",
+        "type": "std.knowledge.inquiry.Evidence",
         "value": {
-          "format": {
-            "kind": "string",
-            "value": "lean"
-          },
-          "uri": {
-            "kind": "string",
-            "value": "fixtures/Sort.lean"
+          "artifact": {
+            "kind": "ref",
+            "value": "CasesFile"
           }
         }
+      },
+      {
+        "name": "Build",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "RustCompiler"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "build"
+          }
+        }
+      },
+      {
+        "name": "Bindings",
+        "type": "std.knowledge.BindingMap",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "Classical"
+          },
+          "resource": {
+            "kind": "ref",
+            "value": "ProofSource"
+          }
+        }
+      },
+      {
+        "name": "Execution",
+        "type": "Environment",
+        "value": {
+          "reproducible": {
+            "kind": "boolean",
+            "value": false
+          },
+          "retries": {
+            "kind": "integer",
+            "value": 2
+          },
+          "toolchain": {
+            "kind": "record",
+            "value": {
+              "name": {
+                "kind": "string",
+                "value": "rustc"
+              },
+              "release": {
+                "kind": "string",
+                "value": "1.98.1"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "records": [
+      {
+        "fields": {
+          "name": "String",
+          "release": "String"
+        },
+        "name": "Toolchain"
+      },
+      {
+        "fields": {
+          "reproducible": "Boolean",
+          "retries": "Integer",
+          "toolchain": "Toolchain"
+        },
+        "name": "Environment"
       }
     ],
     "relations": [
@@ -141,9 +186,12 @@
         "relation": "reviewable(ctx: std.knowledge.Context)"
       }
     ],
-    "types": []
+    "types": [
+      "Toolchain",
+      "Environment"
+    ]
   },
-  "module": "ontology.knowledge.configured",
-  "path": "ontology/knowledge/configured.len",
+  "module": "formal.knowledge.inline",
+  "path": "formal/knowledge/inline.len",
   "status": "ok"
 }

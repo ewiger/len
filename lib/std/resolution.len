@@ -4,7 +4,7 @@ module std.resolution
 import std.knowledge as k
 
 /// A reasoning engine built into `len`: `horn` derives ground atoms from
-/// selected facts and Horn-shaped claims; `lean` checks a proof of the
+/// selected facts and Horn-shaped rules; `lean` checks a proof of the
 /// translated proposition.
 type Backend { name: String }
 /// A package that implements declarations of LEN modules natively. Its
@@ -20,6 +20,9 @@ rel handles(resolver: Resolver, relation: RelationRef)
 rel resolves_with(request: GoalRef, resolver: Resolver)
 /// The asserted facts of this relation are premises of the resolver.
 rel premises(resolver: Resolver, relation: RelationRef)
+/// The resolver applies this rule. Declaring a rule applies it nowhere;
+/// only a resolver that selects it does.
+rel uses_rule(resolver: Resolver, applied: RuleRef)
 /// The proposition of this claim is a premise of the resolver. Naming a
 /// claim never asserts it; only the resolver assumes it.
 rel assumes(resolver: Resolver, premise: ClaimRef)

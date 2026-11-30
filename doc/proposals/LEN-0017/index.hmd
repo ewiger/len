@@ -6,10 +6,12 @@
 **Supersedes in part**: [[LEN-0002]], [[LEN-0003]], [[LEN-0005]], [[LEN-0006]], [[LEN-0012]], [[LEN-0013]]
 **Superseded in part by**: [[LEN-0018]]
 
-> [[LEN-0018]] removes `rule`, `RuleRef`, `r.uses_rule`, `r.program`,
-> `r.query` and the `method` field of a resolver. A rule is now a claim a
-> resolver assumes (`r.assumes`), native code lives in extensions, and a
-> resolver names a `r.Backend`. Forms, scopes, goals and records below are
+> [[LEN-0018]] removes `r.program`, `r.query` and the `method` field of a
+> resolver: native code lives in extensions, and a resolver names a
+> `r.Backend`. It keeps `rule`, `RuleRef` and `r.uses_rule`, moves `rule` to
+> the ontology level, and gives a rule the compound proposition grammar in
+> place of the premise list below. A resolver may also take a claim as a
+> premise with `r.assumes`. Forms, scopes, goals and records below are
 > unchanged.
 
 ## Decision

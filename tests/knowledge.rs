@@ -4,13 +4,13 @@ use len::elaborator::{check, Loader, NoImports};
 use len::syntax::Level;
 
 fn checked(source: &str, loader: &dyn Loader) -> Module {
-    let result = check(source, "experiment", Level::OntologyOnly, loader);
+    let result = check(source, "experiment", Level::Formal, loader);
     assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
     result.module
 }
 
 fn rejects(source: &str, rule: &str) {
-    let result = check(source, "experiment", Level::OntologyOnly, &NoImports);
+    let result = check(source, "experiment", Level::Formal, &NoImports);
     assert!(
         result.diagnostics.iter().any(|d| d.rule == rule),
         "{source}: {:?}",
@@ -70,7 +70,7 @@ fn references_preserve_import_identity_and_visibility() {
     let private = check(
         "import lib as m\nrel p(c: ClaimRef)\nfact p(m.Hidden)",
         "experiment",
-        Level::OntologyOnly,
+        Level::Formal,
         &host,
     );
     assert!(private
@@ -258,7 +258,7 @@ fn configurations_reject_typos_injection_and_name_collisions() {
     let result = check(
         &format!("{SCHEMA}{INLINE}"),
         "experiment",
-        Level::OntologyOnly,
+        Level::Formal,
         &host,
     );
     assert!(result.diagnostics.iter().any(|d| d.rule == "LEN-NAME-002"));
@@ -266,7 +266,7 @@ fn configurations_reject_typos_injection_and_name_collisions() {
         modules: vec![],
         config: CONFIG.replace("retries = -2", "retries = false"),
     };
-    let result = check(SCHEMA, "experiment", Level::OntologyOnly, &bad);
+    let result = check(SCHEMA, "experiment", Level::Formal, &bad);
     assert!(result
         .diagnostics
         .iter()
@@ -279,7 +279,7 @@ fn invalid_imported_configuration_cannot_pass_as_an_opaque_constant() {
         modules: vec![("lib", "type Context { label: String }")],
         config: "[objects.\"lib.K\"]\ntype=\"Context\"\nvalue={ label = false }".into(),
     };
-    let result = check("import lib as m", "experiment", Level::OntologyOnly, &host);
+    let result = check("import lib as m", "experiment", Level::Formal, &host);
     assert!(result
         .diagnostics
         .iter()
@@ -300,7 +300,7 @@ fn unimplemented_expressiveness_is_reported() {
         "compound_claim",
     ] {
         let source = probes["probes"][key]["source"].as_str().unwrap();
-        let result = check(source, "experiment", Level::OntologyOnly, &NoImports);
+        let result = check(source, "experiment", Level::Formal, &NoImports);
         assert!(
             result
                 .diagnostics

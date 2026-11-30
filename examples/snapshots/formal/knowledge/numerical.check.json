@@ -53,7 +53,7 @@
       "U64"
     ]
   },
-  "module": "ontology.knowledge.numerical",
-  "path": "ontology/knowledge/numerical.len",
+  "module": "formal.knowledge.numerical",
+  "path": "formal/knowledge/numerical.len",
   "status": "ok"
 }

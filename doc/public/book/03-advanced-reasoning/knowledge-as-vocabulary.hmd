@@ -1,13 +1,14 @@
 # Knowledge as vocabulary
 
 This card describes the language as built. The programs are the
-[knowledge examples](https://github.com/ewiger/len/tree/main/examples/ontology/knowledge)
+[knowledge examples](https://github.com/ewiger/len/tree/main/examples/formal/knowledge)
 and
 [knowledge-transfer.len](https://github.com/ewiger/len/blob/main/examples/formal/knowledge-transfer.len)
-of the repository. All but the last are L0 and pass
-`len check --ontology-only`. Their claims are open: checking an ontology
-proves nothing in it. The last is derived by `len apply`, and its output is
-what the command printed.
+of the repository. All of them declare claims, so they are checked at the
+formal level, with `len check`; an ontology-only run refuses a claim. In all
+but the last the claims are open: no goal requests them, and checking
+proves nothing. The last is derived by `len apply`, and its output is what
+the command printed.
 
 The previous chapter ended with three results about one sorting routine that
 are not the same kind of result: a proof in Lean, a build in Rust, a test
@@ -19,7 +20,7 @@ shows what LEN lets you say instead.
 Start with the claim that sorting is possible:
 
 ```len
-module ontology.knowledge.sorting
+module formal.knowledge.sorting
 import std.knowledge as k
 import std.knowledge.inquiry as q
 
@@ -201,7 +202,7 @@ claim Transfer { licensed(Proof, Meaning, Target, Classical) }
 fact checked(Proof, Meaning)
 fact faithful(Meaning, Target, Classical)
 
-claim TransferPolicy {
+rule TransferPolicy {
     forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext {
         checked(w, i) and faithful(i, c, ctx) implies licensed(w, i, c, ctx)
     }
@@ -210,11 +211,13 @@ claim TransferPolicy {
 
 The policy says a witness licenses a claim in a context when it was checked
 against an interpretation *and* that interpretation is faithful to the
-claim there. A variable of the rule ranges over claims: `c: ClaimRef`. This
-is Prolog's meta-interpreter with types on it.
+claim there. It is a `rule`: an inference principle the module declares,
+not a proposition put up for judgment. A variable of the rule ranges over
+claims: `c: ClaimRef`. This is Prolog's meta-interpreter with types on it.
 
-A `horn` resolver that takes both relations as premises and assumes the
-policy answers the goal:
+Declaring the rule applies it nowhere. A `horn` resolver that takes both
+relations as premises and selects the policy with `r.uses_rule` answers the
+goal:
 
 ```len
 decl Horn: r.Backend { name: "horn" }
@@ -222,7 +225,7 @@ decl Review: k.Context { description: "Explicit transfer policy" }
 decl Policy: r.Resolver { backend: Horn context: Review }
 fact r.premises(Policy, checked)
 fact r.premises(Policy, faithful)
-fact r.assumes(Policy, TransferPolicy)
+fact r.uses_rule(Policy, TransferPolicy)
 fact r.handles(Policy, licensed)
 goal TransferReview { Transfer }
 ```
@@ -260,11 +263,11 @@ Or the same objects can be supplied by `.len/config.toml`, under the name
 of the module that owns them:
 
 ```toml
-[objects."ontology.knowledge.configured.Classical"]
+[objects."formal.knowledge.configured.Classical"]
 type = "k.Context"
 value = { description = "classical review" }
 
-[objects."ontology.knowledge.configured.ProofSource"]
+[objects."formal.knowledge.configured.ProofSource"]
 type = "k.Resource"
 value = { uri = "fixtures/Sort.lean", format = "lean" }
 ```

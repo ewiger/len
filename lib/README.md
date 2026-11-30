@@ -8,7 +8,7 @@ neither a checkout of this directory nor `--modules`/`LEN_PATH` configuration.
 | --- | --- | --- |
 | `std.knowledge` | [knowledge/mod.len](std/knowledge/mod.len) | Knowledge objects, contexts, representations and transformations |
 | `std.knowledge.inquiry` | [knowledge/inquiry.len](std/knowledge/inquiry.len) | Evidence, witnesses, judgments and revision |
-| `std.resolution` | [resolution.len](std/resolution.len) | Typed resolver routing, selected premises/rules and native representations |
+| `std.resolution` | [resolution.len](std/resolution.len) | Typed resolver routing, the facts, rules and claims a resolver selects, and its extensions |
 | `std.knowledge.truth` | [knowledge/truth.len](std/knowledge/truth.len) | Contextual truth domains and mappings |
 
 ```len
@@ -24,7 +24,7 @@ claim Accepted { q.establishes(Candidate, Meaning, Review) }
 
 This checks a declaration of an open claim. It does not verify `Candidate`.
 Knowledge concepts and predicates are library definitions, not compiler
-keywords. `ClaimRef`, `TypeRef`, `GoalRef`, `RelationRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
+keywords. `ClaimRef`, `RuleRef`, `TypeRef`, `GoalRef`, `RelationRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
 scalar types are compiler primitives.
 
 `src/library.rs` lists the bundled sources. Add a module there when extending
@@ -39,9 +39,11 @@ are documented in the [assessment](../doc/notes/knowledge-ontology/assessment.md
 
 The experimental runtime consumes `std.resolution` facts during `plan` and
 `apply`. Its parser remains unaware of the library's names. A `Resolver`
-names a `Backend` (`horn` or `lean`) and a context; `assumes` selects claims
-as premises, `premises` selects facts, and `uses` selects an `Extension` that
-`.len/config.toml` allows. `std.knowledge` names such as `Method` and
+names a `Backend` (`horn` or `lean`) and a context; `premises` selects facts,
+`uses_rule` selects the rules the resolver applies, `assumes` selects claims
+as premises, and `uses` selects an `Extension` that `.len/config.toml`
+allows. A rule is a `RuleRef` and a claim a `ClaimRef`; neither is accepted
+for the other. `std.knowledge` names such as `Method` and
 `Representation` are descriptive vocabulary and execute nothing. Opaque
 `const` identities remain legal but provide no executable contents. See
 [the extension contract](../doc/proposals/LEN-0018/index.hmd).

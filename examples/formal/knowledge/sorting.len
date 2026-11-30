@@ -1,5 +1,5 @@
 // Every claim below is an open investigation, not a theorem checked by LEN.
-module ontology.knowledge.sorting
+module formal.knowledge.sorting
 import std.knowledge as k
 import std.knowledge.inquiry as q
 

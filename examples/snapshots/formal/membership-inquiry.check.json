@@ -2,8 +2,9 @@
   "diagnostics": [],
   "elaborated": {
     "claims": {
-      "RegisterRelevant": "supports(Register, ontology.membership.Membership)",
-      "TerminationRelevant": "challenges(Termination, ontology.membership.Membership)"
+      "Membership": "ontology.membership.member(ontology.membership.Bob, ontology.membership.CERN)",
+      "RegisterRelevant": "supports(Register, Membership)",
+      "TerminationRelevant": "challenges(Termination, Membership)"
     },
     "constants": {
       "MembershipReview": "std.knowledge.Context",
@@ -17,7 +18,7 @@
       {
         "claim": null,
         "name": "MembershipSettled",
-        "proposition": "weighed(ontology.membership.Membership, MembershipReview)"
+        "proposition": "weighed(Membership, MembershipReview)"
       }
     ],
     "objects": [

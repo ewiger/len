@@ -44,7 +44,7 @@
     ],
     "types": []
   },
-  "module": "ontology.knowledge.reflection",
-  "path": "ontology/knowledge/reflection.len",
+  "module": "formal.knowledge.reflection",
+  "path": "formal/knowledge/reflection.len",
   "status": "ok"
 }

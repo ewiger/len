@@ -4,33 +4,97 @@ This card describes the language as built. The program was checked, planned
 and applied, and the output shown is what `len` printed, with the path of
 the project shortened.
 
-In Prolog you ask at a prompt:
+The [[rules-and-queries|previous card]] asked a question at L0:
 
-```prolog
-?- ancestor(alice, carol).
-true.
+```len
+?- ancestor(Alice, Carol)
 ```
 
-The answer is true, and then the prompt is back and the answer is gone. It
-was true of whatever happened to be loaded, by whatever the interpreter did.
-LEN writes down each thing that sentence left out: what is wanted, who is
-asked, what they may use, and what came of it.
+```text
+family.len:23: ancestor(Alice, Carol): yes
+```
+
+That is the Prolog prompt, and it has the prompt's limits. The answer is
+yes, and then the command has ended and the answer is gone. It was yes by
+every fact and every rule that happened to be in scope, and nothing says
+which of them it stood on. That is enough for looking around an ontology.
+It is not enough for an answer somebody will rely on.
+
+This card is where **L1**, the formal level, starts. L1 writes down each
+thing the query left out: what is in question, what is wanted, who is asked,
+what they may use, and what came of it.
+
+| | A query, `?-` | A goal |
+| --- | --- | --- |
+| Level | L0 | L1 |
+| Asks | a conjunction of atoms, with variables | any proposition, with no variables to fill |
+| Answered by | `len check`, at once | a resolver, at `len apply` |
+| From | every fact and rule in scope | the premises and rules the resolver names |
+| Leaves | a line of output | a record and an artifact |
+
+## A claim
+
+A **claim** is a proposition put up for judgment, with a name:
+
+```len
+claim CarolDescends {
+    ancestor(Alice, Carol)
+}
+```
+
+Prolog has no word for this. Whatever is in a Prolog file is in force. A
+claim is in the file and is not in force: it is open, nothing has settled
+it, and it supplies nothing to anyone. A query does not see it, and no
+resolver uses it unless the resolver says it assumes it. It stays open until
+a goal asks for it and a backend answers.
+
+The name is what lets the rest of the language talk about the sentence. A
+goal can ask for it, a record can report on it, and a fact can be about it,
+through a place of type `ClaimRef`.
+
+A claim holds any proposition: a plain atom, as here, or one built with
+`not`, `exists` and the rest. These are claims, and neither could be a rule
+or a query:
+
+```len
+claim EveryoneHasAParent {
+    forall y: Person { exists x: Person { parent(x, y) } }
+}
+claim NobodyIsTheirOwnAncestor {
+    forall x: Person { not ancestor(x, x) }
+}
+```
+
+`len check` accepts them. Whether anything can settle them depends on which
+backend is asked. An ontology-only check stops at a claim, and at a goal in
+the same words:
+
+```text
+family.len:25:1: error[LEN-L0-001]: `claim` is a formal-level mechanism; this run is ontology-only
+```
 
 ## A goal
 
-A **goal** is a proposition somebody wants settled, with a name:
+A **goal** is a proposition somebody wants settled, with a name. It may
+state the proposition, or name a claim, which stands for its proposition:
 
 ```len
-goal CarolDescends { ancestor(Alice, Carol) }
+goal Lineage { CarolDescends }
+goal Backwards { ancestor(Carol, Alice) }
 ```
 
-It is the Prolog query, kept in the file. Being in the file changes its
-nature. A query is something you do; a goal is something that is wanted and
-has not happened, and it stays wanted until a result is recorded for it.
+A goal is not a query that was kept. A query is something you do. A goal is
+something that is wanted and has not happened, and it stays wanted until a
+result is recorded for it. A goal asks for claims and propositions only. A
+rule is declared, not judged, so a goal cannot ask for one:
+
+```text
+reject/rule-in-goal.len:15:15: error[LEN-GOAL-013]: `Direct` is not a claim: a goal requests propositions put up for judgment, and a rule or a query is not one
+```
 
 ## A resolver
 
-A goal is attempted by a **resolver**. Here is the first surprise of L1: a
+A goal is attempted by a **resolver**. Here is the surprise of L1: a
 resolver is not syntax. It is an object of a type the standard library
 declares, written with `decl`, which gives a value to each field of the
 type:
@@ -54,21 +118,67 @@ What the resolver may use is said with ordinary facts, over relations of
 
 ```len
 fact r.premises(Family, parent)
-fact r.assumes(Family, Direct)
-fact r.assumes(Family, Through)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Through)
 fact r.handles(Family, ancestor)
 ```
 
 | Fact | Says | In Prolog |
 | --- | --- | --- |
 | `r.premises(Family, parent)` | the asserted facts of `parent` are premises | every fact in the file is, always |
-| `r.assumes(Family, Direct)` | the proposition of this claim is a premise | every clause in the file is, always |
+| `r.uses_rule(Family, Direct)` | the resolver applies this rule | every clause in the file is applied, always |
+| `r.assumes(Granted, CarolAdoptedDan)` | the proposition of this claim is a premise | nothing: a clause is in force or absent |
 | `r.handles(Family, ancestor)` | goals over `ancestor` come here by default | there is one interpreter |
 | `r.resolves_with(G, Family)` | this goal comes here, whatever `handles` says | there is one interpreter |
 
 These are facts like `parent(Alice, Bob)`. The configuration of the
 reasoning is written in the language it reasons about, is checked by the
 same checker, and could itself be asked about.
+
+Declaring a rule applied it to queries. It applies it to no resolver: a
+resolver uses the rules it selects with `r.uses_rule` and no others. In the
+same way a claim is a premise only for a resolver that assumes it. The two
+relations take different things. `r.uses_rule` takes a rule and `r.assumes`
+takes a claim, and the checker holds them apart:
+
+```text
+adoption.len:46:24: error[LEN-TYPE-001]: `Direct` is of type `RuleRef`, expected `ClaimRef`
+```
+
+## A claim as a premise
+
+`r.assumes` is for reasoning from something that is not given. Suppose Carol
+has applied to adopt Dan. That is not a fact, and it should not be written
+as one. It is a claim, and a second resolver, with its own context, takes it
+as a premise:
+
+```len
+claim CarolAdoptedDan {
+    parent(Carol, Dan)
+}
+
+decl Hypothetical: k.Context { description: "The family, if the adoption is granted" }
+decl Granted: r.Resolver { backend: Horn context: Hypothetical }
+fact r.premises(Granted, parent)
+fact r.uses_rule(Granted, Direct)
+fact r.uses_rule(Granted, Through)
+fact r.assumes(Granted, CarolAdoptedDan)
+
+goal DanDescends { ancestor(Alice, Dan) }
+goal DanDescendsIfGranted { ancestor(Alice, Dan) }
+fact r.resolves_with(DanDescendsIfGranted, Granted)
+```
+
+Applied, the two goals come out differently, and each result says whose it
+is:
+
+```text
+  > resolve DanDescends in Family             backend horn   unsatisfied: not derived; the least model has 5 atoms
+  > resolve DanDescendsIfGranted in Granted   backend horn   satisfied: proved in 4 clause steps
+```
+
+The claim is still open. `Granted` reasoned from it and did not settle it.
+The rest of this card goes back to the family without Dan.
 
 ## Two resolvers, one file
 
@@ -79,14 +189,14 @@ first:
 decl Bare: r.Resolver { backend: Horn context: World }
 fact r.premises(Bare, parent)
 
-goal CarolDescends { ancestor(Alice, Carol) }
+goal Lineage { CarolDescends }
 goal Backwards { ancestor(Carol, Alice) }
-goal WithoutRules { ancestor(Alice, Carol) }
+goal WithoutRules { CarolDescends }
 fact r.resolves_with(WithoutRules, Bare)
 ```
 
-`Bare` knows who is whose parent and assumes neither claim about ancestry.
-`WithoutRules` asks it the question `CarolDescends` asks `Family`.
+`Bare` knows who is whose parent and selects neither rule of ancestry.
+`WithoutRules` asks it the question `Lineage` asks `Family`.
 
 ## Plan
 
@@ -100,14 +210,14 @@ len plan family.len
 len will perform the following actions on target local (/home/ada/family):
 
 Run:
-  > run       resolve CarolDescends in Family   backend horn
-  > run       resolve Backwards in Family       backend horn
-  > run       resolve WithoutRules in Bare      backend horn
+  > run       resolve Lineage in Family      backend horn
+  > run       resolve Backwards in Family    backend horn
+  > run       resolve WithoutRules in Bare   backend horn
   = 0 results current
 
 Write:
-  + create    len/goals/family/CarolDescends.record.yaml   record goal/family.CarolDescends
-              known after apply: resolve CarolDescends in Family
+  + create    len/goals/family/Lineage.record.yaml   record goal/family.Lineage
+              known after apply: resolve Lineage in Family
   + create    len/goals/family/Backwards.record.yaml   record goal/family.Backwards
               known after apply: resolve Backwards in Family
   + create    len/goals/family/WithoutRules.record.yaml   record goal/family.WithoutRules
@@ -131,15 +241,15 @@ len apply family.len
 
 ```text
 Ran:
-  > resolve CarolDescends in Family   backend horn   satisfied: proved in 2 clause steps
-                                      derivation sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
-  > resolve Backwards in Family       backend horn   unsatisfied: not derived; the least model has 5 atoms
-                                      model sha256:d1fd000778e0043aa4228a121d1ec7c276e2ede9c9acc2a57e54ac3466b3e57d
-  > resolve WithoutRules in Bare      backend horn   unsatisfied: not derived; the least model has 2 atoms
-                                      model sha256:6de6e89dbfcb03b350557bff5aceb71e03a405592118d6566679b41d4042a5eb
+  > resolve Lineage in Family      backend horn   satisfied: proved in 2 clause steps
+                                   derivation sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
+  > resolve Backwards in Family    backend horn   unsatisfied: not derived; the least model has 5 atoms
+                                   model sha256:d1fd000778e0043aa4228a121d1ec7c276e2ede9c9acc2a57e54ac3466b3e57d
+  > resolve WithoutRules in Bare   backend horn   unsatisfied: not derived; the least model has 2 atoms
+                                   model sha256:6de6e89dbfcb03b350557bff5aceb71e03a405592118d6566679b41d4042a5eb
 
 Wrote:
-  created   len/goals/family/CarolDescends.record.yaml   record goal/family.CarolDescends
+  created   len/goals/family/Lineage.record.yaml   record goal/family.Lineage
   created   len/goals/family/Backwards.record.yaml   record goal/family.Backwards
   created   len/goals/family/WithoutRules.record.yaml   record goal/family.WithoutRules
 
@@ -148,13 +258,14 @@ Apply: 3 run, 3 written, 0 skipped, 0 failed.
 
 Three results, and each is worth reading.
 
-**`CarolDescends` is satisfied.** `Family` derived the atom in two clause
+**`Lineage` is satisfied.** `Family` derived the atom in two clause
 steps, and the derivation is kept.
 
-**`WithoutRules` is unsatisfied.** It is the same proposition, and the
-answer is different, because `Bare` assumes no rule. Its whole world is two
-`parent` facts. Neither result is wrong. Each is about a resolver, and says
-which.
+**`WithoutRules` is unsatisfied.** It is the same claim, and the answer is
+different, because `Bare` selects no rule. Its whole world is two `parent`
+facts. Neither result is wrong. Each is about a resolver, and says which.
+The query at the top of this card could not have told them apart: it had
+every rule in scope, and no way to leave one out.
 
 **`Backwards` is unsatisfied**, and the wording is careful: *not derived*.
 `Family` built everything that follows from its premises, five atoms, and
@@ -188,20 +299,20 @@ Each goal now has a record, beside the source:
 # A record written by `len apply`. The `len` key is its stamp: an edit to
 # anything below it is detected by the next `len plan`.
 len:
-  resource: goal/family.CarolDescends
-  digest: sha256:f19a81df01960222400fa9c3f9a91d66aac593ed6c3bcf7e99c39db94ad4a574
-  inputs: sha256:f54be2be5a72a417bd1b518b0e5d70c11d53b3ff6e9c6260eb19b6993c09632e
-  applied: 2026-11-30T20:31:03Z
-goal: CarolDescends
+  resource: goal/family.Lineage
+  digest: sha256:9987e96df054f3efb164f80db3d7a5c8d937dfd1ea05b079ce505dddc70dd461
+  inputs: sha256:6c80ff77cb27265d1eb577c739d9d394612778453e4658ae69cb723774773a58
+  applied: 2026-11-30T22:13:29Z
+goal: Lineage
 module: family
 proposition: ancestor(Alice, Carol)
 results:
-- obligation: resolve CarolDescends in Family
+- obligation: resolve Lineage in Family
   resolver: Family
   context: World
   backend: horn
   version: 0.1.1
-  inputs: sha256:c70d170288216db39bef1f62ca4558fe30446967c934a5e609387eaac3ab649e
+  inputs: sha256:7236e1847d33258a9b07b148ca4d4219a6cfbce6b03418e7e1d635adf8e1ac7c
   outcome: satisfied
   artifact: sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
   kind: derivation
@@ -213,7 +324,7 @@ This is Prolog's `true.`, with everything it stood on: the proposition, the
 resolver, the context, the backend and its version, a digest of the inputs,
 and the address of an artifact. The artifact is the proof: a JSON file under
 `len/artifacts/`, holding a tree of atoms. Drawn by hand here, with the
-clauses spelled exactly as the artifact spells them, which is the way Prolog
+rules spelled exactly as the artifact spells them, which is the way Prolog
 would:
 
 ```text
@@ -250,14 +361,14 @@ Now delete one line of the program, `fact parent(Bob, Carol)`, and plan:
 
 ```text
 Run:
-  > run       resolve CarolDescends in Family   backend horn
-  > run       resolve Backwards in Family       backend horn
-  > run       resolve WithoutRules in Bare      backend horn
+  > run       resolve Lineage in Family      backend horn
+  > run       resolve Backwards in Family    backend horn
+  > run       resolve WithoutRules in Bare   backend horn
   = 0 results current
 
 Write:
-  ~ update    len/goals/family/CarolDescends.record.yaml   record goal/family.CarolDescends
-              known after apply: resolve CarolDescends in Family
+  ~ update    len/goals/family/Lineage.record.yaml   record goal/family.Lineage
+              known after apply: resolve Lineage in Family
   ~ update    len/goals/family/Backwards.record.yaml   record goal/family.Backwards
               known after apply: resolve Backwards in Family
   ~ update    len/goals/family/WithoutRules.record.yaml   record goal/family.WithoutRules
@@ -273,7 +384,7 @@ sources, and a digest stands in for the timestamp. Applying gives the new
 answer:
 
 ```text
-  > resolve CarolDescends in Family   backend horn   unsatisfied: not derived; the least model has 2 atoms
+  > resolve Lineage in Family      backend horn   unsatisfied: not derived; the least model has 2 atoms
 ```
 
 The claim about Carol did not change. A fact it rested on did, and the
@@ -284,11 +395,14 @@ an `unsatisfied` into a `satisfied`, and the stamp no longer matches:
 
 ```text
 Run:
-  x no run    resolve Backwards in Family       not runnable: its record needs a person's attention
+  x no run    resolve Backwards in Family    not runnable: its record needs a person's attention
   = 2 results current
 
 Write:
   ! drift     len/goals/family/Backwards.record.yaml   record goal/family.Backwards   edited in the knowledge base since it was applied; no action
+  = 2 resources unchanged
+
+Plan: 0 to run, 1 not runnable, 1 drift, nothing to write.
 ```
 
 LEN does not overwrite the edit and does not trust it. It stops and says a
@@ -298,10 +412,11 @@ person has to look.
 
 | Word | Says |
 | --- | --- |
+| `claim` | this proposition is put up for judgment, under a name |
 | `goal` | this proposition is wanted |
 | `decl` | here is an object of this type, with these field values |
 | `r.Resolver` | one configured way of attempting goals |
-| `r.premises`, `r.assumes` | what a resolver may use: facts by relation, claims by name |
+| `r.premises`, `r.uses_rule`, `r.assumes` | what a resolver may use: facts by relation, rules and claims by name |
 | `r.handles`, `r.resolves_with` | which goals a resolver attempts |
 | `len plan` | what would run and what would be written |
 | `len apply` | run it, keep the artifact, write the record |

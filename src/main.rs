@@ -272,11 +272,18 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
             .any(|d| d.severity == Severity::Error);
         failed |= errors;
         let shown = file.display().to_string().replace('\\', "/");
+        // Queries are asked of a module that checked.
+        let answered = if errors {
+            Vec::new()
+        } else {
+            len::horn::answer(&checked.module)
+        };
         if json {
             reports.push(report(
                 &shown,
                 &checked.module,
                 &checked.diagnostics,
+                &answered,
                 errors,
             ));
         } else {
@@ -285,6 +292,27 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
                     "{shown}:{}:{}: {}[{}]: {}",
                     d.pos.line, d.pos.column, d.severity, d.rule, d.message
                 );
+            }
+            for query in &answered {
+                let said = |answer: &str| {
+                    println!("{shown}:{}: {}: {answer}", query.line, query.question);
+                };
+                if query.variables.is_empty() {
+                    said(if query.holds() { "yes" } else { "not derived" });
+                } else if !query.holds() {
+                    said("no answers");
+                }
+                for row in &query.answers {
+                    let bound: Vec<String> = query
+                        .variables
+                        .iter()
+                        .zip(row)
+                        .map(|(variable, value)| format!("{variable} = {value}"))
+                        .collect();
+                    if !bound.is_empty() {
+                        said(&bound.join(", "));
+                    }
+                }
             }
         }
     }
@@ -306,7 +334,13 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
 }
 
 /// One file's part of the envelope: its diagnostics and what it declares.
-fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool) -> Value {
+fn report(
+    path: &str,
+    module: &Module,
+    diagnostics: &[Diagnostic],
+    answered: &[len::horn::Answered],
+    errors: bool,
+) -> Value {
     let diagnostics: Vec<Value> = diagnostics
         .iter()
         .map(|d| {
@@ -362,6 +396,38 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
                 "proposition": r.prop.to_string() })).collect::<Vec<_>>(),
         },
     });
+    if !module.rules.is_empty() {
+        let rules: Map<String, Value> = module
+            .rules
+            .iter()
+            .map(|rule| {
+                let prop = rule.proposition().as_ref().map(ToString::to_string);
+                (rule.name.clone(), json!(prop))
+            })
+            .collect();
+        result["elaborated"]["rules"] = Value::Object(rules);
+    }
+    if !answered.is_empty() {
+        result["queries"] = json!(answered
+            .iter()
+            .map(|query| {
+                let answers: Vec<Map<String, Value>> = query
+                    .answers
+                    .iter()
+                    .map(|row| {
+                        query
+                            .variables
+                            .iter()
+                            .zip(row)
+                            .map(|(variable, value)| (variable.clone(), json!(value)))
+                            .collect()
+                    })
+                    .collect();
+                json!({ "name": query.name, "line": query.line, "query": query.question,
+                    "holds": query.holds(), "answers": answers })
+            })
+            .collect::<Vec<_>>());
+    }
     if !module.functions.is_empty() {
         result["elaborated"]["functions"] = json!(module
             .functions

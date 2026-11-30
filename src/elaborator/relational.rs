@@ -179,6 +179,16 @@ impl Elaborator {
             .iter()
             .map(|t| t.text.as_str())
             .collect::<String>();
+        if let Some((_, Entity::Rule | Entity::Query)) = self.scope.lookup(&written) {
+            let pos = expr.tokens.first().map(|t| t.pos).unwrap_or_default();
+            let message = format!(
+                "`{written}` is not a claim: a goal requests propositions put up for judgment, \
+                 and a rule or a query is not one"
+            );
+            self.error("LEN-GOAL-013", pos, message);
+            self.field("name", &written);
+            return None;
+        }
         let Some((id, Entity::Claim)) = self.scope.lookup(&written) else {
             return Some(None);
         };

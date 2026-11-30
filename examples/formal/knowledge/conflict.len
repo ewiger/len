@@ -1,4 +1,4 @@
-module ontology.knowledge.conflict
+module formal.knowledge.conflict
 import std.knowledge as k
 import std.knowledge.inquiry as q
 import std.knowledge.truth as t

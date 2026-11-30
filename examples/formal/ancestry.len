@@ -1,5 +1,5 @@
-// The definition of ancestry is two Horn-shaped claims a resolver assumes.
-// Its transitivity is universal, so `horn` cannot settle it: a `lean`
+// The definition of ancestry is two rules, which the resolver selects.
+// Its transitivity is a claim, and it is universal, so `horn` cannot settle it: a `lean`
 // resolver with a configured extension that binds the vocabulary can.
 module formal.ancestry
 import std.knowledge as k
@@ -9,10 +9,10 @@ type Person
 rel parent(x: Person, y: Person)
 rel ancestor(x: Person, y: Person)
 
-claim Direct {
+rule Direct {
     forall x, y: Person { parent(x, y) implies ancestor(x, y) }
 }
-claim Through {
+rule Through {
     forall x, y, z: Person {
         parent(x, y) and ancestor(y, z) implies ancestor(x, z)
     }
@@ -24,12 +24,12 @@ claim AncestryTransitive {
 }
 
 decl Lean: r.Backend { name: "lean" }
-decl Genealogy: k.Context { description: "Ancestry as the least relation closed under both claims" }
+decl Genealogy: k.Context { description: "Ancestry as the least relation closed under both rules" }
 decl Inductive: r.Extension { name: "genealogy" }
 decl Proofs: r.Resolver { backend: Lean context: Genealogy }
 fact r.uses(Proofs, Inductive)
-fact r.assumes(Proofs, Direct)
-fact r.assumes(Proofs, Through)
+fact r.uses_rule(Proofs, Direct)
+fact r.uses_rule(Proofs, Through)
 
 goal Transitivity { AncestryTransitive }
 fact r.resolves_with(Transitivity, Proofs)

@@ -15,6 +15,8 @@ pub enum Type {
     Named(String),
     /// Identity of a named claim declaration, not its truth or an instance.
     ClaimRef,
+    /// Identity of a rule declaration, not its application.
+    RuleRef,
     /// Identity of a type declaration, without a universe or subtype relation.
     TypeRef,
     GoalRef,
@@ -33,6 +35,7 @@ impl fmt::Display for Type {
         match self {
             Type::Named(name) => f.write_str(name),
             Type::ClaimRef => f.write_str("ClaimRef"),
+            Type::RuleRef => f.write_str("RuleRef"),
             Type::TypeRef => f.write_str("TypeRef"),
             Type::GoalRef => f.write_str("GoalRef"),
             Type::RelationRef => f.write_str("RelationRef"),
@@ -217,7 +220,7 @@ impl fmt::Display for Application {
     }
 }
 
-/// A proposition over the vocabulary. An L0 claim is one atom; L1 composes
+/// A proposition over the vocabulary. A fact is one atom; rules and claims compose
 /// atoms with connectives and quantifiers. A proposition names its question;
 /// it asserts nothing and selects no method.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -329,6 +332,27 @@ impl Prop {
         }
     }
 
+    /// Whether a function is applied anywhere in the proposition.
+    pub fn applies_function(&self) -> bool {
+        let mut found = false;
+        self.visit(&mut |app| {
+            found |= app.args.iter().any(|t| matches!(t, Term::Apply(..)));
+        });
+        found
+    }
+
+    /// The proposition under its leading universal quantifiers, with the
+    /// variables they bind, outermost first.
+    pub fn under_universals(&self) -> (Vec<(String, Type)>, &Prop) {
+        let mut vars = Vec::new();
+        let mut body = self;
+        while let Prop::Forall(bound, inner) = body {
+            vars.extend(bound.iter().cloned());
+            body = inner;
+        }
+        (vars, body)
+    }
+
     /// The universal closure over the given parameters.
     pub fn closed(self, params: &[(String, Type)]) -> Prop {
         if params.is_empty() {
@@ -375,7 +399,7 @@ impl fmt::Display for Prop {
 pub struct Claim {
     pub name: String,
     pub params: Vec<(String, Type)>,
-    /// The single atom of an L0 claim; `None` for a compound proposition or
+    /// The single atom of an atomic claim; `None` for a compound proposition or
     /// a body that did not elaborate.
     pub atom: Option<Atom>,
     /// The body, without the closure over `params`. `None` when it did not
@@ -388,6 +412,70 @@ impl Claim {
     /// The proposition the claim names: its body, closed over its parameters.
     pub fn proposition(&self) -> Option<Prop> {
         self.prop.clone().map(|p| p.closed(&self.params))
+    }
+}
+
+/// A declared inference principle (L0). It has its own identity, distinct
+/// from a claim that states the same proposition: a rule is not put up for
+/// judgment, and declaring it applies it nowhere. A query applies the rules
+/// in scope; a resolver applies the ones it selects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rule {
+    pub name: String,
+    pub params: Vec<(String, Type)>,
+    /// The body, without the closure over `params`. `None` when it did not
+    /// elaborate.
+    pub prop: Option<Prop>,
+    pub private: bool,
+}
+
+impl Rule {
+    /// The proposition the rule states: its body, closed over its parameters.
+    pub fn proposition(&self) -> Option<Prop> {
+        self.prop.clone().map(|p| p.closed(&self.params))
+    }
+}
+
+/// A question asked of the facts and rules in scope (L0): a conjunction of
+/// atoms over typed variables. It is answered, never judged or recorded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Query {
+    /// The declared name, or `?1`, `?2`, ... for the anonymous queries of a
+    /// module in the order written.
+    pub name: String,
+    pub line: u32,
+    pub params: Vec<(String, Type)>,
+    pub atoms: Vec<Atom>,
+}
+
+impl Query {
+    /// The question as a proposition.
+    pub fn proposition(&self) -> Prop {
+        let mut atoms: Vec<Prop> = self
+            .atoms
+            .iter()
+            .map(|a| {
+                Prop::Atom(Application {
+                    relation: a.relation.clone(),
+                    args: a
+                        .args
+                        .iter()
+                        .map(|arg| {
+                            if self.params.iter().any(|(n, _)| n == arg) {
+                                Term::Var(arg.clone())
+                            } else {
+                                Term::Const(arg.clone())
+                            }
+                        })
+                        .collect(),
+                })
+            })
+            .collect();
+        if atoms.len() == 1 {
+            atoms.remove(0)
+        } else {
+            Prop::And(atoms)
+        }
     }
 }
 
@@ -446,6 +534,8 @@ pub struct Module {
     pub functions: Vec<Function>,
     pub facts: Vec<Atom>,
     pub claims: Vec<Claim>,
+    pub rules: Vec<Rule>,
+    pub queries: Vec<Query>,
     pub requests: Vec<Request>,
     /// Doc comments, by the name of the declaration they document.
     pub docs: std::collections::BTreeMap<String, String>,
@@ -454,31 +544,29 @@ pub struct Module {
     pub dependencies: Vec<Module>,
 }
 
-/// A definite Horn clause read from an assumed claim of the form
-/// `forall xs { p1 and ... implies q }`. It is not syntax: a resolver
-/// derives it from a claim it selects as a premise.
+/// A definite Horn clause read from a proposition of the form
+/// `forall xs { p1 and ... implies q }`. It is not syntax: an engine derives
+/// it from a rule it applies or from a claim a resolver assumes.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Rule {
-    /// The identity of the claim it was read from.
+pub struct Clause {
+    /// The identity of the declaration it was read from.
     pub name: String,
     pub params: Vec<(String, Type)>,
     pub body: Vec<Atom>,
     pub head: Atom,
 }
 
-impl Rule {
-    /// The clause a claim's proposition denotes, or why it is not one.
-    pub fn from_claim(name: &str, prop: &Prop) -> Result<Rule, String> {
-        let (params, body) = match prop {
-            Prop::Forall(params, body) => (params.clone(), body.as_ref()),
-            other => (Vec::new(), other),
-        };
+impl Clause {
+    /// The clause a proposition denotes, or why it is not one. `what` says
+    /// which kind of declaration `name` is: `rule`, `claim`.
+    pub fn from_prop(what: &str, name: &str, prop: &Prop) -> Result<Clause, String> {
+        let (params, body) = prop.under_universals();
         let atom = |p: &Prop| match p {
             Prop::Atom(app) => app.atom().ok_or_else(|| {
-                format!("claim `{name}` applies a function, which a Horn clause cannot")
+                format!("{what} `{name}` applies a function, which a Horn clause cannot")
             }),
             _ => Err(format!(
-                "claim `{name}` is not a Horn clause: write `forall xs {{ p and q implies r }}`"
+                "{what} `{name}` is not a Horn clause: write `forall xs {{ p and q implies r }}`"
             )),
         };
         let (premises, head) = match body {
@@ -496,10 +584,10 @@ impl Rule {
             .find(|(var, _)| !premises.iter().any(|a| a.args.contains(var)))
         {
             return Err(format!(
-                "claim `{name}` is not range-restricted: `{var}` occurs in no premise"
+                "{what} `{name}` is not range-restricted: `{var}` occurs in no premise"
             ));
         }
-        Ok(Rule {
+        Ok(Clause {
             name: name.to_string(),
             params,
             body: premises,

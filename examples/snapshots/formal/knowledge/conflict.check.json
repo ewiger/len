@@ -60,7 +60,7 @@
     "relations": [],
     "types": []
   },
-  "module": "ontology.knowledge.conflict",
-  "path": "ontology/knowledge/conflict.len",
+  "module": "formal.knowledge.conflict",
+  "path": "formal/knowledge/conflict.len",
   "status": "ok"
 }

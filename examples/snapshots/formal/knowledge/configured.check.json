@@ -143,7 +143,7 @@
     ],
     "types": []
   },
-  "module": "ontology.knowledge.configured",
-  "path": "ontology/knowledge/configured.len",
+  "module": "formal.knowledge.configured",
+  "path": "formal/knowledge/configured.len",
   "status": "ok"
 }

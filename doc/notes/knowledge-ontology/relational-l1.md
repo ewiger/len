@@ -1,29 +1,37 @@
 # Relational L1 experiment
 
 The branch implements the central hypothesis in an executable fragment:
-**L0 supplies vocabulary; L1 composes it into propositions and requests
-them; extensions implement the vocabulary natively.**
+**L0 supplies vocabulary, facts, rules and queries; L1 puts propositions
+over it up for judgment and requests them; extensions implement the
+vocabulary natively.**
 [LEN-0017](../../proposals/LEN-0017/index.hmd) specifies forms, scopes, goals
 and configured resolution.
-[LEN-0018](../../proposals/LEN-0018/index.hmd) removes `rule`, introduces
-compound claims and adds extensions with a Lean backend. Both are breaking
+[LEN-0018](../../proposals/LEN-0018/index.hmd) introduces compound
+propositions, keeps `rule` as an ontology-level declaration that a resolver
+selects, adds queries at L0, and adds extensions with a Lean backend. Both are breaking
 replacements of the earlier L1 grammar. The [L0 assessment](assessment.md)
 remains the historical measurement of the preceding experiment.
+
+2026-11-30: an earlier draft of LEN-0018 removed `rule` and wrote a rule as a
+claim that a resolver assumes, with `claim` at L0. The proposal as it stands
+restores `rule`, adds `query` and `?-`, and moves `claim` to L1. This note
+describes the language after that change.
 
 ## Keywords
 
 | Level | Keywords |
 | --- | --- |
-| L0 ontology | `type`, `rel`, `fn`, `const`, `decl`, `claim`, `fact` |
-| L1 mechanisms | `form`, `goal` |
+| L0 ontology | `type`, `rel`, `fn`, `const`, `decl`, `fact`, `rule`, `query` (shorthand `?-`) |
+| L1 mechanisms | `form`, `claim`, `goal` |
 | Modules | `module`, `import` (`from`, `as`, `except`), `private`; `internal` reserved as in HQL |
 | Proposition syntax | `and`, `or`, `not`, `implies`, `forall`, `exists` |
 
 Every keyword of the earlier grammar (`formal`, `define`, `context`,
 `method`, `evidence`, `model`, `policy`, `card`, `implement`, `interpret`,
-`prove`, `disprove`, `evaluate`, `justify`, `conclude`, `needs`, `assume`,
-`rule`) is an ordinary name now. `query` and context-specific `use` were
-never reintroduced.
+`prove`, `disprove`, `evaluate`, `justify`, `conclude`, `needs`, `assume`)
+is an ordinary name now. `rule` and `query` are keywords of L0, each with a
+new body: a rule is one compound proposition, and a query is a conjunction
+of atoms. Context-specific `use` was never reintroduced.
 
 ## Measured outcomes
 
@@ -32,13 +40,15 @@ never reintroduced.
 | Named forms | Words such as `prove`, `verify`, `interpret`, `context` and `method` are ordinary names; forms can reorder parameters and use call notation | `old_domain_words_are_ordinary_vocabulary`, `forms_can_use_call_syntax_without_declaring_another_relation` |
 | Scoped forms | Any positions can be fixed in a header; rows fill remaining typed arguments | `scope_binds_any_positions_and_only_fact_asserts` |
 | Compound claims | Connectives, quantifiers and function application are typed; precedence is `not`, `and`, `or`, `implies`; parameters close universally | `compound_claims_are_typed_and_horn_reads_only_clauses`, `functions_apply_inside_propositions_only` |
-| Rules as assumed claims | A Horn-shaped claim is a premise only of a resolver that assumes it; an unsafe one is not runnable under `horn` | `assumed_claims_compute_closure_and_unassumed_claims_supply_nothing` |
+| Rules | A rule is declared with its own identity (`RuleRef`) and applied by no resolver that does not select it with `uses_rule`; a claim is a premise only of a resolver that assumes it; one `horn` cannot read is not runnable | `a_rule_is_declared_with_its_own_identity`, `a_resolver_applies_the_rules_it_selects_and_no_others`, `a_claim_a_resolver_assumes_is_still_a_premise` |
+| Queries | A query at L0 is answered from the facts and rules in scope, imported ones included, with no resolver; it is not a judgment and leaves no record | `a_query_applies_the_rules_in_scope_at_the_ontology_level`, `a_query_sees_imported_facts_and_public_rules`, `a_query_is_a_question_and_not_a_judgment` |
+| Levels | An ontology-only run accepts a rule and reports `claim` and `goal` as `LEN-L0-001` | `l0_accepts_notation_but_gates_operational_mechanisms` |
 | Goals over claims | A claim's name stands for its proposition, so `not C` requests a refutation | `goals_compose_claims_as_propositions` |
 | Configured resolution | Typed resolver/backend objects select execution; TOML and inline declarations yield identical inputs | `toml_and_inline_resolver_objects_produce_identical_inputs_and_results` |
 | Extension allow-list | An extension named in the ontology but not in `.len/config.toml` is never read | `opaque_resolvers_and_unconfigured_extensions_do_not_execute`, `an_extension_the_project_does_not_allow_is_never_read` |
 | Bindings | An unbound symbol makes a goal not runnable, naming the symbol; a binding to a missing declaration is an error of `len extensions` | `a_missing_binding_makes_a_goal_not_runnable`, `len_extensions_lists_bindings_and_rejects_ones_the_module_lacks` |
 | Lean | Three interval goals translate, are proved by Lean with no axioms, are cached, and rerun when a proof changes; a rejected proof is unsatisfied; `sorry` is inconclusive | `claims_are_translated_proved_cached_and_rechecked_when_a_proof_changes` |
-| Horn extensions | Extension programs supply clauses, and bindings rename relations to native predicates | `assumed_claims_and_extension_programs_derive_the_goal` |
+| Horn extensions | Extension programs supply clauses, and bindings rename relations to native predicates | `selected_rules_and_extension_programs_derive_the_goal` |
 | Knowledge transfer | Both checking and faithfulness must be explicit selected premises | `tests/knowledge.rs` |
 | Documentation | `///` above a declaration documents it; `len check` and `len extensions` show it | `doc_comments_attach_to_the_declaration_below` |
 | Lifecycle | Plan is read-only; apply records artifacts; unchanged runs stay cached; premise changes invalidate affected runs | `tests/lifecycle.rs` |
@@ -65,8 +75,8 @@ intervals  0.1.0  backend lean  extensions/intervals
 ```
 
 [contexts.len](../../../examples/formal/contexts.len) is the Horn example.
-`Family` assumes two ancestry claims and selects the parent facts, `Bare`
-assumes nothing, and `FamilyFol` names a backend this build lacks. Planning
+`Family` selects two ancestry rules and the parent facts, `Bare`
+selects nothing, and `FamilyFol` names a backend this build lacks. Planning
 reports two Horn runs and one non-runnable request.
 
 ## Expressibility versus computation

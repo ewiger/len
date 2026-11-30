@@ -2,9 +2,7 @@
   "diagnostics": [],
   "elaborated": {
     "claims": {
-      "AliceAncestorOfCarol": "ancestor(Alice, Carol)",
-      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
-      "Transitive": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+      "AliceAncestorOfCarol": "ancestor(Alice, Carol)"
     },
     "constants": {
       "Alice": "Person",
@@ -25,8 +23,8 @@
       "parent(Alice, Bob)",
       "parent(Bob, Carol)",
       "std.resolution.premises(Family, parent)",
-      "std.resolution.assumes(Family, Direct)",
-      "std.resolution.assumes(Family, Transitive)",
+      "std.resolution.uses_rule(Family, Direct)",
+      "std.resolution.uses_rule(Family, Transitive)",
       "std.resolution.resolves_with(FamilyReview, Family)",
       "std.resolution.resolves_with(FolReview, FamilyFol)",
       "std.resolution.resolves_with(BareReview, Bare)"
@@ -135,6 +133,10 @@
         "relation": "ancestor(x: Person, y: Person)"
       }
     ],
+    "rules": {
+      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+      "Transitive": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+    },
     "types": [
       "Person"
     ]

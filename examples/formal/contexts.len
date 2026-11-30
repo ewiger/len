@@ -1,5 +1,5 @@
 // One vocabulary, three configured resolvers. Only `horn` is attempted here:
-// `Bare` assumes nothing and `FamilyFol` names a backend this build lacks.
+// `Bare` selects no rule and `FamilyFol` names a backend this build lacks.
 module formal.contexts
 import std.knowledge as k
 import std.resolution as r
@@ -16,11 +16,11 @@ fact parent(Bob, Carol)
 claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
 /// A parent is an ancestor.
-claim Direct {
+rule Direct {
     forall x, y: Person { parent(x, y) implies ancestor(x, y) }
 }
 /// An ancestor of a parent's child is an ancestor.
-claim Transitive {
+rule Transitive {
     forall x, y, z: Person {
         parent(x, y) and ancestor(y, z) implies ancestor(x, z)
     }
@@ -33,8 +33,8 @@ decl Family: r.Resolver { backend: Horn context: World }
 decl Bare: r.Resolver { backend: Horn context: World }
 decl FamilyFol: r.Resolver { backend: Fol context: World }
 fact r.premises(Family, parent)
-fact r.assumes(Family, Direct)
-fact r.assumes(Family, Transitive)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Transitive)
 
 goal FamilyReview { Alice is ancestor of Carol }
 goal FolReview { AliceAncestorOfCarol }

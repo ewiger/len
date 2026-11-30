@@ -1,0 +1,9 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-TYPE-001
+      line: 12
+      column: 66
+      name: c
+      expected: Person
+      found: City

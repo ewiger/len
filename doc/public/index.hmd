@@ -48,10 +48,10 @@ each part reaches.
     fact parent(Bob, Carol)
     claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-    claim Direct {
+    rule Direct {
         forall x, y: Person { parent(x, y) implies ancestor(x, y) }
     }
-    claim Transitive {
+    rule Transitive {
         forall x, y, z: Person {
             parent(x, y) and ancestor(y, z) implies ancestor(x, z)
         }
@@ -61,8 +61,8 @@ each part reaches.
     decl World: k.Context { description: "Family relationships" }
     decl Family: r.Resolver { backend: Horn context: World }
     fact r.premises(Family, parent)
-    fact r.assumes(Family, Direct)
-    fact r.assumes(Family, Transitive)
+    fact r.uses_rule(Family, Direct)
+    fact r.uses_rule(Family, Transitive)
     fact r.handles(Family, ancestor)
 
     goal AncestryOfCarol { AliceAncestorOfCarol }
@@ -145,14 +145,14 @@ listed it.</p>
 <div class="len-flow" aria-label="A claim is stated, routed, wanted, run and recorded">
   <div class="len-flow__stage">
     <p class="len-flow__label">Stated</p>
-    <ul class="len-flow__chips"><li>type</li><li>const</li><li>rel</li><li>fn</li><li>fact</li><li>claim</li></ul>
-    <p class="len-flow__note">What exists, what is asserted, and what is only put forward.</p>
+    <ul class="len-flow__chips"><li>type</li><li>const</li><li>rel</li><li>fn</li><li>fact</li><li>rule</li><li>claim</li></ul>
+    <p class="len-flow__note">What exists, what is asserted, how more is derived, and what is only put forward.</p>
   </div>
   <div class="len-flow__arrow" aria-hidden="true"></div>
   <div class="len-flow__stage len-flow__stage--key">
     <p class="len-flow__label">Routed</p>
-    <ul class="len-flow__chips"><li>Resolver</li><li>premises</li><li>assumes</li><li>uses</li></ul>
-    <p class="len-flow__note">A resolver names a backend, the facts and claims it may use, and an extension.</p>
+    <ul class="len-flow__chips"><li>Resolver</li><li>premises</li><li>uses_rule</li><li>uses</li></ul>
+    <p class="len-flow__note">A resolver names a backend, the facts it takes as premises, the rules it selects, and an extension.</p>
   </div>
   <div class="len-flow__arrow" aria-hidden="true"></div>
   <div class="len-flow__stage">
@@ -174,8 +174,8 @@ listed it.</p>
   </div>
 </div>
 
-<p class="len-flow__return"><strong>Stale.</strong> When a fact, an assumed
-claim or a proof changes, the stamp of a record no longer matches, and the
+<p class="len-flow__return"><strong>Stale.</strong> When a fact, a selected
+rule or a proof changes, the stamp of a record no longer matches, and the
 next plan lists the run again.</p>
 
 <div class="len-pillars" markdown>
@@ -183,8 +183,10 @@ next plan lists the run again.</p>
 <div markdown>
 ### A claim is not a fact
 
-A `fact` is taken as given. A `claim` is open until work settles it. A rule
-is a claim too, and it is a premise only for a resolver that assumes it.
+A `fact` is taken as given. A `claim` is open until work settles it. A
+`rule` is neither: it is declared, and a resolver applies it only by
+selecting it. At the ontology level a `?-` query asks the facts and rules in
+scope, and `len check` answers it.
 </div>
 
 <div markdown>
@@ -243,13 +245,13 @@ means it is specified, or being specified, and not built.</p>
 <div class="len-tiles" markdown>
 
 - **The ontology level**
-  <span>`type`, `const`, `rel` with its forms, `fn`, `decl`, `fact` and `claim`, checked by `len check`.</span>
+  <span>`type`, `const`, `rel` with its forms, `fn`, `decl`, `fact` and `rule`, checked by `len check`, which also answers `?-` queries from the facts and rules in scope.</span>
   <span class="len-state len-state--built">built</span>
 - **Modules**
   <span>`module`, `import` and `from`, module roots, visibility and cycles, and a bundled standard library.</span>
   <span class="len-state len-state--built">built</span>
 - **Compound claims**
-  <span>`not`, `and`, `or`, `implies`, `forall`, `exists` and function application. A rule is a claim a resolver assumes.</span>
+  <span>`not`, `and`, `or`, `implies`, `forall`, `exists` and function application. A claim is put up for judgment at the formal level; a rule is declared, and a resolver selects it.</span>
   <span class="len-state len-state--built">built</span>
 - **Goals and resolvers**
   <span>A goal is a proposition. Typed resolver objects route it to a backend, with its premises.</span>
@@ -305,7 +307,7 @@ reads it. LEN produces and maintains what HQL reads.
 <div class="len-parts" markdown>
 
 - <span class="len-part-no">1</span> [[book/01-the-language/index|**The language**]]
-  <span class="len-part-text">From a first fact to a recorded proof, beside the Prolog it resembles: types and relations, forms, modules, rules as claims, goals and resolvers, and where Horn clauses stop.</span>
+  <span class="len-part-text">From a first fact to a recorded proof, beside the Prolog it resembles: types and relations, forms, modules, rules and queries, goals and resolvers, and where Horn clauses stop.</span>
   <span class="len-state len-state--built">built</span>
 - <span class="len-part-no">2</span> [[book/02-verification-by-design/index|**Verification by design**]]
   <span class="len-part-text">The vocabulary first, the implementation in an extension. Claims about intervals proved and refuted in Lean, then sorting, division and the states of an order.</span>

@@ -180,4 +180,5 @@ use them: `std.resolution` in
 [[goals-and-resolvers|Goals and resolvers]], and `std.knowledge` throughout
 [[/book/03-advanced-reasoning/index|Advanced reasoning]].
 
-Next: [[rules-are-claims|rules]], which in LEN are claims.
+Next: [[rules-and-queries|rules]], which derive new statements from facts,
+and the queries that ask for them.

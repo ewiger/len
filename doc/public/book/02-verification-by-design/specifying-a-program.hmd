@@ -71,7 +71,7 @@ different kinds of statement about one piece of software.
 
 | Claim | Says | What would settle it |
 | --- | --- | --- |
-| `Specification` | what the word *sorts* commits to | agreement: it is a definition, and a resolver assumes it |
+| `Specification` | what the word *sorts* commits to | agreement: it is a definition. No goal here requests it and no resolver relies on it |
 | `SortExists` | every sequence can be sorted | a proof, by constructing an output |
 | `Correctness` | this function does it | a proof about the function |
 | `OneCaseSorts` | on this input, that is the output | one run |

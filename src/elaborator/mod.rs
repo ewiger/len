@@ -8,8 +8,8 @@ mod relational;
 use std::collections::HashMap;
 
 use crate::core::{
-    Atom, Claim, Diagnostic, Form, Function, Level, Module, Object, Piece, Pos, Record, Relation,
-    Type, Value,
+    Atom, Claim, Diagnostic, Form, Function, Level, Module, Object, Piece, Pos, Query, Record,
+    Relation, Rule, Type, Value,
 };
 use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
@@ -196,6 +196,10 @@ enum Entity {
     Function(Function),
     /// A claim; its proposition is held by the module that declares it.
     Claim,
+    /// A rule; as for a claim, the declaring module holds its proposition.
+    Rule,
+    /// A named query. It names a question, not a value.
+    Query,
     Goal,
 }
 
@@ -256,6 +260,8 @@ impl Entity {
             Entity::Relation(_) => "a relation",
             Entity::Function(_) => "a function",
             Entity::Claim => "a claim",
+            Entity::Rule => "a rule",
+            Entity::Query => "a query",
             Entity::Goal => "a goal",
         }
     }
@@ -535,10 +541,21 @@ impl Elaborator {
         // cycles) are edges in the ontology, never evaluation or premises.
         let mut claims = Vec::new();
         for item in &syntax.items {
-            if let Item::Claim { name, .. } = item {
-                if self.bind(name, Entity::Claim) {
-                    claims.push(name.pos);
+            match item {
+                Item::Claim { name, .. } => {
+                    if self.bind(name, Entity::Claim) {
+                        claims.push(name.pos);
+                    }
                 }
+                Item::Rule { name, .. } => {
+                    if self.bind(name, Entity::Rule) {
+                        claims.push(name.pos);
+                    }
+                }
+                Item::Query {
+                    name: Some(name), ..
+                } if self.bind(name, Entity::Query) => claims.push(name.pos),
+                _ => {}
             }
         }
         for item in &syntax.items {
@@ -556,9 +573,29 @@ impl Elaborator {
                     body,
                     private,
                 } if claims.contains(&name.pos) => self.claim(name, params, body, *private),
+                Item::Rule {
+                    name,
+                    params,
+                    body,
+                    private,
+                } if claims.contains(&name.pos) => self.rule(name, params, body, *private),
                 _ => {}
             }
         }
+        for item in &syntax.items {
+            if let Item::Query {
+                pos,
+                name,
+                params,
+                body,
+            } = item
+            {
+                if name.as_ref().is_none_or(|name| claims.contains(&name.pos)) {
+                    self.query(*pos, name.as_ref(), params, body);
+                }
+            }
+        }
+        self.unreadable_rules(syntax);
         for item in &syntax.items {
             if let Item::Object {
                 name, ty, fields, ..
@@ -594,9 +631,13 @@ impl Elaborator {
                 | Item::Rel { name, .. }
                 | Item::Fn { name, .. }
                 | Item::Claim { name, .. }
+                | Item::Rule { name, .. }
+                | Item::Query {
+                    name: Some(name), ..
+                }
                 | Item::Goal { name, .. } => names.push(name),
                 Item::Const { names: all, .. } => names.extend(all),
-                Item::Import(_) | Item::Fact { .. } => {}
+                Item::Import(_) | Item::Fact { .. } | Item::Query { name: None, .. } => {}
             }
         }
         for name in names {
@@ -937,6 +978,7 @@ impl Elaborator {
             TypeRef::Named(name) => {
                 match name.text.as_str() {
                     "ClaimRef" => return Some(Type::ClaimRef),
+                    "RuleRef" => return Some(Type::RuleRef),
                     "TypeRef" => return Some(Type::TypeRef),
                     "GoalRef" => return Some(Type::GoalRef),
                     "RelationRef" => return Some(Type::RelationRef),
@@ -1112,36 +1154,29 @@ impl Elaborator {
         self.module.facts.push(atom);
     }
 
-    fn claim(
+    /// What a claim and a rule share: typed parameters, one proposition, and
+    /// nothing public said about a private relation (LEN-0016). `rule` is
+    /// the diagnostic for a body that is not one proposition.
+    fn statement(
         &mut self,
+        what: &'static str,
+        rule: &'static str,
         name: &Name,
         params: &[Param],
         body: &[crate::syntax::Prop],
         private: bool,
-    ) {
+    ) -> (Vec<(String, Type)>, Option<crate::core::Prop>) {
         if !private {
-            self.hidden_types(params, "claim", &name.text);
+            self.hidden_types(params, what, &name.text);
         }
         let params = self.params(params);
-        // A claim names one proposition; parts are joined explicitly.
         if let Some(second) = body.get(1) {
             let message = format!(
-                "the body of claim `{}` is one proposition: join its parts with `and`",
+                "the body of {what} `{}` is one proposition: join its parts with `and`",
                 name.text
             );
-            self.error("LEN-CLAIM-001", second.pos(), message);
-            self.field("claim", &name.text);
-        }
-        let compound = body.first().is_some_and(|p| p.leaf().is_none());
-        if compound && self.level == Level::OntologyOnly {
-            let message = format!(
-                "the body of claim `{}` is a compound proposition, which is L1; this run is \
-                 ontology-only",
-                name.text
-            );
-            self.error("LEN-L0-001", body[0].pos(), message)
-                .fields
-                .push(("construct", "compound claim".into()));
+            self.error(rule, second.pos(), message);
+            self.field(what, &name.text);
         }
         let prop = match (&params, body.first()) {
             (Some(params), Some(first)) if body.len() == 1 => {
@@ -1149,29 +1184,6 @@ impl Elaborator {
             }
             _ => None,
         };
-        let atom = match &prop {
-            Some(crate::core::Prop::Atom(app)) => app.atom(),
-            _ => None,
-        };
-        if !compound && prop.is_some() && atom.is_none() && self.level == Level::OntologyOnly {
-            if let Some(first) = body.first() {
-                let message = "function application is L1; this run is ontology-only".to_string();
-                self.error("LEN-L0-001", first.pos(), message)
-                    .fields
-                    .push(("construct", "function application".into()));
-            }
-        }
-        if matches!(&prop, Some(crate::core::Prop::And(_))) && !compound {
-            // A scope in a claim spells several atoms.
-            let message = format!(
-                "the body of claim `{}` spells several atoms: join them with `and`",
-                name.text
-            );
-            self.error("LEN-CLAIM-001", name.pos, message);
-            self.field("claim", &name.text);
-        }
-        // A public claim over a private relation says something an importer
-        // cannot write (LEN-0016).
         let hidden = prop.as_ref().filter(|_| !private).and_then(|prop| {
             prop.relations().into_iter().find_map(|id| {
                 self.module
@@ -1187,22 +1199,164 @@ impl Elaborator {
                 .map(crate::syntax::Prop::pos)
                 .unwrap_or(name.pos);
             let message = format!(
-                "the public claim `{}` is about the private relation `{relation}`, which an \
-                 importer cannot name: mark the claim `private`, or make the relation public",
+                "the public {what} `{}` is about the private relation `{relation}`, which an \
+                 importer cannot name: mark the {what} `private`, or make the relation public",
                 name.text
             );
             self.error("LEN-VIS-002", pos, message);
-            self.field("claim", &name.text);
+            self.field(what, &name.text);
             self.field("relation", &relation);
         }
-        self.scope.own.insert(name.text.clone(), Entity::Claim);
+        (params.unwrap_or_default(), prop)
+    }
+
+    fn claim(
+        &mut self,
+        name: &Name,
+        params: &[Param],
+        body: &[crate::syntax::Prop],
+        private: bool,
+    ) {
+        let (params, prop) = self.statement("claim", "LEN-CLAIM-001", name, params, body, private);
+        let atom = match &prop {
+            Some(crate::core::Prop::Atom(app)) => app.atom(),
+            _ => None,
+        };
+        let compound = body.first().is_some_and(|p| p.leaf().is_none());
+        if matches!(&prop, Some(crate::core::Prop::And(_))) && !compound {
+            // A scope in a claim spells several atoms.
+            let message = format!(
+                "the body of claim `{}` spells several atoms: join them with `and`",
+                name.text
+            );
+            self.error("LEN-CLAIM-001", name.pos, message);
+            self.field("claim", &name.text);
+        }
         self.module.claims.push(Claim {
             name: name.text.clone(),
-            params: params.unwrap_or_default(),
+            params,
             atom,
             prop,
             private,
         });
+    }
+
+    /// A rule states an implication, under its parameters and its leading
+    /// universal quantifiers. Whether an engine can apply it is that
+    /// engine's question, asked when it is applied.
+    fn rule(&mut self, name: &Name, params: &[Param], body: &[crate::syntax::Prop], private: bool) {
+        let (params, prop) = self.statement("rule", "LEN-RULE-001", name, params, body, private);
+        if let (Some(prop), Some(first)) = (&prop, body.first()) {
+            // A quantified body of several parts is already reported where
+            // it is written; implications side by side are not one more
+            // mistake.
+            let stated = prop.under_universals().1;
+            let reported = matches!(stated, crate::core::Prop::And(parts)
+                if parts.iter().all(|p| matches!(p, crate::core::Prop::Implies(..))));
+            if !reported && !matches!(stated, crate::core::Prop::Implies(..)) {
+                let message = format!(
+                    "rule `{}` states an implication: write `premises implies conclusion`; a \
+                     sentence without premises is a fact",
+                    name.text
+                );
+                self.error("LEN-RULE-001", first.pos(), message);
+                self.field("rule", &name.text);
+            }
+            if prop.applies_function() && self.level == Level::OntologyOnly {
+                let message = "function application is L1; this run is ontology-only".to_string();
+                self.error("LEN-L0-001", first.pos(), message)
+                    .fields
+                    .push(("construct", "function application".into()));
+            }
+        }
+        self.module.rules.push(Rule {
+            name: name.text.clone(),
+            params,
+            prop,
+            private,
+        });
+    }
+
+    /// A query is a conjunction of atoms over names and its typed variables,
+    /// so that every answer is a tuple of names.
+    fn query(
+        &mut self,
+        pos: Pos,
+        name: Option<&Name>,
+        params: &[Param],
+        body: &[crate::syntax::Prop],
+    ) {
+        let shown = match name {
+            Some(name) => name.text.clone(),
+            None => {
+                let anonymous = self
+                    .module
+                    .queries
+                    .iter()
+                    .filter(|q| q.name.starts_with('?'))
+                    .count();
+                format!("?{}", anonymous + 1)
+            }
+        };
+        let params = self.params(params);
+        if let Some(second) = body.get(1) {
+            let message = "a query is one conjunction: join its atoms with `and`".to_string();
+            self.error("LEN-QUERY-001", second.pos(), message);
+            self.field("query", &shown);
+            return;
+        }
+        let (Some(params), Some(first)) = (params, body.first()) else {
+            return;
+        };
+        let Some(prop) = self.proposition(first, &params, false) else {
+            return;
+        };
+        let parts = match &prop {
+            crate::core::Prop::And(parts) => parts.clone(),
+            single => vec![single.clone()],
+        };
+        let atoms = parts
+            .iter()
+            .map(|part| match part {
+                crate::core::Prop::Atom(app) => app.atom(),
+                _ => None,
+            })
+            .collect::<Option<Vec<Atom>>>();
+        let Some(atoms) = atoms else {
+            let message = format!(
+                "a query is a conjunction of atoms over names and its variables, and this asks \
+                 `{prop}`: state it as a claim and request it with a goal"
+            );
+            self.error("LEN-QUERY-001", first.pos(), message);
+            self.field("query", &shown);
+            return;
+        };
+        self.module.queries.push(Query {
+            name: shown,
+            line: pos.line,
+            params,
+            atoms,
+        });
+    }
+
+    /// A query applies every rule in scope. One the native engine cannot
+    /// read is left out of the answers, which is said where the first query
+    /// stands.
+    fn unreadable_rules(&mut self, syntax: &crate::syntax::Module) {
+        let Some(pos) = syntax.items.iter().find_map(|item| match item {
+            Item::Query { pos, .. } => Some(*pos),
+            _ => None,
+        }) else {
+            return;
+        };
+        for (id, prop) in crate::core::resolution::rules_in_scope(&self.module) {
+            if let Err(reason) = crate::core::Clause::from_prop("rule", &id, &prop) {
+                let message = format!("{reason}; the queries of this module do not apply it");
+                self.diagnostics.push(
+                    Diagnostic::warning("LEN-QUERY-002", pos, message).with("rule", id.clone()),
+                );
+            }
+        }
     }
 
     /// Elaborates the tokens of an atom to its canonical application.
@@ -1383,6 +1537,13 @@ impl Elaborator {
                 Some((id, Entity::Relation(relation))) => (id, relation.signature()),
                 Some((id, Entity::Function(function))) => (id, function.signature()),
                 Some((id, Entity::Claim)) => (id, Type::ClaimRef),
+                Some((id, Entity::Rule)) => (id, Type::RuleRef),
+                Some((_, Entity::Query)) => {
+                    let message = format!("`{name}` is a query, which names a question");
+                    self.error("LEN-NAME-001", first.pos, message);
+                    self.field("name", &name);
+                    return None;
+                }
                 Some((id, Entity::Type(_))) => (id, Type::TypeRef),
                 Some((id, Entity::Goal)) => (id, Type::GoalRef),
                 None => {
@@ -1434,6 +1595,7 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
             Box::new(identity_of_type(path, result)),
         ),
         Type::ClaimRef
+        | Type::RuleRef
         | Type::TypeRef
         | Type::GoalRef
         | Type::RelationRef
@@ -1520,6 +1682,9 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
     for claim in module.claims.iter().filter(|c| !c.private) {
         offer(&claim.name, Entity::Claim);
     }
+    for rule in module.rules.iter().filter(|r| !r.private) {
+        offer(&rule.name, Entity::Rule);
+    }
     exports
 }
 
@@ -1591,7 +1756,7 @@ claim Membership {
 ";
 
     fn rules(source: &str) -> Vec<(&'static str, u32, u32)> {
-        check(source, "test", Level::OntologyOnly, &NoImports)
+        check(source, "test", Level::Formal, &NoImports)
             .diagnostics
             .iter()
             .map(|d| (d.rule, d.pos.line, d.pos.column))
@@ -1600,7 +1765,7 @@ claim Membership {
 
     #[test]
     fn the_baseline_checks_clean() {
-        let checked = check(BASELINE, "test", Level::OntologyOnly, &NoImports);
+        let checked = check(BASELINE, "test", Level::Formal, &NoImports);
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         assert_eq!(checked.module.facts[0].to_string(), "member(Alice, CERN)");
         let claim = checked.module.claims[0].atom.as_ref().expect("an atom");
@@ -1611,7 +1776,7 @@ claim Membership {
     fn every_spelling_is_the_same_atom() {
         let source =
             format!("{BASELINE}claim A {{ member(Bob, CERN) }}\nclaim B {{ CERN contains Bob }}\n");
-        let checked = check(&source, "test", Level::OntologyOnly, &NoImports);
+        let checked = check(&source, "test", Level::Formal, &NoImports);
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         let atoms: Vec<String> = checked
             .module
@@ -1659,17 +1824,149 @@ claim Membership {
             [("LEN-FORM-001", 3, 5)]
         );
         assert!(rules("type prove\n").is_empty());
-        assert_eq!(rules("goal G { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+        let ontology = |source: &str| -> Vec<(&'static str, u32, u32)> {
+            check(source, "test", Level::OntologyOnly, &NoImports)
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(ontology("goal G { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+        assert_eq!(ontology("claim C { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+    }
+
+    const FAMILY: &str = "\
+type Person
+type City
+const Alice, Bob, Carol: Person
+const Minsk: City
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+rel lives(x: Person, c: City)
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+fact lives(Bob, Minsk)
+rule Direct { forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) } }
+rule Through(x: Person, z: Person) {
+    forall y: Person { parent(x, y) and ancestor(y, z) implies ancestor(x, z) }
+}
+";
+
+    #[test]
+    fn a_rule_is_an_ontology_declaration_that_states_an_implication() {
+        let checked = check(FAMILY, "test", Level::OntologyOnly, &NoImports);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        let stated: Vec<String> = checked
+            .module
+            .rules
+            .iter()
+            .map(|r| r.proposition().expect("a proposition").to_string())
+            .collect();
         assert_eq!(
-            rules("rule r(x) { a }\ntype P\n"),
-            [("LEN-SYNTAX-001", 1, 1)]
+            stated,
+            [
+                "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+                "forall x: Person, z: Person { forall y: Person { (parent(x, y) and \
+                 ancestor(y, z)) implies ancestor(x, z) } }",
+            ]
+        );
+        // A rule is not a claim: it is declared, never put up for judgment.
+        assert!(checked.module.claims.is_empty());
+
+        let rules = |extra: &str| -> Vec<(&'static str, u32, u32)> {
+            check(
+                &format!("{FAMILY}{extra}"),
+                "test",
+                Level::OntologyOnly,
+                &NoImports,
+            )
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule, d.pos.line, d.pos.column))
+            .collect()
+        };
+        assert_eq!(
+            rules("rule Bare { ancestor(Alice, Bob) }\n"),
+            [("LEN-RULE-001", 15, 13)]
+        );
+        assert_eq!(
+            rules("rule Two { parent(Alice, Bob) implies ancestor(Alice, Bob)\n lives(Bob, Minsk) }\n"),
+            [("LEN-RULE-001", 16, 2)]
+        );
+        assert_eq!(
+            rules("rule Typed { forall c: City { lives(Alice, c) implies parent(Alice, c) } }\n"),
+            [("LEN-TYPE-001", 15, 69)]
+        );
+        assert_eq!(
+            rules("rule Direct { parent(Alice, Bob) implies ancestor(Alice, Bob) }\n"),
+            [("LEN-NAME-002", 15, 6)]
+        );
+    }
+
+    #[test]
+    fn a_query_is_a_typed_conjunction_of_atoms() {
+        let source = format!(
+            "{FAMILY}query Descendants {{ ancestor(Alice, x: Person) }}\n\
+             ?- ancestor(Alice, Carol)\n?- ancestor(Alice, x: Person) and lives(x, c: City)\n"
+        );
+        let checked = check(&source, "test", Level::OntologyOnly, &NoImports);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        let names: Vec<&str> = checked
+            .module
+            .queries
+            .iter()
+            .map(|q| q.name.as_str())
+            .collect();
+        assert_eq!(names, ["Descendants", "?1", "?2"]);
+        assert_eq!(
+            checked.module.queries[2].proposition().to_string(),
+            "ancestor(Alice, x) and lives(x, c)"
+        );
+
+        let rules = |extra: &str| -> Vec<(&'static str, u32, u32)> {
+            check(
+                &format!("{FAMILY}{extra}"),
+                "test",
+                Level::OntologyOnly,
+                &NoImports,
+            )
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule, d.pos.line, d.pos.column))
+            .collect()
+        };
+        assert_eq!(
+            rules("?- not ancestor(Alice, Bob)\n"),
+            [("LEN-QUERY-001", 15, 4)]
+        );
+        // A variable has the type its position in the relation requires, is
+        // typed once, and a bare name that is no constant is no variable.
+        assert_eq!(
+            rules("?- ancestor(Alice, c: City)\n"),
+            [("LEN-TYPE-001", 15, 20)]
+        );
+        assert_eq!(
+            rules("?- parent(x: Person, y: Person) and ancestor(y: Person, x)\n"),
+            [("LEN-NAME-002", 15, 46)]
+        );
+        assert_eq!(
+            rules("?- ancestor(Alice, somebody)\n"),
+            [("LEN-NAME-001", 15, 20)]
+        );
+        // A rule the native engine cannot read is named, and not applied.
+        assert_eq!(
+            rules(
+                "rule Open { forall x: Person { parent(x, x) implies not ancestor(x, x) } }\n\
+                 ?- ancestor(Alice, Bob)\n"
+            ),
+            [("LEN-QUERY-002", 16, 1)]
         );
     }
 
     #[test]
     fn a_file_states_the_name_its_path_gives() {
         let rules = |source: &str| -> Vec<(&'static str, u32, u32)> {
-            check_file(source, "a.b", Level::OntologyOnly, &NoImports)
+            check_file(source, "a.b", Level::Formal, &NoImports)
                 .diagnostics
                 .iter()
                 .map(|d| (d.rule, d.pos.line, d.pos.column))
@@ -1678,7 +1975,7 @@ claim Membership {
         assert_eq!(rules("// a note\nmodule a.b\ntype P\n"), []);
         assert_eq!(rules("// a note\ntype P\n"), [("LEN-MODULE-001", 1, 1)]);
         assert_eq!(rules("module a.c\ntype P\n"), [("LEN-MODULE-002", 1, 8)]);
-        let missing = check_file("type P\n", "a.b", Level::OntologyOnly, &NoImports);
+        let missing = check_file("type P\n", "a.b", Level::Formal, &NoImports);
         assert_eq!(
             missing.diagnostics[0].fields,
             [("module", "a.b".to_string())]
@@ -1697,13 +1994,13 @@ claim Membership {
     fn an_import_brings_a_relation_with_its_forms() {
         let source = "from base import Person, Organization, member, Bob, CERN\n\
                       claim C { Bob belongs_to CERN }\n";
-        let checked = check(source, "test", Level::OntologyOnly, &One(BASELINE));
+        let checked = check(source, "test", Level::Formal, &One(BASELINE));
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         assert!(checked.module.relations.is_empty());
         let missing = check(
             "from base import Nothing\nfrom nowhere import X\n",
             "test",
-            Level::OntologyOnly,
+            Level::Formal,
             &One(BASELINE),
         );
         let seen: Vec<&str> = missing.diagnostics.iter().map(|d| d.rule).collect();
@@ -1744,7 +2041,7 @@ claim Friends { knows(Alice, Bob) }
     ];
 
     fn checked_as(path: &str, source: &str) -> Checked {
-        check(source, path, Level::OntologyOnly, &Many(LIBRARY))
+        check(source, path, Level::Formal, &Many(LIBRARY))
     }
 
     fn found(source: &str) -> Vec<(&'static str, u32, u32)> {
@@ -1999,7 +2296,7 @@ claim Friends { knows(Alice, Bob) }
     #[test]
     fn a_module_with_two_sources_is_reported_at_the_import_and_at_the_file() {
         let seen = |source: &str| -> Vec<(&'static str, u32, u32)> {
-            check_file(source, "a", Level::OntologyOnly, &Twice)
+            check_file(source, "a", Level::Formal, &Twice)
                 .diagnostics
                 .iter()
                 .map(|d| (d.rule, d.pos.line, d.pos.column))

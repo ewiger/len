@@ -10,35 +10,35 @@ roots = ["modules/lib", "reject/roots/one", "reject/roots/two"]
 
 # Experimental object supply. Each entry has the identity of a declaration
 # in its owning module, so it resolves and imports just like inline `decl`.
-[objects."ontology.knowledge.configured.Classical"]
+[objects."formal.knowledge.configured.Classical"]
 type = "k.Context"
 value = { description = "classical review" }
 
-[objects."ontology.knowledge.configured.ProofSource"]
+[objects."formal.knowledge.configured.ProofSource"]
 type = "k.Resource"
 value = { uri = "fixtures/Sort.lean", format = "lean" }
 
-[objects."ontology.knowledge.configured.CasesSource"]
+[objects."formal.knowledge.configured.CasesSource"]
 type = "k.Resource"
 value = { uri = "fixtures/sort-cases.csv", format = "csv" }
 
-[objects."ontology.knowledge.configured.Meaning"]
+[objects."formal.knowledge.configured.Meaning"]
 type = "k.Interpretation"
 value = { subject = { "$ref" = "ContextReview" }, context = { "$ref" = "Classical" }, representation = { "$ref" = "Formula" } }
 
-[objects."ontology.knowledge.configured.Proof"]
+[objects."formal.knowledge.configured.Proof"]
 type = "q.Witness"
 value = { artifact = { "$ref" = "ProofFile" }, interpretation = { "$ref" = "Meaning" } }
 
-[objects."ontology.knowledge.configured.Cases"]
+[objects."formal.knowledge.configured.Cases"]
 type = "q.Evidence"
 value = { artifact = { "$ref" = "CasesFile" } }
 
-[objects."ontology.knowledge.configured.Build"]
+[objects."formal.knowledge.configured.Build"]
 type = "k.Method"
 value = { adapter = { "$ref" = "RustCompiler" }, operation = "build" }
 
-[objects."ontology.knowledge.configured.Bindings"]
+[objects."formal.knowledge.configured.Bindings"]
 type = "k.BindingMap"
 value = { context = { "$ref" = "Classical" }, resource = { "$ref" = "ProofSource" } }
 

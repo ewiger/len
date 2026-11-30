@@ -33,14 +33,17 @@ asks a question about each that Prolog does not ask.
 | Prolog writes | LEN asks | So LEN writes |
 | --- | --- | --- |
 | a fact | of what kind are these things? | `type`, `const` and `rel` first, then `fact` |
-| a rule | who says so? | a `claim`, which nobody has to believe until a resolver assumes it |
-| a query | answered by whom, from what? | a `goal`, routed to a resolver that names a backend and its premises |
+| a rule | who applies it? | a `rule`, declared, which a query applies and a resolver must select |
+| a query | answered by whom, from what? | a `?-` query at the ontology level, answered from the facts and rules in scope; and a `goal`, routed to a resolver that names a backend, its premises and its rules |
 | `true.` | and tomorrow? | a record with the outcome, the proof and a digest of every input |
 
-In Prolog a rule in the file is the law of the file. In LEN a rule is a
-sentence somebody put forward. Two resolvers may read one file and assume
-different rules, and each result says which it assumed. That one change is
-most of the language.
+In Prolog a rule in the file is the law of the file. In LEN a rule is
+declared, with a name and an identity of its own, and declaring it applies
+it nowhere. A query at the ontology level applies the rules in scope. A
+resolver applies only the rules it selects, so two resolvers may read one
+file and select different rules, and each result says which. What is put up
+for judgment is a `claim`: nobody has to believe it until work settles it.
+Those two changes are most of the language.
 
 The book also borrows from Datalog, which runs rules bottom-up to a fixed
 point; from Lean, where a proposition is proved by a term a checker accepts;
@@ -53,8 +56,9 @@ LEN is layered, and the layers are small.
 
 | Level | Says | Words |
 | --- | --- | --- |
-| **L0**, the ontology level | what exists, and which statements are asserted or put forward | `type` `const` `rel` `fn` `decl` `fact` `claim` |
-| **L1**, the mechanisms | other ways to write a relation, compound propositions, and requests | `form` `goal` `and` `or` `not` `implies` `forall` `exists` |
+| **L0**, the ontology level | what exists, what is asserted, how more is derived, and it asks | `type` `const` `rel` `fn` `decl` `fact` `rule` `query` `?-` |
+| **L1**, the mechanisms | other ways to write a relation, propositions put up for judgment, and requests | `form` `claim` `goal` |
+| Propositions | how atoms are composed, in a rule at L0 and in a claim or a goal at L1 | `and` `or` `not` `implies` `forall` `exists` |
 | The library | resolvers, backends, contexts, evidence, judgments | no words: these are types and relations declared in LEN |
 | Extensions | what the vocabulary is in Lean, natively | no words: an `extension.toml` beside native sources |
 
@@ -78,7 +82,7 @@ command printed.
 ## The three chapters
 
 1. [[01-the-language/index|The language]]. L0 and L1, from a first fact to a
-   recorded proof: types and relations, forms, modules, rules as claims,
+   recorded proof: types and relations, forms, modules, rules and queries,
    goals and resolvers, and where Horn clauses stop.
 2. [[02-verification-by-design/index|Verification by design]]. The
    vocabulary is written first and says nothing about implementation. An

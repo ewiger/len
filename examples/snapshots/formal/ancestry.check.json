@@ -2,9 +2,7 @@
   "diagnostics": [],
   "elaborated": {
     "claims": {
-      "AncestryTransitive": "forall x: Person, y: Person, z: Person { (ancestor(x, y) and ancestor(y, z)) implies ancestor(x, z) }",
-      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
-      "Through": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+      "AncestryTransitive": "forall x: Person, y: Person, z: Person { (ancestor(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
     },
     "constants": {
       "Genealogy": "std.knowledge.Context",
@@ -14,8 +12,8 @@
     },
     "facts": [
       "std.resolution.uses(Proofs, Inductive)",
-      "std.resolution.assumes(Proofs, Direct)",
-      "std.resolution.assumes(Proofs, Through)",
+      "std.resolution.uses_rule(Proofs, Direct)",
+      "std.resolution.uses_rule(Proofs, Through)",
       "std.resolution.resolves_with(Transitivity, Proofs)"
     ],
     "goals": [
@@ -42,7 +40,7 @@
         "value": {
           "description": {
             "kind": "string",
-            "value": "Ancestry as the least relation closed under both claims"
+            "value": "Ancestry as the least relation closed under both rules"
           }
         }
       },
@@ -81,6 +79,10 @@
         "relation": "ancestor(x: Person, y: Person)"
       }
     ],
+    "rules": {
+      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+      "Through": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+    },
     "types": [
       "Person"
     ]

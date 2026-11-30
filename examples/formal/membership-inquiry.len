@@ -1,6 +1,6 @@
 // Evidence and judgments are vocabulary. No weighing adapter is installed.
 module formal.membership_inquiry
-from ontology.membership import Membership
+from ontology.membership import Bob, CERN, member
 import std.knowledge as k
 import std.knowledge.inquiry as inquiry
 import std.knowledge.truth as truth
@@ -11,6 +11,7 @@ rel supports(e: Observation, c: ClaimRef) {
 }
 rel challenges(e: Observation, c: ClaimRef)
 rel weighed(c: ClaimRef, ctx: k.Context)
+claim Membership { Bob belongs_to CERN }
 decl RegisterFile: k.Resource { uri: "../fixtures/register.csv" format: "csv" }
 decl TerminationFile: k.Resource { uri: "../fixtures/termination.txt" format: "text" }
 decl Register: Observation { source: RegisterFile }

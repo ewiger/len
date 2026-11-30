@@ -1,0 +1,103 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Alice": "Person",
+      "Bob": "Person",
+      "Carol": "Person",
+      "Dan": "Person",
+      "Geneva": "City",
+      "Minsk": "City"
+    },
+    "docs": {
+      "Descendants": "Everyone descended from Alice.",
+      "Direct": "A parent is an ancestor.",
+      "Through": "An ancestor of a parent's child is an ancestor."
+    },
+    "facts": [
+      "parent(Alice, Bob)",
+      "parent(Bob, Carol)",
+      "lives_in(Bob, Minsk)",
+      "lives_in(Carol, Geneva)"
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "english": "x is parent of y"
+        },
+        "relation": "parent(x: Person, y: Person)"
+      },
+      {
+        "forms": {
+          "english": "x is ancestor of y"
+        },
+        "relation": "ancestor(x: Person, y: Person)"
+      },
+      {
+        "forms": {},
+        "relation": "lives_in(person: Person, city: City)"
+      }
+    ],
+    "rules": {
+      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+      "Through": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+    },
+    "types": [
+      "Person",
+      "City"
+    ]
+  },
+  "module": "ontology.ancestry_queries",
+  "path": "ontology/ancestry-queries.len",
+  "queries": [
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 38,
+      "name": "?1",
+      "query": "ancestor(Alice, Carol)"
+    },
+    {
+      "answers": [],
+      "holds": false,
+      "line": 40,
+      "name": "?2",
+      "query": "ancestor(Dan, Alice)"
+    },
+    {
+      "answers": [
+        {
+          "who": "Bob"
+        },
+        {
+          "who": "Carol"
+        }
+      ],
+      "holds": true,
+      "line": 43,
+      "name": "Descendants",
+      "query": "ancestor(Alice, who)"
+    },
+    {
+      "answers": [
+        {
+          "where": "Minsk",
+          "who": "Bob"
+        },
+        {
+          "where": "Geneva",
+          "who": "Carol"
+        }
+      ],
+      "holds": true,
+      "line": 49,
+      "name": "?3",
+      "query": "ancestor(Alice, who) and lives_in(who, where)"
+    }
+  ],
+  "status": "ok"
+}

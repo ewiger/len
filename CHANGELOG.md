@@ -22,14 +22,28 @@ The language is in active development.
 - **Compound claims at L1:** `not`, `and`, `or`, `implies`, `forall`,
   `exists`, and function application in arguments. A goal can request a
   claim's negation.
+- **Queries at the ontology level.** `query Name { ... }` and its anonymous
+  spelling `?-` ask a conjunction of atoms of the facts and rules in scope,
+  with no resolver and no goal. `len check` answers them, also in an
+  ontology-only run, and the envelope carries `queries`.
 - **`len extensions`** lists each allowed extension and what it binds,
   module by module, with coverage and documentation.
 - **Doc comments:** `///` above a declaration documents it, as in HQL.
 
 ### Changed
 
-- **`rule` is removed.** A rule is a claim that a resolver assumes with
-  `r.assumes`. `RuleRef` and `r.uses_rule` are removed.
+- **`rule` is an ontology-level declaration with its own identity.** Its
+  body is one compound proposition, an implication under its parameters and
+  leading `forall`s (`LEN-RULE-001` otherwise). Declaring a rule applies it
+  nowhere: a resolver selects it with `r.uses_rule`, which takes a
+  `RuleRef`. `r.assumes` takes a claim as a premise, as a `ClaimRef`, and
+  neither reference is accepted for the other.
+- **`claim` is a formal-level keyword.** In an ontology-only run a `claim`
+  is `LEN-L0-001`, as a `goal` is.
+- **The run digest header is `len-run 4`,** so results recorded earlier are
+  listed to run again.
+- **`examples/ontology/knowledge` moved to `examples/formal/knowledge`,**
+  because those modules declare claims. They are `formal.knowledge.*`.
 - **Resolvers name a backend:** `r.Resolver { backend: r.Backend context }`
   replaces the `method` field. `r.program` and `r.query` are removed; native
   code lives in extensions.

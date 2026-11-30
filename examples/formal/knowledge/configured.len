@@ -1,7 +1,7 @@
 // These objects are supplied by examples/.len/config.toml, under this
 // module's fully qualified identity. Removing those entries exposes missing
 // references; the same objects can instead be written with decl here.
-module ontology.knowledge.configured
+module formal.knowledge.configured
 import std.knowledge as k
 import std.knowledge.inquiry as q
 

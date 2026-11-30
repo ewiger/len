@@ -1,9 +1,7 @@
 {
   "diagnostics": [],
   "elaborated": {
-    "claims": {
-      "Membership": "member(Bob, CERN)"
-    },
+    "claims": {},
     "constants": {
       "Alice": "Person",
       "Bob": "Person",
@@ -29,5 +27,27 @@
   },
   "module": "ontology.membership",
   "path": "ontology/membership.len",
+  "queries": [
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 20,
+      "name": "?1",
+      "query": "member(Alice, CERN)"
+    },
+    {
+      "answers": [
+        {
+          "who": "Alice"
+        }
+      ],
+      "holds": true,
+      "line": 21,
+      "name": "?2",
+      "query": "member(who, CERN)"
+    }
+  ],
   "status": "ok"
 }

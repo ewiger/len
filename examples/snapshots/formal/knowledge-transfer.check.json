@@ -3,8 +3,7 @@
   "elaborated": {
     "claims": {
       "Target": "proposition(Meaning)",
-      "Transfer": "licensed(Proof, Meaning, Target, Classical)",
-      "TransferPolicy": "forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext { (checked(w, i) and faithful(i, c, ctx)) implies licensed(w, i, c, ctx) }"
+      "Transfer": "licensed(Proof, Meaning, Target, Classical)"
     },
     "constants": {
       "Classical": "SemanticContext",
@@ -19,7 +18,7 @@
       "faithful(Meaning, Target, Classical)",
       "std.resolution.premises(Policy, checked)",
       "std.resolution.premises(Policy, faithful)",
-      "std.resolution.assumes(Policy, TransferPolicy)",
+      "std.resolution.uses_rule(Policy, TransferPolicy)",
       "std.resolution.handles(Policy, licensed)"
     ],
     "goals": [
@@ -83,6 +82,9 @@
         "relation": "licensed(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext)"
       }
     ],
+    "rules": {
+      "TransferPolicy": "forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext { (checked(w, i) and faithful(i, c, ctx)) implies licensed(w, i, c, ctx) }"
+    },
     "types": [
       "Witness",
       "Interpretation",

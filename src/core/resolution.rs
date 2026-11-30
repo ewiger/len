@@ -13,6 +13,9 @@ struct World {
     objects: BTreeMap<String, Object>,
     /// Claim propositions, closed over their parameters.
     claims: BTreeMap<String, Prop>,
+    /// Rule propositions, closed over their parameters. A private rule of
+    /// an imported module is not among them.
+    rules: BTreeMap<String, Prop>,
     facts: Vec<Atom>,
     constants: BTreeSet<String>,
 }
@@ -74,6 +77,15 @@ fn world(module: &Module) -> World {
                     None => prop,
                 };
                 out.claims.insert(qualified(path, &claim.name), prop);
+            }
+        }
+        for rule in module.rules.iter().filter(|r| root || !r.private) {
+            if let Some(prop) = rule.proposition() {
+                let prop = match path {
+                    Some(path) => prop.qualified(path),
+                    None => prop,
+                };
+                out.rules.insert(qualified(path, &rule.name), prop);
             }
         }
     }
@@ -143,6 +155,18 @@ fn field<'a>(object: &'a Object, name: &str) -> Result<&'a str, String> {
     }
 }
 
+/// Every rule a module can see, by identity, with its proposition: its own
+/// and the public ones of the modules it imports, directly or not. This is
+/// what a query applies; a resolver applies the ones it selects.
+pub fn rules_in_scope(module: &Module) -> Vec<(String, Prop)> {
+    world(module).rules.into_iter().collect()
+}
+
+/// Every fact a module can see: its own and those of the modules it imports.
+pub fn facts_in_scope(module: &Module) -> Vec<Atom> {
+    world(module).facts
+}
+
 pub fn resolver_for(module: &Module, request: &Request) -> Result<String, String> {
     world(module).resolver(request)
 }
@@ -186,6 +210,18 @@ pub fn inputs(module: &Module, goal: &str, registry: &dyn Registry) -> Result<In
         })
         .collect::<Result<Vec<_>, _>>()?;
     assumed.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut rules = world
+        .links("uses_rule", &resolver_id)
+        .iter()
+        .map(|id| {
+            world
+                .rules
+                .get(id)
+                .map(|prop| (id.clone(), prop.clone()))
+                .ok_or_else(|| format!("rule `{id}` is unavailable"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    rules.sort_by(|a, b| a.0.cmp(&b.0));
     // The exact configuration objects consumed by this run enter its digest.
     let mut consumed = vec![resolver, backend, context];
     let mut extensions = Vec::new();
@@ -255,6 +291,7 @@ pub fn inputs(module: &Module, goal: &str, registry: &dyn Registry) -> Result<In
         fields,
         constants: world.constants.into_iter().collect(),
         facts,
+        rules,
         assumed,
         extensions,
         proof,

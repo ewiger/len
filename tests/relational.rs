@@ -18,16 +18,16 @@ rel parent(x: Person, y: Person) {
 rel ancestor(x: Person, y: Person)
 fact children_of(Alice) { Bob }
 fact parent(Bob, Carol)
-claim Direct { forall x, y: Person { parent(x, y) implies ancestor(x, y) } }
-claim Transitive {
+rule Direct { forall x, y: Person { parent(x, y) implies ancestor(x, y) } }
+rule Transitive {
     forall x, y, z: Person {
         parent(x, y) and ancestor(y, z) implies ancestor(x, z)
     }
 }
 claim C { ancestor(Alice, Carol) }
 goal G { C }
-fact r.assumes(Family, Direct)
-fact r.assumes(Family, Transitive)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Transitive)
 fact r.premises(Family, parent)
 fact r.handles(Family, ancestor)
 "#;
@@ -64,15 +64,211 @@ fn rejects(source: &str, rule: &str) {
 }
 
 #[test]
-fn assumed_claims_compute_closure_and_unassumed_claims_supply_nothing() {
+fn a_rule_is_declared_with_its_own_identity() {
+    let m = module();
+    let names: Vec<&str> = m.rules.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["Direct", "Transitive"]);
+    assert_eq!(
+        m.rules[0].proposition().unwrap().to_string(),
+        "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }"
+    );
+    // The claim is the only thing put up for judgment.
+    let claims: Vec<&str> = m.claims.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(claims, ["C"]);
+    // A rule states an implication, and a goal does not request a rule.
+    rejects(
+        &format!("{VOCAB}{OBJECTS}rule Bare {{ ancestor(Alice, Bob) }}"),
+        "LEN-RULE-001",
+    );
+    rejects(
+        &format!("{VOCAB}{OBJECTS}goal Wrong {{ Direct }}"),
+        "LEN-GOAL-013",
+    );
+}
+
+#[test]
+fn a_resolver_applies_the_rules_it_selects_and_no_others() {
     let mut m = module();
     assert_eq!(run(&m, "G"), Outcome::Satisfied);
     m.facts.retain(|a| a.to_string() != "parent(Bob, Carol)");
     assert_eq!(run(&m, "G"), Outcome::Unsatisfied);
     let c = m.claims.iter().find(|c| c.name == "C").unwrap();
     assert!(c.atom.is_some());
-    let s = format!("{VOCAB}{OBJECTS}").replace("fact r.assumes(Family, Transitive)", "");
-    assert_eq!(run(&checked(&s, &NoImports), "G"), Outcome::Unsatisfied);
+    // Declared, but not selected: the rule supplies nothing.
+    let s = format!("{VOCAB}{OBJECTS}").replace("fact r.uses_rule(Family, Transitive)", "");
+    let unselected = checked(&s, &NoImports);
+    assert_eq!(unselected.rules.len(), 2);
+    let found = inputs(&unselected, "G").unwrap();
+    let selected: Vec<&str> = found.rules.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(selected, ["Direct"]);
+    assert_eq!(run(&unselected, "G"), Outcome::Unsatisfied);
+    // A rule is selected as a rule, and a claim assumed as a claim.
+    rejects(
+        &format!("{VOCAB}{OBJECTS}fact r.assumes(Family, Direct)"),
+        "LEN-TYPE-001",
+    );
+    rejects(
+        &format!("{VOCAB}{OBJECTS}fact r.uses_rule(Family, C)"),
+        "LEN-TYPE-001",
+    );
+}
+
+#[test]
+fn a_claim_a_resolver_assumes_is_still_a_premise() {
+    let s = format!("{VOCAB}{OBJECTS}")
+        .replace("rule Transitive {", "claim Transitive {")
+        .replace(
+            "fact r.uses_rule(Family, Transitive)",
+            "fact r.assumes(Family, Transitive)",
+        );
+    let m = checked(&s, &NoImports);
+    let found = inputs(&m, "G").unwrap();
+    assert_eq!(found.rules.len(), 1);
+    assert_eq!(found.assumed.len(), 1);
+    assert_eq!(run(&m, "G"), Outcome::Satisfied);
+    // Declaring the claim does not make it a premise.
+    let unassumed = s.replace("fact r.assumes(Family, Transitive)", "");
+    assert_eq!(
+        run(&checked(&unassumed, &NoImports), "G"),
+        Outcome::Unsatisfied
+    );
+}
+
+const FAMILY: &str = r#"
+type Person
+type City
+const Alice, Bob, Carol: Person
+const Minsk: City
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+rel lives(x: Person, c: City)
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+fact lives(Bob, Minsk)
+rule Direct { forall x, y: Person { parent(x, y) implies ancestor(x, y) } }
+rule Through(x: Person, z: Person) {
+    forall y: Person { parent(x, y) and ancestor(y, z) implies ancestor(x, z) }
+}
+"#;
+
+fn ontology(source: &str, loader: &dyn Loader) -> Module {
+    let result = check(source, "example", Level::OntologyOnly, loader);
+    assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+    result.module
+}
+
+#[test]
+fn a_query_applies_the_rules_in_scope_at_the_ontology_level() {
+    let m = ontology(
+        &format!(
+            "{FAMILY}query Descendants {{ ancestor(Alice, x: Person) }}\n\
+             ?- ancestor(Alice, Carol)\n?- ancestor(Carol, Alice)\n\
+             ?- ancestor(Alice, x: Person) and lives(x, c: City)\n"
+        ),
+        &NoImports,
+    );
+    let answered = len::horn::answer(&m);
+    let rows = |index: usize| -> Vec<String> {
+        answered[index]
+            .answers
+            .iter()
+            .map(|row| row.join(" "))
+            .collect()
+    };
+    assert_eq!(answered[0].name, "Descendants");
+    assert_eq!(rows(0), ["Bob", "Carol"]);
+    // A query without variables holds or is not derived.
+    assert_eq!(answered[1].name, "?1");
+    assert!(answered[1].holds());
+    assert!(!answered[2].holds());
+    // A variable only takes names of its type: `c` is a city.
+    assert_eq!(answered[3].variables, ["x", "c"]);
+    assert_eq!(rows(3), ["Bob Minsk"]);
+    // No rule, no closure: only the given facts answer.
+    let bare = ontology(
+        &format!("{FAMILY}?- ancestor(Alice, Bob)\n").replace("rule Direct", "private rule Unused"),
+        &NoImports,
+    );
+    assert!(len::horn::answer(&bare)[0].holds());
+    let none = ontology(
+        "type T\nconst A: T\nrel p(x: T)\nrel q(x: T)\nfact p(A)\n?- q(A)\n?- p(x: T)\n",
+        &NoImports,
+    );
+    let answered = len::horn::answer(&none);
+    assert!(!answered[0].holds());
+    assert_eq!(answered[1].answers, [["A"]]);
+}
+
+#[test]
+fn a_query_sees_imported_facts_and_public_rules() {
+    let host = Host {
+        source: FAMILY.replace("rule Direct", "private rule Direct"),
+        config: String::new(),
+    };
+    let m = ontology(
+        "import family as f\n?- f.parent(f.Alice, x: f.Person)\n\
+         ?- f.ancestor(f.Alice, x: f.Person)\n",
+        &host,
+    );
+    let answered = len::horn::answer(&m);
+    assert_eq!(answered[0].answers, [["family.Bob"]]);
+    // `Through` is public, and the private `Direct` it builds on is not
+    // visible here, so nothing is derived.
+    assert!(!answered[1].holds());
+    let host = Host {
+        source: FAMILY.into(),
+        config: String::new(),
+    };
+    let m = ontology(
+        "import family as f\n?- f.ancestor(f.Alice, x: f.Person)\n",
+        &host,
+    );
+    assert_eq!(
+        len::horn::answer(&m)[0].answers,
+        [["family.Bob"], ["family.Carol"]]
+    );
+}
+
+#[test]
+fn a_query_is_a_question_and_not_a_judgment() {
+    rejects(
+        &format!("{FAMILY}?- not ancestor(Alice, Bob)"),
+        "LEN-QUERY-001",
+    );
+    rejects(
+        &format!("{FAMILY}?- ancestor(Alice, Bob) implies ancestor(Bob, Alice)"),
+        "LEN-QUERY-001",
+    );
+    rejects(
+        &format!("{FAMILY}?- ancestor(Alice, c: City)"),
+        "LEN-TYPE-001",
+    );
+    // Without a type, a name is a constant, and an unknown one is an error.
+    rejects(&format!("{FAMILY}?- ancestor(Alice, who)"), "LEN-NAME-001");
+    rejects(
+        &format!("{FAMILY}query Q {{ ancestor(Alice, Bob) }}\ngoal G {{ Q }}"),
+        "LEN-GOAL-013",
+    );
+    // A rule the native engine cannot read is named where the query stands.
+    let result = check(
+        &format!(
+            "{FAMILY}rule Open {{ forall x: Person {{ parent(x, x) implies not ancestor(x, x) }} }}\n\
+             ?- ancestor(Alice, Bob)"
+        ),
+        "example",
+        Level::OntologyOnly,
+        &NoImports,
+    );
+    let found: Vec<_> = result
+        .diagnostics
+        .iter()
+        .map(|d| (d.rule, d.severity))
+        .collect();
+    assert_eq!(found, [("LEN-QUERY-002", len::core::Severity::Warning)]);
+    assert!(len::horn::answer(&result.module)[0].holds());
+    // A query leaves no request behind: nothing is planned or recorded.
+    let m = checked(&format!("{FAMILY}?- ancestor(Alice, Bob)"), &NoImports);
+    assert!(m.requests.is_empty());
 }
 
 #[test]
@@ -224,7 +420,6 @@ fn old_domain_words_are_ordinary_vocabulary() {
         "formal C in K { p(A) }",
         "method M { input: P }",
         "goal G { prove C in K }",
-        "type T\nrel p(x:T)\nrule R(x:T) { p(x) implies p(x) }",
     ] {
         let result = check(source, "example", Level::Formal, &NoImports);
         assert!(!result.diagnostics.is_empty(), "{source}");
@@ -262,19 +457,21 @@ fn scope_ambiguity_and_private_forms_are_reported() {
 #[test]
 fn l0_accepts_notation_but_gates_operational_mechanisms() {
     let result = check(
-        "type T\nrel p(x:T) { form s: at { x } }\nclaim R { forall x:T { p(x) implies p(x) } }\ngoal G { p(X) }",
+        "type T\nrel p(x:T) { form s: at { x } }\nrule R { forall x:T { p(x) implies p(x) } }\nclaim C { forall x:T { p(x) } }\ngoal G { p(X) }",
         "example",
         Level::OntologyOnly,
         &NoImports,
     );
+    // The rule is ontology; the claim and the goal are formal reasoning.
     assert_eq!(
         result
             .diagnostics
             .iter()
-            .map(|d| d.rule)
+            .map(|d| (d.rule, d.pos.line))
             .collect::<Vec<_>>(),
-        ["LEN-L0-001", "LEN-L0-001"]
+        [("LEN-L0-001", 4), ("LEN-L0-001", 5)]
     );
+    assert_eq!(result.module.rules.len(), 1);
 }
 
 #[test]
@@ -338,6 +535,7 @@ fn inputs_digest_tracks_premises_requests_and_consumed_configuration() {
     let mut m = module();
     m.facts.reverse();
     m.claims.reverse();
+    m.rules.reverse();
     m.objects.reverse();
     assert_eq!(base, inputs(&m, "G").unwrap().digest("horn", "test"));
 }
@@ -417,21 +615,27 @@ fn imported_claims_forms_resolvers_and_premises_keep_their_identities() {
         found.proposition.to_string(),
         "family.ancestor(family.Alice, family.Carol)"
     );
-    assert!(found
-        .assumed
-        .iter()
-        .all(|(id, _)| id.starts_with("family.")));
+    assert!(found.assumed.is_empty());
+    assert_eq!(found.rules.len(), 2);
+    assert!(found.rules.iter().all(|(id, _)| id.starts_with("family.")));
     assert_eq!(
-        found.assumed[0].1.to_string(),
+        found.rules[0].1.to_string(),
         "forall x: family.Person, y: family.Person { family.parent(x, y) implies family.ancestor(x, y) }"
     );
 }
 
 #[test]
-fn claim_and_goal_refs_name_declarations_without_running_them() {
-    let s = format!("{VOCAB}{OBJECTS}\nrel policy(c:ClaimRef,g:GoalRef)\nfact policy(Direct,G)");
+fn claim_rule_and_goal_refs_name_declarations_without_running_them() {
+    let s = format!(
+        "{VOCAB}{OBJECTS}\nrel policy(c:ClaimRef,g:GoalRef)\nfact policy(C,G)\n\
+         rel reviewed(by:Person, applied:RuleRef)\nfact reviewed(Alice, Direct)"
+    );
     let m = checked(&s, &NoImports);
-    assert_eq!(m.facts.last().unwrap().to_string(), "policy(Direct, G)");
+    assert_eq!(
+        m.facts.last().unwrap().to_string(),
+        "reviewed(Alice, Direct)"
+    );
+    rejects(&(s.clone() + "\nfact reviewed(Alice, C)"), "LEN-TYPE-001");
     rejects(
         &(s + "\nconst Fake:k.Context\nfact policy(Fake,G)"),
         "LEN-TYPE-001",

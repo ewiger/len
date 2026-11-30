@@ -1,0 +1,263 @@
+# Rules and queries
+
+This card describes the language as built. Every program in it was checked
+with `len check`, and the output shown is what `len` printed.
+
+So far every statement has been about named things: Ada, the readers. A rule
+is a statement about all things of a kind, and it says how new statements
+follow from the ones we have. A query asks what follows. Both are still L0:
+`len check --ontology-only` reads the rules and answers the queries.
+
+## The rule everyone knows
+
+A family, in Prolog:
+
+```prolog
+parent(alice, bob).
+parent(bob, carol).
+
+ancestor(X, Y) :- parent(X, Y).
+ancestor(X, Z) :- parent(X, Y), ancestor(Y, Z).
+```
+
+And in LEN:
+
+```len
+module family
+
+type Person
+const Alice, Bob, Carol: Person
+
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+rule Through {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+```
+
+Read a clause right to left and you have the rule. The head of the clause
+is what follows `implies`. The body is what precedes it, and Prolog's comma
+is `and`. The capital letters that made `X` a variable are replaced by a
+`forall` that introduces each variable by name and gives it a type. And the
+clause has a name, which Prolog never gave it.
+
+| Prolog | LEN |
+| --- | --- |
+| `Head :- Body.` | `Body implies Head` |
+| `,` | `and` |
+| `;` | `or` |
+| `\+` | `not`, which means something else |
+| a capital letter | `forall x: T { … }` |
+
+`not` binds tightest, then `and`, then `or`, then `implies`, so the second
+rule needs no brackets. What `not` means, and why it is not Prolog's `\+`,
+is the subject of [[what-horn-cannot-say|What Horn cannot say]].
+
+## A rule is its own declaration
+
+A **rule** is a declared inference principle. LEN has four declarations
+that carry a proposition, and a rule is the odd one among them:
+
+| Declaration | Purpose | Epistemic role |
+| --- | --- | --- |
+| `fact` | asserts a proposition | given knowledge |
+| `rule` | establishes an inference principle | derivation of knowledge |
+| `claim` | states a proposition subject to judgment | proposed knowledge |
+| `goal` | requests the resolution of a proposition | sought knowledge |
+
+A fact, a claim and a goal each take a position on a proposition: it is
+given, it is proposed, it is sought. A rule takes none. It says how
+knowledge follows from knowledge, so it is neither true nor open nor
+wanted: it is applied, or it is not. `claim` and `goal` are the words of
+the [[goals-and-resolvers|next card]].
+
+The difference is not in the formula. "A parent is an ancestor" can be
+written as a rule, by someone defining the word, or as a claim, by someone
+who wants it checked against another definition. The two declarations state
+the same proposition and are still two things, and the keyword says which.
+Nothing has to guess it from the shape of the sentence.
+
+A rule must have the shape of one, though: under its `forall`s it is an
+implication. A sentence without premises is a fact:
+
+```len
+rule Given {
+    ancestor(Alice, Bob)
+}
+```
+
+```text
+reject/rule-not-implication.len:11:5: error[LEN-RULE-001]: rule `Given` states an implication: write `premises implies conclusion`; a sentence without premises is a fact
+```
+
+## Queries
+
+The first card asked what the facts say. With rules declared, a query asks
+what the facts and the rules give together:
+
+```len
+?- ancestor(Alice, Carol)
+?- ancestor(Carol, Alice)
+?- ancestor(Alice, who: Person)
+?- parent(Alice, child: Person) and parent(child, grandchild: Person)
+
+query Descendants { ancestor(Alice, who: Person) }
+```
+
+```sh
+len check family.len
+```
+
+```text
+family.len:21: ancestor(Alice, Carol): yes
+family.len:22: ancestor(Carol, Alice): not derived
+family.len:23: ancestor(Alice, who): who = Bob
+family.len:23: ancestor(Alice, who): who = Carol
+family.len:24: parent(Alice, child) and parent(child, grandchild): child = Bob, grandchild = Carol
+family.len:26: ancestor(Alice, who): who = Bob
+family.len:26: ancestor(Alice, who): who = Carol
+```
+
+No fact says Alice is an ancestor of Carol. Both rules were applied to get
+it. A query is a conjunction of atoms joined by `and`. A variable is written
+with its type where it first occurs, `child: Person`, and bare after that,
+and an answer names a thing of that type for each variable. `query` is `?-`
+with a name, for a question worth keeping.
+
+Three things about a query are worth saying slowly.
+
+**Not derived is not false.** Carol is not Alice's ancestor as far as these
+facts and rules go. Prolog prints `false` here. LEN does not, and
+[[what-horn-cannot-say|What Horn cannot say]] is about why. For the same
+reason a query cannot ask for a negation. That is a proposition for a claim:
+
+```text
+reject/query-not-atoms.len:10:4: error[LEN-QUERY-001]: a query is a conjunction of atoms over names and its variables, and this asks `not ancestor(Alice, Bob)`: state it as a claim and request it with a goal
+```
+
+**A query is answered, not judged.** The answer is printed and that is all.
+Nothing is written, nothing is recorded, and no later statement can refer to
+the query or lean on its answer. An answer that has to be kept, with what it
+stood on, is a goal, in the next card.
+
+**A query sees what its module sees.** It is answered from the module's own
+facts and rules, and from the facts and the public rules of the modules it
+imports. Nothing selects among them: every rule in scope applies. A rule
+marked `private` applies to the queries of its own module only. Choosing
+which rules to reason with is what a resolver does, and that is L1.
+
+## What makes a rule a Horn clause
+
+A query applies a rule only if it has the Prolog shape: variables quantified
+at the front, a conjunction of plain atoms before `implies`, and one atom
+after it. It also asks for what Datalog calls safety: every variable of the
+conclusion occurs in a premise. Without that, the clause would derive a fact
+about every person there could ever be. Here is one rule that is not safe
+and one that is not Horn:
+
+```len
+rule Everyone {
+    forall x, y: Person { parent(x, x) implies related(x, y) }
+}
+rule ParentsHaveParents {
+    forall x, y: Person { parent(x, y) implies exists z: Person { parent(z, x) } }
+}
+
+?- related(Alice, Bob)
+```
+
+```text
+loose.len:18:1: warning[LEN-QUERY-002]: rule `Everyone` is not range-restricted: `y` occurs in no premise; the queries of this module do not apply it
+loose.len:18:1: warning[LEN-QUERY-002]: rule `ParentsHaveParents` is not a Horn clause: write `forall xs { p and q implies r }`; the queries of this module do not apply it
+loose.len:18: related(Alice, Bob): not derived
+```
+
+Notice what is reported, and when. `len check` accepts both rules and exits
+with 0, because each is a well-formed implication, and another engine may be
+able to use it. The warning stands at the first query, because only there is
+the rule being used as a clause, and the query is answered without it.
+
+The same holds at L1. If a resolver with the `horn` backend selects one of
+these rules, `len plan` reports the run as not runnable:
+
+```text
+  x no run    resolve Unsafe in Loose       not runnable: rule `loose.Everyone` is not range-restricted: `y` occurs in no premise
+  x no run    resolve Grandparent in Wide   not runnable: rule `loose.ParentsHaveParents` is not a Horn clause: write `forall xs { p and q implies r }`
+```
+
+## Not every implication is a rule
+
+This is a theorem about ancestry, not part of its definition:
+
+```len
+claim AncestryTransitive {
+    forall x, y, z: Person {
+        ancestor(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+```
+
+It has the shape of a rule and it is not one. Nobody proposes to derive
+ancestors with it. The question is whether it already follows from `Direct`
+and `Through`, and a sentence whose truth is in question is a claim. In
+Prolog you could add that clause, and you would have changed the program.
+You could not ask whether it was already true. Claims are L1 and belong to
+the [[goals-and-resolvers|next card]], and this one needs a proof by
+induction, which is work for Lean and the subject of
+[[/book/02-verification-by-design/index|Verification by design]].
+
+## One body, one proposition
+
+A rule states one proposition. Two lines in a body are not an implicit
+conjunction, and the checker says how to write what was meant:
+
+```len
+rule Two {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+    forall x, y: Person { ancestor(x, y) implies ancestor(y, x) }
+}
+```
+
+```text
+one.len:9:5: error[LEN-RULE-001]: the body of rule `Two` is one proposition: join its parts with `and`
+```
+
+The same holds inside a quantifier. There the code is the one claims use,
+and a rule written this way gets the same line:
+
+```len
+claim Both {
+    forall x: T {
+        p(x)
+        q(x)
+    }
+}
+```
+
+```text
+reject/quantifier-two-parts.len:9:9: error[LEN-CLAIM-001]: a quantified body is one proposition: join its parts with `and`
+```
+
+## What we have
+
+| Word | Says | In Prolog |
+| --- | --- | --- |
+| `rule` | this is a way of deriving, under a name | `Head :- Body.` |
+| `forall x: T { … }` | for every thing of this type | a capital letter |
+| `exists x: T { … }` | for at least one | nothing |
+| `and` `or` `not` `implies` | the connectives, in that order of binding | `,` `;` and `:-` |
+| `?-` or `query` | what do the facts and rules in scope give | `?- ancestor(alice, carol).` |
+| `who: Person` | a variable of the query, with its type | `Who` |
+
+Two rules define ancestry, and a query has used them. Nothing has been kept,
+and nobody has chosen which rules to trust. Next:
+[[goals-and-resolvers|claims, goals and the resolvers that attempt them]].

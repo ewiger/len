@@ -60,7 +60,7 @@
     ],
     "types": []
   },
-  "module": "ontology.knowledge.science",
-  "path": "ontology/knowledge/science.len",
+  "module": "formal.knowledge.science",
+  "path": "formal/knowledge/science.len",
   "status": "ok"
 }

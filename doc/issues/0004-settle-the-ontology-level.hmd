@@ -21,8 +21,11 @@ A decision, recorded in [[LEN-0003]] and [[LEN-0004]], on each of:
 4. Claim templates and instances: is `MembershipOf(Bob, CERN)` an identity of
    its own?
 5. Subtypes.
-6. Whether `rule` is an ontology-level construct, and with which semantics:
-   native Horn, an unevaluated schema, or context-interpreted.
+6. ~~Whether `rule` is an ontology-level construct, and with which semantics:
+   native Horn, an unevaluated schema, or context-interpreted.~~ Settled on
+   2026-11-30 by [[LEN-0018]]: `rule` is an ontology-level declaration with
+   its own identity. A query applies the rules in scope through the native
+   Horn engine, and a resolver applies the rules it selects.
 
 ## Done when
 

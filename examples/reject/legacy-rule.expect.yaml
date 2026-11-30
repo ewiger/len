@@ -1,6 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-SYNTAX-001
-      severity: error
-      line: 7

@@ -113,7 +113,7 @@ nav:
               - A first ontology: book/01-the-language/a-first-ontology.md
               - Relations, functions and forms: book/01-the-language/relations-functions-and-forms.md
               - Modules: book/01-the-language/modules.md
-              - Rules are claims: book/01-the-language/rules-are-claims.md
+              - Rules and queries: book/01-the-language/rules-and-queries.md
               - Goals and resolvers: book/01-the-language/goals-and-resolvers.md
               - What Horn cannot say: book/01-the-language/what-horn-cannot-say.md
           - 2. Verification by design:

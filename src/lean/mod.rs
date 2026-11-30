@@ -13,7 +13,8 @@
 //! | `not p`, `p and q`, `p or q`, `p implies q` | `¬p`, `p ∧ q`, `p ∨ q`, `p → q` |
 //! | `forall x: T { p }`, `exists x: T { p }` | `∀ (x : T), p`, `∃ (x : T), p` |
 //!
-//! The selected facts and assumed claims become hypotheses of the theorem.
+//! The selected facts, selected rules and assumed claims become hypotheses of
+//! the theorem.
 //! The proof comes from an extension: one written for the goal or its
 //! claim, or the extension's default tactic. LEN generates the question;
 //! the extension supplies the answer; Lean checks it. A proof establishes
@@ -211,6 +212,10 @@ pub fn theorem(inputs: &Inputs) -> Result<Theorem, String> {
     for (index, fact) in inputs.facts.iter().enumerate() {
         let prop = Prop::Atom(crate::core::Application::from(fact));
         hypotheses.push((format!("fact{}", index + 1), bare(t.prop(&prop)?)));
+    }
+    for (id, prop) in &inputs.rules {
+        let short = id.rsplit('.').next().unwrap_or(id);
+        hypotheses.push((format!("rule_{short}"), bare(t.prop(prop)?)));
     }
     for (id, prop) in &inputs.assumed {
         let short = id.rsplit('.').next().unwrap_or(id);

@@ -2,15 +2,15 @@
 //! are supplied; a goal requests derivability, and its outcome never
 //! implicitly asserts a truth judgment.
 //!
-//! The premises are the selected facts, the assumed claims that are Horn
-//! clauses, and the Horn sources of the extensions the resolver uses. An
+//! The premises are the selected facts, the selected rules and the assumed
+//! claims, each of which must be a Horn clause, and the Horn sources of the extensions the resolver uses. An
 //! extension may bind a LEN relation or constant to a predicate or constant
 //! of its own program; every atom is renamed through those bindings.
 
 use std::collections::BTreeSet;
 
 use crate::core::backend::{Artifact, Backend, Finished, Inputs, Outcome as Settled};
-use crate::core::Rule;
+use crate::core::Clause;
 
 use crate::horn::{parse_program, prove, Atom, Derivation, Justification, Outcome, Program, Term};
 
@@ -111,12 +111,14 @@ fn program(inputs: &Inputs) -> Result<(Program, Atom), String> {
             clauses.extend(parsed);
         }
     }
-    for (id, prop) in &inputs.assumed {
-        let rule = Rule::from_claim(id, prop)?;
-        let vars: Vec<String> = rule.params.iter().map(|(n, _)| n.clone()).collect();
+    let stated = inputs.rules.iter().map(|(id, prop)| ("rule", id, prop));
+    let assumed = inputs.assumed.iter().map(|(id, prop)| ("claim", id, prop));
+    for (what, id, prop) in stated.chain(assumed) {
+        let clause = Clause::from_prop(what, id, prop)?;
+        let vars: Vec<String> = clause.params.iter().map(|(n, _)| n.clone()).collect();
         clauses.push(crate::horn::Clause {
-            head: atom(&rule.head, &vars),
-            body: rule.body.iter().map(|a| atom(a, &vars)).collect(),
+            head: atom(&clause.head, &vars),
+            body: clause.body.iter().map(|a| atom(a, &vars)).collect(),
         });
     }
     let Some(atoms) = inputs.proposition.ground_atoms() else {
@@ -185,7 +187,8 @@ mod tests {
                 atom("parent", &["Alice", "Bob"]),
                 atom("parent", &["Bob", "Carol"]),
             ],
-            assumed: vec![("Direct".into(), direct)],
+            rules: vec![("Direct".into(), direct)],
+            assumed: Vec::new(),
             extensions: vec![UsedExtension {
                 name: "closure".into(),
                 version: "0.1.0".into(),
@@ -201,7 +204,7 @@ mod tests {
     }
 
     #[test]
-    fn assumed_claims_and_extension_programs_derive_the_goal() {
+    fn selected_rules_and_extension_programs_derive_the_goal() {
         let finished = HornBackend.run(&family()).expect("a run");
         assert_eq!(finished.outcome, Settled::Satisfied);
         assert_eq!(finished.summary, "proved in 2 clause steps");
@@ -227,9 +230,18 @@ mod tests {
         assert!(reason.contains("ground atoms"), "{reason}");
 
         let mut disjunctive = family();
-        disjunctive.assumed[0].1 = Prop::Or(vec![]);
+        disjunctive.rules[0].1 = Prop::Or(vec![]);
         let reason = HornBackend.admits(&disjunctive).expect_err("not a clause");
-        assert!(reason.contains("not a Horn clause"), "{reason}");
+        assert!(
+            reason.contains("rule `Direct` is not a Horn clause"),
+            "{reason}"
+        );
+
+        // A claim the resolver assumes is a premise as a selected rule is.
+        let mut assumed = family();
+        assumed.assumed = std::mem::take(&mut assumed.rules);
+        let finished = HornBackend.run(&assumed).expect("a run");
+        assert_eq!(finished.outcome, Settled::Satisfied);
 
         let mut broken = family();
         broken.extensions[0].sources[0].1 = "anc(x, y) :- .".into();

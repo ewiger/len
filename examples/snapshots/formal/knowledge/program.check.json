@@ -52,7 +52,7 @@
     "relations": [],
     "types": []
   },
-  "module": "ontology.knowledge.program",
-  "path": "ontology/knowledge/program.len",
+  "module": "formal.knowledge.program",
+  "path": "formal/knowledge/program.len",
   "status": "ok"
 }

@@ -42,10 +42,15 @@ From the repository root:
 
 ```sh
 cargo test --locked
-cargo run -- --ontology-only check examples/ontology/knowledge
-cargo run -- check --envelope json examples/ontology/knowledge/inline.len
-cargo run -- check --envelope json examples/ontology/knowledge/configured.len
+cargo run -- check examples/formal/knowledge
+cargo run -- check --envelope json examples/formal/knowledge/inline.len
+cargo run -- check --envelope json examples/formal/knowledge/configured.len
 ```
+
+2026-11-30: LEN-0018 made `claim` a formal-level keyword, so these files
+moved from `examples/ontology/knowledge` and are checked at the formal
+level; the earlier `--ontology-only` check of them now reports each claim
+as `LEN-L0-001`.
 
 Planning needs a project working directory: run it from `examples/`
 as `../target/debug/len plan formal/knowledge-transfer.len`. The integration
@@ -222,18 +227,19 @@ types, values and module checking.
 
 ## Case-study results
 
-The six domain files contain real checked L0, not pseudocode. Their claims
-remain open. Authored facts describing sample evidence/judgments are explicitly
+The six domain files contain real checked LEN, not pseudocode. Their claims
+remain open. (When written they were L0; since LEN-0018, 2026-11-30, a claim
+is formal-level, and the files live under `examples/formal/knowledge`.) Authored facts describing sample evidence/judgments are explicitly
 marked and are not generated tool outcomes.
 
 | Study | L0 demonstration | L1 question | Configuration/adapter boundary | Remaining limitation |
 | --- | --- | --- | --- | --- |
-| [Sorting](../../../examples/ontology/knowledge/sorting.len) | Existence, function realization, one concrete case, constructive interpretation, evidence and extraction guarantees have different identities | Totality, realization, faithfulness and preservation | Lean term, Rust code, input values and runs | No Seq values or executable function application |
-| [Numerical representation](../../../examples/ontology/knowledge/numerical.len) | Partial Nat/U64 encoding, bounded representation, overflow assumptions, information loss | Range coverage and arithmetic preservation under no-overflow assumptions | Numeric bounds, implementation and arithmetic checker | No literal arithmetic or bound solver |
-| [Scientific model](../../../examples/ontology/knowledge/science.len) | Phenomenon, model, numerical representation, competing observations and revision | Simulation verification versus empirical adequacy and explanation | Measurements, calibration, solver, uncertainty estimates | No statistical inference or model-fitting runtime |
-| [Program correctness](../../../examples/ontology/knowledge/program.len) | Constructive term, extraction and independent implementation are separate; a counterexample is a candidate artifact | Proof preservation and semantic correspondence | Native proof and compilation tools | Signature compatibility cannot establish correctness |
-| [Conflicting knowledge](../../../examples/ontology/knowledge/conflict.len) | Separate assumptions, opposing evidence, judgments, partial mapping and information states | Whether the interpretations conflict and a mapping preserves information | Context-specific evaluation and reports | No automatic four-valued algebra; no missing-edge-to-false rule |
-| [Knowledge about knowledge](../../../examples/ontology/knowledge/reflection.len) | Actual type, relation and claim references; theory membership and claims about consistency, faithfulness and method adequacy | Consistency, completeness and preservation | Structural inspection through the core/envelope; future HQL queries | No dynamic application, enumeration or metatheory decision procedure |
+| [Sorting](../../../examples/formal/knowledge/sorting.len) | Existence, function realization, one concrete case, constructive interpretation, evidence and extraction guarantees have different identities | Totality, realization, faithfulness and preservation | Lean term, Rust code, input values and runs | No Seq values or executable function application |
+| [Numerical representation](../../../examples/formal/knowledge/numerical.len) | Partial Nat/U64 encoding, bounded representation, overflow assumptions, information loss | Range coverage and arithmetic preservation under no-overflow assumptions | Numeric bounds, implementation and arithmetic checker | No literal arithmetic or bound solver |
+| [Scientific model](../../../examples/formal/knowledge/science.len) | Phenomenon, model, numerical representation, competing observations and revision | Simulation verification versus empirical adequacy and explanation | Measurements, calibration, solver, uncertainty estimates | No statistical inference or model-fitting runtime |
+| [Program correctness](../../../examples/formal/knowledge/program.len) | Constructive term, extraction and independent implementation are separate; a counterexample is a candidate artifact | Proof preservation and semantic correspondence | Native proof and compilation tools | Signature compatibility cannot establish correctness |
+| [Conflicting knowledge](../../../examples/formal/knowledge/conflict.len) | Separate assumptions, opposing evidence, judgments, partial mapping and information states | Whether the interpretations conflict and a mapping preserves information | Context-specific evaluation and reports | No automatic four-valued algebra; no missing-edge-to-false rule |
+| [Knowledge about knowledge](../../../examples/formal/knowledge/reflection.len) | Actual type, relation and claim references; theory membership and claims about consistency, faithfulness and method adequacy | Consistency, completeness and preservation | Structural inspection through the core/envelope; future HQL queries | No dynamic application, enumeration or metatheory decision procedure |
 
 Sorting answers the prompt's questionnaire without conflating stages: ontology
 (`sorts`), specification (`SortingSpec`), existence (`SortExists`), mapping
@@ -270,7 +276,7 @@ premises through referencing them.
 | `assume` | Retained as explicit L1 premises; Horn currently refuses assumption bodies |
 | `goal`, work verbs | Existing execution/lifecycle mechanism retained. Only supported verbs/backends actually run; `evaluate` is not a generic Method executor |
 | `evidence`, `method`, `model`, `policy`, `card` | Parsed as opaque formal nouns today. Candidates for replacement by typed objects, not removed while existing examples depend on them |
-| `rule`, `query`, `internal` | Existing reserved/incomplete features; not promoted by this experiment |
+| `rule`, `query`, `internal` | Existing reserved/incomplete features; not promoted by this experiment. 2026-11-30: LEN-0018 made `rule` and `query` (with `?-`) ontology-level declarations; `internal` stays reserved |
 | `theory`, `witness`, `judgment`, `transformation`, `report`, `binding` | No dedicated grammar added; represented in the ontology or by host/reporting infrastructure |
 
 The original hardcoded L1 language/truth table still admits `witnessed` for

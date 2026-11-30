@@ -84,9 +84,11 @@ flowchart TB
 - L1 MUST NOT reinterpret an L0 `fact` or `claim` implicitly. A claim acquires
   formal meaning only through an explicit `formal` declaration in a named
   context ([[LEN-0005]]).
-- [[LEN-0018]] closes the question of `rule`: it is not a keyword. A rule is
-  a claim whose proposition is a universally quantified implication, and it
-  is a premise only of a resolver that assumes it.
+- [[LEN-0018]] settles where the declarations stand. `rule` and `query` are
+  L0: a rule is a declared inference principle, and a query applies the
+  rules in scope. `claim` is L1 with `goal`: a claim is a proposition put up
+  for judgment, which is formal reasoning. The table above lists `claim` at
+  L0 as this proposal first drew it.
 
 ### The executable
 
@@ -176,11 +178,13 @@ error.
 - Does `len check` at the formal level resolve contexts and formal blocks only
   syntactically, or does it invoke an object-language frontend (which may be a
   backend) to check them?
-- Is `rule` an L0 construct ([[LEN-0003]])? Closed by [[LEN-0018]]: no;
-  a rule is an assumed claim.
+- Is `rule` an L0 construct ([[LEN-0003]])? Closed by [[LEN-0018]]: yes. A
+  rule is declared at L0 with its own identity, and a resolver applies it
+  only when it selects it.
 
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: `rule` and `query` are L0 and `claim` is L1, following [[LEN-0018]]
 - 2026-11-30: `len run` and `len state` removed, following [[LEN-0013]]
 - 2026-11-30: implemented in part: the level gate: `--ontology-only` and `LEN-L0-001`

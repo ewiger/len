@@ -49,12 +49,14 @@ mod backend;
 mod eval;
 mod output;
 mod parse;
+mod query;
 
 use std::fmt;
 
 pub use backend::HornBackend;
 pub use eval::{evaluate, prove, Derivation, Justification, Model, ModelFact, Origin, Outcome};
 pub use parse::{parse_program, parse_query, ParseError, ParseErrorKind};
+pub use query::{answer, Answered};
 
 /// An argument of an atom.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

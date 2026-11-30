@@ -18,7 +18,7 @@ claim Transfer { licensed(Proof, Meaning, Target, Classical) }
 // Explicit premises of this policy example. The checker supplies neither.
 fact checked(Proof, Meaning)
 fact faithful(Meaning, Target, Classical)
-claim TransferPolicy {
+rule TransferPolicy {
     forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext {
         checked(w, i) and faithful(i, c, ctx) implies licensed(w, i, c, ctx)
     }
@@ -28,6 +28,6 @@ decl Review: k.Context { description: "Explicit transfer policy" }
 decl Policy: r.Resolver { backend: Horn context: Review }
 fact r.premises(Policy, checked)
 fact r.premises(Policy, faithful)
-fact r.assumes(Policy, TransferPolicy)
+fact r.uses_rule(Policy, TransferPolicy)
 fact r.handles(Policy, licensed)
 goal TransferReview { Transfer }

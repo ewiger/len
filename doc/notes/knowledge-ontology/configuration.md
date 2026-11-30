@@ -81,8 +81,8 @@ as ordinary relational atom arguments.
 
 The library examples use the same mechanism for contexts, resources,
 interpretations, evidence, witnesses, methods and binding maps. See
-[inline.len](../../../examples/ontology/knowledge/inline.len),
-[configured.len](../../../examples/ontology/knowledge/configured.len), and the
+[inline.len](../../../examples/formal/knowledge/inline.len),
+[configured.len](../../../examples/formal/knowledge/configured.len), and the
 entries in [examples/.len/config.toml](../../../examples/.len/config.toml).
 
 Loading a witness retains its artifact and intended interpretation. It does

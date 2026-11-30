@@ -32,17 +32,17 @@ fact depends_on(Cli, Syntax)
 fact depends_on(Cli, Core)
 fact depends_on(Cli, Elaborator)
 
-claim Direct {
+rule Direct {
     forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }
 }
-claim Through {
+rule Through {
     forall a, b, c: Crate { depends_on(a, b) and reaches(b, c) implies reaches(a, c) }
 }
 ```
 
 `reaches` is ancestry again, under another name: the transitive closure of
-a graph. A SQL reader would write it `WITH RECURSIVE`. Three things are worth
-knowing about the layers, and each is a claim:
+a graph, defined by two rules. A SQL reader would write it `WITH RECURSIVE`.
+Three things are worth knowing about the layers, and each is a claim:
 
 ```len
 claim CliReachesSyntax { reaches(Cli, Syntax) }
@@ -60,8 +60,8 @@ decl Horn: r.Backend { name: "horn" }
 decl Workspace: k.Context { description: "Declared crate dependencies" }
 decl Layers: r.Resolver { backend: Horn context: Workspace }
 fact r.premises(Layers, depends_on)
-fact r.assumes(Layers, Direct)
-fact r.assumes(Layers, Through)
+fact r.uses_rule(Layers, Direct)
+fact r.uses_rule(Layers, Through)
 fact r.handles(Layers, reaches)
 
 goal Reachable { CliReachesSyntax }
@@ -77,6 +77,13 @@ Run:
   x no run    resolve Independent in Layers   not runnable: `horn` answers a conjunction of ground atoms, and goal `Independent` requests `not reaches(Core, Cli)`
   x no run    resolve Acyclic in Layers       not runnable: `horn` answers a conjunction of ground atoms, and goal `Acyclic` requests `forall c: Crate { not reaches(c, c) }`
   = 0 results current
+
+Write:
+  + create    len/goals/formal/crate_layering/Reachable.record.yaml   record goal/formal.crate_layering.Reachable
+              known after apply: resolve Reachable in Layers
+  = 0 resources unchanged
+
+Plan: 1 to run, 2 not runnable, 1 to create.
 ```
 
 `Reachable` runs and is satisfied in one clause step. The other two are the
@@ -121,6 +128,30 @@ of two outcomes, and neither is "false":
 that premise is a claim like any other. Somebody has to state it and
 somebody has to assume it.
 
+A query at L0 keeps to the same wording. Add two to the end of the file, and
+`len check` answers:
+
+```len
+?- reaches(Cli, Syntax)
+?- reaches(Core, Cli)
+```
+
+```text
+formal/crate-layering.len:43: reaches(Cli, Syntax): yes
+formal/crate-layering.len:44: reaches(Core, Cli): not derived
+```
+
+And a query that asks for the negation is not answered at all. It is sent
+where the question belongs:
+
+```len
+?- not reaches(Core, Cli)
+```
+
+```text
+formal/crate-layering.len:45:4: error[LEN-QUERY-001]: a query is a conjunction of atoms over names and its variables, and this asks `not reaches(Core, Cli)`: state it as a claim and request it with a goal
+```
+
 A goal with `not` in it asks for something stronger than a failure. It asks
 for a **refutation**: a proof of the negation, from premises, by an engine
 that can produce one. So the plan says the honest thing. This resolver
@@ -152,10 +183,10 @@ goal whose proposition begins with `not`.
 ## Where the chapter leaves us
 
 The language is all here. L0 declares kinds, things, relations and
-functions, asserts facts and puts claims forward. L1 writes relations as
-they are said, builds propositions from them, and requests them as goals. A
-library module, written in LEN, says who attempts a goal and from what. The
-commands plan, apply and record.
+functions, asserts facts, declares rules, and answers queries from the two.
+L1 puts propositions forward as claims and requests them as goals. A
+library module, written in LEN, says who attempts a goal, from which
+premises and by which rules. The commands check, plan, apply and record.
 
 What is missing is strength. `horn` derives ground atoms, and the claims
 people care about are mostly universal, negative, or about values and

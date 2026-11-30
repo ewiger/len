@@ -1,0 +1,15 @@
+// A rule is declared, not judged, so a goal cannot request it: a goal
+// requests propositions put up for judgment, which are claims.
+
+module reject.rule_in_goal
+
+type Person
+const Alice, Bob: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+
+goal Wanted { Direct }

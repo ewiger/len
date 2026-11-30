@@ -1,8 +1,8 @@
 //! Lexer, parser and syntax tree of LEN, and the level gate (LEN-0002, LEN-0003).
 //!
-//! L0 declares the vocabulary. Forms spell relational expressions; L1 adds
-//! compound propositions and goals. Native implementations live in
-//! extensions, never in LEN source.
+//! L0 declares the vocabulary, the facts, the rules, and the queries asked of
+//! them. Forms spell relational expressions; L1 adds claims and goals.
+//! Native implementations live in extensions, never in LEN source.
 
 use std::fmt;
 
@@ -158,11 +158,12 @@ pub fn lex(source: &str) -> Vec<Token> {
 
 /// Keywords of the ontology level.
 pub const ONTOLOGY_KEYWORDS: &[&str] = &[
-    "module", "import", "from", "as", "except", "type", "const", "rel", "form", "fact", "claim",
-    "private", "internal", "fn", "decl",
+    "module", "import", "from", "as", "except", "type", "const", "rel", "form", "fact", "rule",
+    "query", "private", "internal", "fn", "decl",
 ];
 /// Formal mechanisms; domain-specific words remain available to library forms.
-pub const FORMAL_KEYWORDS: &[&str] = &["goal"];
+/// A claim is a proposition put up for judgment, which is formal reasoning.
+pub const FORMAL_KEYWORDS: &[&str] = &["claim", "goal"];
 /// The words of compound propositions (L1). They are expression syntax, not
 /// declarations.
 pub const CONNECTIVES: &[&str] = &["and", "or", "not", "implies", "forall", "exists"];
@@ -174,6 +175,7 @@ pub fn is_reserved(word: &str) -> bool {
         || matches!(
             word,
             "ClaimRef"
+                | "RuleRef"
                 | "TypeRef"
                 | "GoalRef"
                 | "RelationRef"
@@ -278,6 +280,25 @@ pub enum Item {
         /// body; more than one is reported by the elaborator.
         body: Vec<Prop>,
         private: bool,
+    },
+    /// A declared inference principle. Declaring it applies it nowhere: a
+    /// query applies the rules in scope, and a resolver the ones it selects.
+    Rule {
+        name: Name,
+        params: Vec<Param>,
+        /// As for a claim: one proposition, checked by the elaborator.
+        body: Vec<Prop>,
+        private: bool,
+    },
+    /// A question asked of the facts and rules in scope. `?-` writes one
+    /// without a name.
+    Query {
+        pos: Pos,
+        name: Option<Name>,
+        /// The variables of the pattern, each with the type written at its
+        /// first occurrence.
+        params: Vec<Param>,
+        body: Vec<Prop>,
     },
     Goal {
         name: Name,
@@ -624,6 +645,17 @@ impl Parser {
                 })
             }
             "claim" => self.claim(private),
+            "rule" => self.rule(private),
+            "query" | "?" => {
+                if private {
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-VIS-003",
+                        first.pos,
+                        "a query asks a question and declares nothing that could be private",
+                    ));
+                }
+                self.query()
+            }
             "goal" => {
                 if private {
                     self.diagnostics.push(Diagnostic::error(
@@ -1216,6 +1248,124 @@ impl Parser {
         Some(Item::Goal { name, body })
     }
 
+    fn rule(&mut self, private: bool) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("a rule")?;
+        let params = if self.peek_is("(") {
+            self.params()?
+        } else {
+            Vec::new()
+        };
+        let body = self.propositions("rule")?;
+        Some(Item::Rule {
+            name,
+            params,
+            body,
+            private,
+        })
+    }
+
+    /// `query Name { pattern }`, or the anonymous `?- pattern`. A pattern
+    /// is atoms joined by `and`; a variable is written with its type where
+    /// it first occurs, `ancestor(Alice, who: Person)`, and bare after that.
+    fn query(&mut self) -> Option<Item> {
+        let keyword = self.peek()?.clone();
+        self.at += 1;
+        let (name, mut body) = if keyword.is("query") {
+            let name = self.declared_name("a query")?;
+            (Some(name), self.propositions("query")?)
+        } else {
+            let adjacent = self
+                .peek()
+                .is_some_and(|t| t.is("-") && t.offset == keyword.offset + 1);
+            if !adjacent {
+                self.syntax("expected `-`: an anonymous query is written `?-`");
+                return None;
+            }
+            self.at += 1;
+            if !self.on_line(keyword.pos.line) {
+                self.syntax("expected a query after `?-`");
+                return None;
+            }
+            (None, vec![self.proposition()?])
+        };
+        let mut params = Vec::new();
+        for prop in &mut body {
+            self.query_variables(prop, &mut params);
+        }
+        Some(Item::Query {
+            pos: keyword.pos,
+            name,
+            params,
+            body,
+        })
+    }
+
+    /// Takes each `name: Type` out of a pattern, leaving the name where it
+    /// stood, and collects the variables in the order they are introduced.
+    fn query_variables(&mut self, prop: &mut Prop, params: &mut Vec<Param>) {
+        match prop {
+            Prop::Leaf(expr) => self.typed_names(expr, params),
+            Prop::Not(_, inner) | Prop::Quantified { body: inner, .. } => {
+                self.query_variables(inner, params);
+            }
+            Prop::And(_, parts) | Prop::Or(_, parts) => {
+                for part in parts {
+                    self.query_variables(part, params);
+                }
+            }
+            Prop::Implies(_, a, b) => {
+                self.query_variables(a, params);
+                self.query_variables(b, params);
+            }
+        }
+    }
+
+    fn typed_names(&mut self, expr: &mut Expression, params: &mut Vec<Param>) {
+        let tokens = std::mem::take(&mut expr.tokens);
+        let ident = |i: usize| tokens.get(i).is_some_and(|t| t.kind == TokenKind::Ident);
+        let mut i = 0;
+        while i < tokens.len() {
+            expr.tokens.push(tokens[i].clone());
+            if !(ident(i) && tokens.get(i + 1).is_some_and(|t| t.is(":")) && ident(i + 2)) {
+                i += 1;
+                continue;
+            }
+            let mut ty = Name {
+                text: tokens[i + 2].text.clone(),
+                pos: tokens[i + 2].pos,
+            };
+            let mut end = i + 3;
+            while tokens.get(end).is_some_and(|t| t.is(".")) && ident(end + 1) {
+                ty.text.push('.');
+                ty.text.push_str(&tokens[end + 1].text);
+                end += 2;
+            }
+            let name = Name {
+                text: tokens[i].text.clone(),
+                pos: tokens[i].pos,
+            };
+            if is_reserved(&name.text) {
+                self.diagnostics.push(
+                    Diagnostic::error(
+                        "LEN-NAME-003",
+                        name.pos,
+                        format!("`{}` is reserved and cannot name a variable", name.text),
+                    )
+                    .with("name", name.text.clone()),
+                );
+            }
+            params.push(Param {
+                name,
+                ty: TypeRef::Named(ty),
+            });
+            i = end;
+        }
+        for row in expr.rows.iter_mut().flatten() {
+            self.typed_names(row, params);
+        }
+    }
+
     fn claim(&mut self, private: bool) -> Option<Item> {
         self.at += 1;
         let name = self.declared_name("a claim")?;
@@ -1263,9 +1413,52 @@ mod tests {
         let source = "type Person\nconst Alice, Bob: Person\n\
                       rel knows(x: Person, y: Person) {\n    form english: x knows y\n}\n\
                       fact Alice knows Bob\nclaim C {\n    knows(Bob, Alice)\n}\n";
-        let (module, diagnostics) = parse(source, Level::OntologyOnly);
+        let (module, diagnostics) = parse(source, Level::Formal);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(module.items.len(), 5);
+    }
+
+    #[test]
+    fn rules_and_queries_are_ontology_declarations_and_claims_are_formal() {
+        let source = "rule R(x: P) { p(x) implies q(x) }\nquery Q { q(x: P) }\n\
+                      ?- q(A)\n?- p(x: m.P) and q(x)\n";
+        let (module, diagnostics) = parse(source, Level::OntologyOnly);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert!(matches!(&module.items[0], Item::Rule { name, .. } if name.text == "R"));
+        assert!(matches!(&module.items[1], Item::Query { name: Some(n), .. } if n.text == "Q"));
+        assert!(
+            matches!(&module.items[2], Item::Query { name: None, params, .. } if params.is_empty())
+        );
+        // The type is taken out of the pattern, and the variable stays.
+        let Item::Query { params, body, .. } = &module.items[3] else {
+            panic!("expected a query");
+        };
+        assert!(
+            matches!(&params[..], [Param { name, ty: TypeRef::Named(ty) }]
+            if name.text == "x" && ty.text == "m.P")
+        );
+        let Prop::And(_, parts) = &body[0] else {
+            panic!("expected a conjunction");
+        };
+        let written: Vec<&str> = parts[0]
+            .leaf()
+            .expect("an atom")
+            .tokens
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect();
+        assert_eq!(written, ["p", "(", "x", ")"]);
+        let rules = |source: &str| -> Vec<(&str, u32, u32)> {
+            let (_, diagnostics) = parse(source, Level::OntologyOnly);
+            diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(rules("claim C { p(A) }\n"), [("LEN-L0-001", 1, 1)]);
+        assert_eq!(rules("? - p(A)\n"), [("LEN-SYNTAX-001", 1, 3)]);
+        assert_eq!(rules("type rule\n"), [("LEN-NAME-003", 1, 6)]);
+        assert_eq!(rules("private query Q { p(A) }\n"), [("LEN-VIS-003", 1, 1)]);
     }
 
     #[test]

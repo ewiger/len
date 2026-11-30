@@ -4,9 +4,7 @@
     "claims": {
       "CliReachesSyntax": "reaches(Cli, Syntax)",
       "CoreIndependentOfCli": "not reaches(Core, Cli)",
-      "Direct": "forall a: Crate, b: Crate { depends_on(a, b) implies reaches(a, b) }",
-      "NoDependencyCycle": "forall c: Crate { not reaches(c, c) }",
-      "Through": "forall a: Crate, b: Crate, c: Crate { (depends_on(a, b) and reaches(b, c)) implies reaches(a, c) }"
+      "NoDependencyCycle": "forall c: Crate { not reaches(c, c) }"
     },
     "constants": {
       "Cli": "Crate",
@@ -25,8 +23,8 @@
       "depends_on(Cli, Core)",
       "depends_on(Cli, Elaborator)",
       "std.resolution.premises(Layers, depends_on)",
-      "std.resolution.assumes(Layers, Direct)",
-      "std.resolution.assumes(Layers, Through)",
+      "std.resolution.uses_rule(Layers, Direct)",
+      "std.resolution.uses_rule(Layers, Through)",
       "std.resolution.handles(Layers, reaches)"
     ],
     "goals": [
@@ -92,6 +90,10 @@
         "relation": "reaches(a: Crate, b: Crate)"
       }
     ],
+    "rules": {
+      "Direct": "forall a: Crate, b: Crate { depends_on(a, b) implies reaches(a, b) }",
+      "Through": "forall a: Crate, b: Crate, c: Crate { (depends_on(a, b) and reaches(b, c)) implies reaches(a, c) }"
+    },
     "types": [
       "Crate"
     ]

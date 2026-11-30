@@ -111,7 +111,7 @@
       "Seq"
     ]
   },
-  "module": "ontology.knowledge.sorting",
-  "path": "ontology/knowledge/sorting.len",
+  "module": "formal.knowledge.sorting",
+  "path": "formal/knowledge/sorting.len",
   "status": "ok"
 }
