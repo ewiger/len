@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::{
+use crate::horn::{
     evaluate, parse_program, parse_query, prove, Atom, Clause, Derivation, Justification, Origin,
     Outcome, ParseErrorKind, Program, Term,
 };

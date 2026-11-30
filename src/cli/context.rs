@@ -6,10 +6,10 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use len_core::Level;
+use len::core::Level;
 use serde_json::json;
 
-use crate::modules::Roots;
+use crate::cli::modules::Roots;
 
 /// Shows a path with `/`, as every report does.
 fn shown(path: &Path) -> String {

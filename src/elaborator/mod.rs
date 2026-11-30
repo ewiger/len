@@ -1,14 +1,14 @@
 //! Modules, imports, name resolution, form matching and type checks of the
 //! ontology level (LEN-0003), and the checks of contexts, meanings and goals
-//! of the formal level. This crate reads no files: the caller supplies
+//! of the formal level. This module reads no files: the caller supplies
 //! imported modules through [`Loader`].
 
 mod formal;
 
 use std::collections::HashMap;
 
-use len_core::{Atom, Claim, Diagnostic, Form, Level, Module, Piece, Pos, Relation, Type};
-use len_syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
+use crate::core::{Atom, Claim, Diagnostic, Form, Level, Module, Piece, Pos, Relation, Type};
+use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
 /// Supplies the source of an imported module.
 pub trait Loader {
@@ -66,7 +66,7 @@ pub fn check(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Che
 /// the name is the one its path gives (LEN-0016).
 pub fn check_file(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Checked {
     let mut checked = check(source, path, level, loader);
-    let stated = len_syntax::parse(source, level).0.name;
+    let stated = crate::syntax::parse(source, level).0.name;
     if let Some(conflict) = loader.conflict(path) {
         let pos = stated
             .as_ref()
@@ -124,7 +124,7 @@ fn check_module(
     loader: &dyn Loader,
     session: &mut Session,
 ) -> Checked {
-    let (syntax, diagnostics) = len_syntax::parse(source, level);
+    let (syntax, diagnostics) = crate::syntax::parse(source, level);
     let mut elaborator = Elaborator {
         module: Module {
             path: path.to_string(),
@@ -325,7 +325,7 @@ impl Elaborator {
     // nothing, so each kind is read in its own pass.
     fn run(
         &mut self,
-        syntax: &len_syntax::Module,
+        syntax: &crate::syntax::Module,
         level: Level,
         loader: &dyn Loader,
         session: &mut Session,
@@ -1518,7 +1518,7 @@ claim Friends { knows(Alice, Bob) }
             panic!("expected one diagnostic: {:?}", checked.diagnostics);
         };
         assert_eq!(diagnostic.rule, "LEN-IMPORT-008");
-        assert_eq!(diagnostic.severity, len_core::Severity::Warning);
+        assert_eq!(diagnostic.severity, crate::core::Severity::Warning);
         // A child may import its parent.
         assert_eq!(
             checked_as("lib.people.more", "import lib.people\n")

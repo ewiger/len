@@ -9,7 +9,7 @@
 
 use std::fmt::Write as _;
 
-use crate::{digest, Atom, Body, Goal, Module, Obligation};
+use crate::core::{digest, Atom, Body, Goal, Module, Obligation};
 
 /// What a run established about its obligation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -340,7 +340,7 @@ pub fn wanted(module: &Module) -> Vec<Wanted> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Claim, Context, Definition, FactPattern, Formal, Type, Verbatim};
+    use crate::core::{Claim, Context, Definition, FactPattern, Formal, Type, Verbatim};
 
     fn atom(relation: &str, args: &[&str]) -> Atom {
         Atom {

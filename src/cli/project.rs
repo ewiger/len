@@ -2,9 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use len_state::ArtifactStore;
+use len::state::ArtifactStore;
 
-use crate::modules::Roots;
+use crate::cli::modules::Roots;
 
 /// A knowledge base `len apply` may write.
 #[derive(Clone, Debug)]

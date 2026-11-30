@@ -4,14 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use len_core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
-use len_elaborator::check_file;
+use len::core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
+use len::elaborator::check_file;
 
-mod apply;
-mod context;
-mod modules;
-mod plan;
-mod project;
+mod cli;
+
+use cli::{apply, context, modules, plan};
 
 use modules::{module_path, FileLoader};
 use serde_json::{json, Map, Value};
@@ -140,7 +138,7 @@ fn main() -> ExitCode {
 
 /// `len init`: makes the working directory a project.
 fn run_init(json: bool) -> ExitCode {
-    let done = std::env::current_dir().and_then(|dir| len_state::init(&dir));
+    let done = std::env::current_dir().and_then(|dir| len::state::init(&dir));
     match done {
         Ok(done) if json => {
             plan::print_json(
@@ -192,7 +190,7 @@ fn collect(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
             // The card reader goes here (issue 0005). The `len#eval` cells of
             // a card are one module, named by the card's path, and a cell
             // never carries a `module` line: the reader checks a card with
-            // `len_elaborator::check`, not `check_file`, and reports a
+            // `len::elaborator::check`, not `check_file`, and reports a
             // `module` line in a cell as an error (LEN-0016).
             return Err(format!(
                 "{}: cards are not read yet; only .len files are",

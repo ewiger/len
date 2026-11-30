@@ -6,7 +6,7 @@
 
 use std::fmt::{self, Write as _};
 
-use crate::{Atom, Derivation, Justification, Model, ModelFact, Origin, Outcome};
+use crate::horn::{Atom, Derivation, Justification, Model, ModelFact, Origin, Outcome};
 
 impl Derivation {
     /// The derivation as compact JSON. Every step has the same keys, in this

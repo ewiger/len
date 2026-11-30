@@ -1,5 +1,6 @@
 // A software use of `formal`: the layering of a workspace. The crates and the
-// dependencies are those of this repository.
+// dependencies are those LEN had before it became one crate; its modules
+// `syntax`, `core`, `elaborator` and the command line keep the same layering.
 //
 // An architecture rule ("the core never depends on the command line") is a
 // claim. The manifests give the facts, a context says how to read them, and a
@@ -22,7 +23,7 @@ rel reaches(a: Crate, b: Crate)
 rel independent_of(a: Crate, b: Crate)
 rel acyclic(r: Rel(Crate, Crate))
 
-// One fact per `path` dependency in crates/*/Cargo.toml.
+// One fact per `path` dependency in a workspace's Cargo.toml files.
 fact depends_on(Core, Syntax)
 fact depends_on(Elaborator, Syntax)
 fact depends_on(Elaborator, Core)

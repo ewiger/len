@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use len_elaborator::{Conflict, Loader};
+use len::elaborator::{Conflict, Loader};
 
 /// The directories given with `--modules`, for this run.
 static COMMAND_LINE: OnceLock<Vec<PathBuf>> = OnceLock::new();

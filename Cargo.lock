@@ -193,65 +193,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
-name = "len-core"
-version = "0.1.1"
-dependencies = [
- "len-syntax",
- "sha2",
-]
-
-[[package]]
-name = "len-elaborator"
-version = "0.1.1"
-dependencies = [
- "len-core",
- "len-syntax",
-]
-
-[[package]]
-name = "len-horn"
-version = "0.1.1"
-dependencies = [
- "len-core",
-]
-
-[[package]]
 name = "len-lang"
 version = "0.1.1"
 dependencies = [
  "clap",
- "len-core",
- "len-elaborator",
- "len-horn",
- "len-state",
- "len-sync",
- "len-syntax",
+ "serde",
  "serde_json",
  "serde_yaml_ng",
+ "sha2",
  "toml",
 ]
-
-[[package]]
-name = "len-state"
-version = "0.1.1"
-dependencies = [
- "len-core",
- "serde_json",
-]
-
-[[package]]
-name = "len-sync"
-version = "0.1.1"
-dependencies = [
- "len-core",
- "len-state",
- "serde",
- "serde_yaml_ng",
-]
-
-[[package]]
-name = "len-syntax"
-version = "0.1.1"
 
 [[package]]
 name = "libc"

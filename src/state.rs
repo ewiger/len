@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 
-use len_core::digest;
+use crate::core::digest;
 use serde_json::{json, Value};
 
 /// Writes a file whole or not at all: a temporary file beside it, then a

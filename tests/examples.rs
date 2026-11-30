@@ -10,7 +10,7 @@ use std::process::Command;
 use serde_json::Value;
 
 fn examples() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("examples")
 }
 
 /// Runs `len check --envelope json` in `dir` and returns the report of the

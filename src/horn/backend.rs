@@ -5,10 +5,10 @@
 
 use std::collections::BTreeSet;
 
-use len_core::backend::{Artifact, Backend, Finished, Inputs, Outcome as Settled};
-use len_core::Body;
+use crate::core::backend::{Artifact, Backend, Finished, Inputs, Outcome as Settled};
+use crate::core::Body;
 
-use crate::{
+use crate::horn::{
     parse_program, parse_query, prove, Atom, Derivation, Justification, Outcome, Program, Term,
 };
 
@@ -136,7 +136,7 @@ fn program(inputs: &Inputs) -> Result<(Program, Atom), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use len_core::Verbatim;
+    use crate::core::Verbatim;
 
     fn text(text: &str) -> Body {
         Body::Text(Verbatim {
@@ -145,8 +145,8 @@ mod tests {
         })
     }
 
-    fn atom(relation: &str, args: &[&str]) -> len_core::Atom {
-        len_core::Atom {
+    fn atom(relation: &str, args: &[&str]) -> crate::core::Atom {
+        crate::core::Atom {
             relation: relation.to_string(),
             args: args.iter().map(ToString::to_string).collect(),
         }

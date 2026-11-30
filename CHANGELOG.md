@@ -11,8 +11,17 @@ The language is in active development.
 
 ## [0.1.1] — 2026-11-30
 
-A patch release: the stated Rust version is one LEN builds on, and releases
-carry binaries.
+A patch release: LEN is one crate, the stated Rust version is one LEN builds
+on, and releases carry binaries.
+
+### Changed
+
+- **LEN is one crate, `len-lang`,** laid out as HQL is: the library `len` and
+  the binary `len` in one package, the language as modules of the library
+  (`len::syntax`, `len::core`, `len::elaborator`, `len::horn`, `len::state`,
+  `len::sync`). The six library crates published with 0.1.0 (`len-syntax`,
+  `len-core`, `len-elaborator`, `len-horn`, `len-state`, `len-sync`) are not
+  updated any more; depend on `len-lang` instead.
 
 ### Fixed
 

@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use len_core::digest;
+use len::core::digest;
 use serde_json::Value;
 
 const PROVE_FAMILY: &str = "prove AliceAncestorOfCarol in Family";
@@ -22,7 +22,7 @@ fn project(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("lifecycle-{name}"));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("formal")).expect("a directory");
-    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/formal/contexts.len");
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/formal/contexts.len");
     fs::copy(example, dir.join("formal/contexts.len")).expect("the example");
     let init = len(&dir, &["init"]);
     assert!(init.status.success(), "{init:?}");

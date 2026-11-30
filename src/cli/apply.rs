@@ -6,12 +6,12 @@ use std::io::{BufRead, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use len_core::backend::Outcome;
-use len_state::{write_atomic, Pending, State};
-use len_sync::{Manifest, ResultEntry};
+use len::core::backend::Outcome;
+use len::state::{write_atomic, Pending, State};
+use len::sync::{Manifest, ResultEntry};
 use serde_json::{json, Value};
 
-use crate::plan::{backends, compute, print_json, Action, Plan};
+use crate::cli::plan::{backends, compute, print_json, Action, Plan};
 use crate::{FOUND_ERRORS, INTERNAL, LOCKED, USAGE};
 
 /// What one run of an apply came to.
@@ -143,7 +143,7 @@ pub fn run(paths: &[PathBuf], target: Option<&str>, yes: bool, json: bool) -> Ex
         };
         // The record is read again immediately before it is written: this
         // is what protects a knowledge base two working copies apply to.
-        if len_sync::file_digest(&file) != claim.seen {
+        if len::sync::file_digest(&file) != claim.seen {
             step.reason = Some("changed in the knowledge base since the plan".to_string());
             steps.push(step);
             continue;
@@ -155,7 +155,7 @@ pub fn run(paths: &[PathBuf], target: Option<&str>, yes: bool, json: bool) -> Ex
         if same {
             step.done = "unchanged";
         } else {
-            let stamp = record.stamp(&claim.inputs, &len_sync::now());
+            let stamp = record.stamp(&claim.inputs, &len::sync::now());
             if let Err(error) = write_atomic(&file, record.render(&stamp).as_bytes()) {
                 step.reason = Some(format!("not written: {error}"));
                 steps.push(step);

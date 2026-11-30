@@ -7,7 +7,7 @@ pub mod digest;
 
 use std::fmt;
 
-pub use len_syntax::{Body, Diagnostic, Level, Pos, Severity, Verbatim};
+pub use crate::syntax::{Body, Diagnostic, Level, Pos, Severity, Verbatim};
 
 /// The type of a parameter or of an argument.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -21,7 +21,7 @@ There is no ready-made binary yet. To build the latest source instead:
 
 ```sh
 git clone https://github.com/ewiger/len && cd len
-cargo install --path crates/len-cli
+cargo install --path .
 ```
 
 ## No Rust yet?

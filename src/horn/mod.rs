@@ -26,7 +26,7 @@
 //!
 //! ```
 //! use std::collections::BTreeSet;
-//! use len_horn::{parse_program, parse_query, prove, Atom, Outcome, Program, Term};
+//! use len::horn::{parse_program, parse_query, prove, Atom, Outcome, Program, Term};
 //!
 //! let constants: BTreeSet<String> =
 //!     ["Alice", "Bob", "Carol"].iter().map(|s| s.to_string()).collect();

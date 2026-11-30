@@ -1,25 +1,49 @@
-[workspace]
-resolver = "2"
-members = ["crates/len-syntax", "crates/len-core", "crates/len-elaborator", "crates/len-horn", "crates/len-state", "crates/len-sync", "crates/len-cli"]
-
-[workspace.package]
+[package]
+name = "len-lang"
 version = "0.1.1"
-edition = "2021"
-rust-version = "1.98.1"
+description = "LEN: a declarative language for reasoning about knowledge"
 license = "MIT"
+edition = "2021"
+# The compiler HQL pins, kept equal to `rust-toolchain.toml`.
+rust-version = "1.98.1"
 repository = "https://github.com/ewiger/len"
-homepage = "https://github.com/ewiger/len"
+homepage = "https://len-lang.org"
+readme = "README.md"
+keywords = ["knowledge", "verification", "logic", "declarative", "language"]
+categories = ["command-line-utilities", "compilers"]
+# A package is the crate, not the repository: the documentation, the site,
+# the example corpus, the tests and CI all stay behind.
+exclude = [
+    "/.claude",
+    "/.github",
+    "/contrib",
+    "/doc",
+    "/examples",
+    "/site",
+    "/tests",
+    "mkdocs.yml",
+    "pyproject.toml",
+    "uv.lock",
+]
 
-[workspace.dependencies]
-len-syntax = { version = "0.1.1", path = "crates/len-syntax" }
-len-core = { version = "0.1.1", path = "crates/len-core" }
-len-elaborator = { version = "0.1.1", path = "crates/len-elaborator" }
-len-horn = { version = "0.1.1", path = "crates/len-horn" }
-len-state = { version = "0.1.1", path = "crates/len-state" }
-len-sync = { version = "0.1.1", path = "crates/len-sync" }
+[lib]
+name = "len"
+path = "src/lib.rs"
 
-[workspace.lints.rust]
+[[bin]]
+name = "len"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+sha2 = "0.10"
+toml = "1"
+
+[lints.rust]
 unsafe_code = "forbid"
 
-[workspace.lints.clippy]
+[lints.clippy]
 all = { level = "deny", priority = -1 }

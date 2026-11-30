@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Atom, Clause, Program, Term};
+use crate::horn::{Atom, Clause, Program, Term};
 
 /// The least model of a [`Program`]: every ground atom that follows from the
 /// given facts by the clauses, and nothing else.
@@ -228,7 +228,7 @@ pub fn evaluate(program: &Program) -> Model {
 /// [`Outcome::Proved`] carries a proof tree down to the given facts.
 /// [`Outcome::NotDerived`] carries the model; it is never a refutation: the
 /// atom does not follow from these premises, and may still be true. A goal
-/// with a variable is never derived; [`parse_query`](crate::parse_query)
+/// with a variable is never derived; [`parse_query`](crate::horn::parse_query)
 /// rejects such a goal before it gets here.
 pub fn prove(program: &Program, goal: &Atom) -> Outcome {
     let model = evaluate(program);

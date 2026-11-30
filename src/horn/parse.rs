@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::{Atom, Clause, Term};
+use crate::horn::{Atom, Clause, Term};
 
 /// What went wrong; see [`ParseError`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

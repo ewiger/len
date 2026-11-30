@@ -8,16 +8,16 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use len_core::backend::{wanted, Backend, Inputs};
-use len_core::{digest, Diagnostic, Level, Module, Severity};
-use len_elaborator::check_file;
-use len_horn::HornBackend;
-use len_state::State;
-use len_sync::{Conclusion, Found, Manifest, Record, ResultEntry, Stamp};
+use len::core::backend::{wanted, Backend, Inputs};
+use len::core::{digest, Diagnostic, Level, Module, Severity};
+use len::elaborator::check_file;
+use len::horn::HornBackend;
+use len::state::State;
+use len::sync::{Conclusion, Found, Manifest, Record, ResultEntry, Stamp};
 use serde_json::{json, Value};
 
-use crate::modules::{module_path, FileLoader};
-use crate::project::{Project, Target};
+use crate::cli::modules::{module_path, FileLoader};
+use crate::cli::project::{Project, Target};
 use crate::{collect, FOUND_ERRORS, INTERNAL, USAGE};
 
 /// The backends of this build. `horn` is built in and needs no declaration
@@ -389,8 +389,8 @@ struct Building {
 
 /// Reads what the target holds about a claim.
 fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifest) -> Building {
-    let resource = len_sync::resource(&module.path, claim);
-    let path = len_sync::record_path(&target.root, &module.path, claim);
+    let resource = len::sync::resource(&module.path, claim);
+    let path = len::sync::record_path(&target.root, &module.path, claim);
     let file = target.file(&path);
     let atom = module
         .claims
@@ -399,7 +399,7 @@ fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifes
         .and_then(|c| c.atom.as_ref())
         .map(ToString::to_string)
         .unwrap_or_default();
-    let (action, stamp, recorded) = match len_sync::read(&file) {
+    let (action, stamp, recorded) = match len::sync::read(&file) {
         Found::Absent if manifest.path_of(&resource).is_some() => {
             (Action::Deleted, None, Vec::new())
         }
@@ -420,7 +420,7 @@ fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifes
             inputs: String::new(),
             action,
             stamp,
-            seen: len_sync::file_digest(&file),
+            seen: len::sync::file_digest(&file),
             pending: Vec::new(),
         },
         recorded,

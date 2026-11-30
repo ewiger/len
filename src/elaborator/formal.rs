@@ -8,11 +8,11 @@
 
 use std::collections::HashSet;
 
-use len_core::{
+use crate::core::{
     Atom, Body, Context, Definition, FactPattern, Formal, Goal, Obligation, Pos, Type, Verbatim,
     LANGUAGE_FIELDS,
 };
-use len_syntax::{
+use crate::syntax::{
     Constraint, ContextDecl, ContextEntry, FactSelection, GoalDecl, Item, Name, WORK_VERBS,
 };
 
@@ -48,7 +48,7 @@ impl Elaborator {
 
     // As at the ontology level, the order of declarations means nothing:
     // contexts are read first, then what is said in them, then the goals.
-    pub(super) fn formal_level(&mut self, syntax: &len_syntax::Module) {
+    pub(super) fn formal_level(&mut self, syntax: &crate::syntax::Module) {
         for item in &syntax.items {
             if let Item::Context(decl) = item {
                 self.context(decl);
@@ -615,7 +615,7 @@ impl Elaborator {
     fn obligation(
         &mut self,
         goal: &str,
-        obligation: &len_syntax::Obligation,
+        obligation: &crate::syntax::Obligation,
         using: bool,
         written: &Written,
         unchecked: &mut Vec<(Pos, String)>,
@@ -822,8 +822,8 @@ fn reaches(edges: &[Vec<usize>], from: usize, to: usize) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::{check, NoImports};
-    use len_core::{Body, Level};
+    use crate::core::{Body, Level};
+    use crate::elaborator::{check, NoImports};
 
     const ONTOLOGY: &str = "\
 type Person

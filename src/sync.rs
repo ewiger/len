@@ -12,8 +12,8 @@ use std::io::{self, ErrorKind};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use len_core::digest;
-use len_state::write_atomic;
+use crate::core::digest;
+use crate::state::write_atomic;
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::Value;
 
