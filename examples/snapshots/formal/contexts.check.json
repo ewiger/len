@@ -141,6 +141,15 @@
             "label": null,
             "target": "AliceAncestorOfCarol",
             "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Family",
+            "label": null,
+            "target": "AliceAncestorOfCarol",
+            "verb": "conclude"
           }
         ],
         "path": "AncestryOfCarol"

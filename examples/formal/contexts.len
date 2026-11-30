@@ -96,9 +96,13 @@ formal AliceAncestorOfCarol in FamilyFol {
 // contexts are boolean: a proof makes the claim true there, and nothing here
 // weighs evidence. examples/formal/membership-inquiry.len does, in a
 // four-valued context.
+//
+// `conclude` in a boolean context names no justification: the conclusion is
+// `true` once the proof is checked, and until then there is none.
 
 goal AncestryOfCarol {
     prove AliceAncestorOfCarol in Family       // provable: two clause steps
     prove AliceAncestorOfCarol in FamilyFol    // provable: from the two assumptions
     prove AliceAncestorOfCarol in Bare         // stays open: nothing to prove it from
+    conclude AliceAncestorOfCarol in Family    // true, from the proof in Family
 }

@@ -666,7 +666,12 @@ impl Elaborator {
                     known_claims = false;
                 }
             }
-            let weighs = matches!(verb, "justify" | "conclude");
+            // A justification weighs evidence. So does a conclusion drawn
+            // from justifications; one that names none is drawn from the
+            // proof of the claim, which a boolean context can hold.
+            let uses =
+                using || named("using").next().is_some() || uses_something(&obligation.constraints);
+            let weighs = verb == "justify" || (verb == "conclude" && uses);
             if let (true, Some(context)) = (weighs && truth.as_deref() == Some("boolean"), context)
             {
                 let message = format!(
@@ -960,7 +965,7 @@ formal Ancestry in Fol { ancestor(Alice, Carol) }
             [("LEN-GOAL-004", 2), ("LEN-GOAL-004", 3)]
         );
         assert_eq!(
-            rules("goal G {\n conclude Ancestry in Fol\n justify J for Ancestry in Fol using E\n conclude Ancestry in Review\n}\n"),
+            rules("goal G {\n conclude Ancestry in Fol using J\n justify J for Ancestry in Fol using E\n conclude Ancestry in Review\n conclude Ancestry in Fol\n}\n"),
             [("LEN-GOAL-005", 2), ("LEN-GOAL-005", 3)]
         );
         assert_eq!(
