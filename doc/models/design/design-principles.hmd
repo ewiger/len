@@ -1,0 +1,194 @@
+# Design principles
+
+Status: recorded on 2026-11-30. These are the principles every part of LEN is
+designed against. Each is stated once here, with the place it comes from;
+proposals and models refer to it instead of restating it. Nothing on this card
+is implemented by being written here, and it fixes no syntax.
+
+## The principles in brief
+
+1. [LEN reasons about knowledge, and about its own models of it](#len-reasons-about-knowledge-and-about-its-own-models-of-it)
+2. [The card is the unit of knowledge, and its claims have evidence](#the-card-is-the-unit-of-knowledge-and-its-claims-have-evidence)
+3. [Knowledge is assessed along verification, validation and comprehension](#knowledge-is-assessed-along-verification-validation-and-comprehension)
+4. [There is no single truth value](#there-is-no-single-truth-value)
+5. [A result is recorded as the kind of thing it is](#a-result-is-recorded-as-the-kind-of-thing-it-is)
+6. [LEN declares; it does not prescribe](#len-declares-it-does-not-prescribe)
+7. [Meaning is given in a context](#meaning-is-given-in-a-context)
+8. [Every result keeps what it rested on](#every-result-keeps-what-it-rested-on)
+9. [Knowledge lives in the vault, beside the cards](#knowledge-lives-in-the-vault-beside-the-cards)
+10. [Inquiry is a loop, and a gap becomes an obligation](#inquiry-is-a-loop-and-a-gap-becomes-an-obligation)
+
+## LEN reasons about knowledge, and about its own models of it
+
+> We can formulate claims not only about the world, but also about our models
+> of the world.
+
+LEN is a language for stating, examining, justifying and revising a body of
+knowledge. A claim may be about a person or a planet, and it may equally be
+about a model, a method, a translation or an earlier judgment: the same
+constructs serve both. That is what lets LEN ask how well a piece of knowledge
+stands, and not only what it says.
+
+Reasoning about one's own knowledge is not a licence to certify oneself.
+Trusted foundations, independent evidence and outside checking stay necessary.
+
+Source: [[LEN-0001]].
+
+## The card is the unit of knowledge, and its claims have evidence
+
+Knowledge is kept in HyperMarkDown, and its unit is the card. The rest hangs
+from it:
+
+- a **card** is the unit of knowledge: where a person looks for what is known
+  about a thing;
+- a **claim** is the unit of inquiry: one proposition a card makes, open until
+  something is established about it;
+- **evidence** is what a claim rests on. It is attached to the card in
+  HyperMarkDown, so it is found where the claim is;
+- a **judgment** is the unit of assessment: what the evidence shows about the
+  claim;
+- a **knowledge report** is the unit of maintenance: the whole picture of one
+  card, its health report, computed from the judgments.
+
+The five stay separately identifiable. A report is a projection of the
+judgments and never replaces the card or the evidence.
+
+Sources: [[inquiry-lifecycle]],
+[card knowledge reports](../../notes/reflections/09-card-knowledge-reports.md).
+
+## Knowledge is assessed along verification, validation and comprehension
+
+| Dimension | Question | What is examined |
+| --- | --- | --- |
+| **Verification** | Is the answer correct? | whether a claim follows from the stated premises, rules or evidence, inside a framework taken as given |
+| **Validation** | Are we answering the right question? | whether the framework, model or question adequately represents the intended subject or purpose |
+| **Comprehension** | Do we understand the phenomenon? | whether the knowledge can be explained, generalised and applied beyond the question that was asked |
+
+Comprehension means understanding; LEN says comprehension. In one line:
+verification establishes knowledge, validation grounds it, and comprehension
+makes it generative.
+
+**The three are ordered by inclusion of scope.**
+
+Verification ⊆ validation ⊆ comprehension.
+
+Each takes in what the one before it looks at and adds something. Verification
+works inside a framework. Validation also looks at the relation between that
+framework and what it is meant to represent. Comprehension also looks at an
+agent: what they can explain, predict and apply. An agent able to work at one
+level can do the work of the levels below it.
+
+The order is not an implication between judgments. A validated claim need not
+have been verified, and comprehending a phenomenon does not guarantee a correct
+proof. A fully formalised and verified card can answer the wrong question. The
+three assessments of one card move independently.
+
+**Evidence has many dimensions of truth, and a judgment chooses among them.**
+One piece of evidence can bear on a claim in more than one way: a proof
+certificate on whether it follows, a scored prediction on whether the model
+fits its domain and on whether the model is understood. A judgment says which
+dimension it speaks to. It need not cover all of them, and a report shows which
+were assessed and which were not, without treating the unassessed as failed.
+
+Finer kinds of judgment (syntactic, semantic, predictive, informational and
+others) sit under these three. Evidence, certainty, consistency and freshness
+qualify a judgment in any dimension and are not further axes. How knowledge is
+written down (its format, formalization and specificity) is a separate matter:
+it says nothing about whether the knowledge is verified, valid or comprehended.
+
+Sources:
+[verification, validation and comprehension](../../notes/reflections/verification-validation-comprehension.md),
+[card knowledge reports](../../notes/reflections/09-card-knowledge-reports.md).
+
+## There is no single truth value
+
+LEN never folds its assessments into one Boolean, one confidence figure or one
+maturity level. Mathematical systems keep their own semantics. A report says,
+dimension by dimension, what is established, what is missing, what is
+contradicted and what needs inquiry, and every count states what it is a count
+out of. Absence of evidence is recorded as absence, not as falsity.
+
+Source: [[LEN-0001]].
+
+## A result is recorded as the kind of thing it is
+
+A proof, a passing test, an estimate, a piece of evidence, a justification, a
+person's judgment and a decision are different things, and LEN records each as
+what it is. None stands in for another. A failed proof is not a refutation. A
+solver that returns "unknown" has not shown consistency. A classifier is not a
+truth engine.
+
+LEN does not do this work itself. It is not a proof assistant, a solver or a
+statistics package: it hands the work to one and records what came back.
+
+Sources: [[LEN-0001]],
+[epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md).
+
+## LEN declares; it does not prescribe
+
+A LEN program says what exists and what should exist, and nothing about the
+order in which it comes to exist. Wanted work is declared as a goal. A goal is
+an open obligation, not an assertion that it is met, and a program with open
+goals is a valid program. Many results come from one declaration that stands
+for many, never from loops or branches in the source. What runs, and in what
+order, is the plan's business and is visible in the plan.
+
+Source: [[inquiry-lifecycle]].
+
+## Meaning is given in a context
+
+A claim has content of its own and can be read without any logic. What it
+means formally is given separately, in a named context, and one claim may be
+given meaning in several. Every judgment therefore holds in a context and says
+which. Accepting a claim in one context does not make it true everywhere.
+
+Source: [formal contexts](../../notes/len-design/03-formal-contexts.md).
+
+## Every result keeps what it rested on
+
+A result names its inputs: the evidence, the context, the method, and the
+artifact that was produced. A reader can follow a conclusion back to the
+evidence without running LEN. When an input changes, everything that rested on
+it is shown as stale, and stale is its own status: it is not false. History is
+kept. A proof stays a proof of what it proved, even when the claim has moved
+on.
+
+Sources: [[inquiry-lifecycle]],
+[lineage and freshness](../../notes/len-design/06-freshness.md).
+
+## Knowledge lives in the vault, beside the cards
+
+What LEN works out is written into the knowledge base, as records beside the
+cards they are about, where a person and HQL can read it. LEN produces and
+maintains these facts; HQL reads them and never reasons. LEN's own state
+directory is a cache that may be deleted. LEN never rewrites what a person
+authored.
+
+Source: [[len-vs-hql]].
+
+## Inquiry is a loop, and a gap becomes an obligation
+
+Knowledge is never finished. Each pass takes the knowledge as it stands and
+leaves it changed: stated, evidenced, given meaning, evaluated, judged,
+recorded, relied on, and in time questioned again. A missing or failed
+assessment in a report opens the matching obligation (establish the claim,
+check it against its intended domain, explain it), the result is recorded, and
+the report is computed again. Running the loop on an unchanged knowledge base
+changes nothing.
+
+Questions drive the loop. Each dimension of assessment is a question, and a
+card develops by having further questions asked of it.
+
+Sources: [[LEN-0001]], [[inquiry-lifecycle]].
+
+## Directions
+
+Not decisions to take now. They say where the principles should grow, and will
+be worked out as the design proceeds.
+
+- From the three dimensions towards a model of knowledge and a model of truth.
+- Who comprehends, and what counts as a demonstration of it.
+- Whether any dimension is measured, and how. The meaning and the order come
+  first.
+- Where the questions asked of a card are kept, and how answering one becomes a
+  judgment.

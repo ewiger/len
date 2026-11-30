@@ -1,0 +1,197 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "DivideBounded": "bounded(divide)",
+      "DivideExists": "realised(divide)",
+      "OneCaseDivides": "divide(Six, Two, Three)"
+    },
+    "constants": {
+      "Six": "Nat",
+      "Three": "Nat",
+      "Two": "Nat"
+    },
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "fol",
+        "name": "Spec",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Nat",
+          "nonzero",
+          "no_larger",
+          "divide"
+        ]
+      },
+      {
+        "assume": [],
+        "code": "rust",
+        "facts": [],
+        "fields": {
+          "crates": "std",
+          "toolchain": "\"1.98\""
+        },
+        "name": "Impl",
+        "semantics": null,
+        "truth": "witnessed",
+        "use": [
+          "Nat",
+          "divide",
+          "Six",
+          "Two",
+          "Three"
+        ]
+      }
+    ],
+    "definitions": [
+      {
+        "body": {
+          "column": 5,
+          "line": 112,
+          "text": "pub type Nat = u32;"
+        },
+        "context": "Impl",
+        "parameters": [],
+        "symbol": "Nat"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 116,
+          "text": "#[allow(non_upper_case_globals)]\n    pub const Six: Nat = 6;"
+        },
+        "context": "Impl",
+        "parameters": [],
+        "symbol": "Six"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 121,
+          "text": "#[allow(non_upper_case_globals)]\n    pub const Two: Nat = 2;"
+        },
+        "context": "Impl",
+        "parameters": [],
+        "symbol": "Two"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 126,
+          "text": "#[allow(non_upper_case_globals)]\n    pub const Three: Nat = 3;"
+        },
+        "context": "Impl",
+        "parameters": [],
+        "symbol": "Three"
+      }
+    ],
+    "facts": [],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 87,
+          "text": "forall a, b: Nat { nonzero(b) implies exists r: Nat { divide(a, b, r) } }"
+        },
+        "claim": "DivideExists",
+        "context": "Spec"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 91,
+          "text": "forall a, b, r: Nat { divide(a, b, r) implies no_larger(r, a) }"
+        },
+        "claim": "DivideBounded",
+        "context": "Spec"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 131,
+          "text": "pub fn quotient(a: Nat, b: std::num::NonZeroU32) -> Nat;"
+        },
+        "claim": "DivideExists",
+        "context": "Impl"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 135,
+          "text": "assert!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()) <= Six);"
+        },
+        "claim": "DivideBounded",
+        "context": "Impl"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 139,
+          "text": "assert_eq!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()), Three);"
+        },
+        "claim": "OneCaseDivides",
+        "context": "Impl"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "DivideWritten",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": false,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "source",
+                "value": "\"../fixtures/divide.rs\""
+              }
+            ],
+            "context": "Impl",
+            "label": "P",
+            "target": "DivideExists",
+            "verb": "implement"
+          }
+        ],
+        "path": "DivideWritten"
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "nonzero(n: Nat)"
+      },
+      {
+        "forms": {},
+        "relation": "no_larger(x: Nat, y: Nat)"
+      },
+      {
+        "forms": {},
+        "relation": "divide(a: Nat, b: Nat, result: Nat)"
+      },
+      {
+        "forms": {},
+        "relation": "realised(r: Rel(Nat, Nat, Nat))"
+      },
+      {
+        "forms": {},
+        "relation": "bounded(r: Rel(Nat, Nat, Nat))"
+      }
+    ],
+    "types": [
+      "Nat"
+    ],
+    "unchecked": [
+      "implement"
+    ]
+  },
+  "module": "formal.relation_as_function",
+  "path": "formal/relation-as-function.len",
+  "status": "ok"
+}
