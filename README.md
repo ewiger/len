@@ -149,7 +149,7 @@ len --version
 ```
 
 To build the latest source instead, clone the repository and run
-`cargo install --path crates/len-cli`.
+`cargo install --path .`.
 
 ## Two levels
 

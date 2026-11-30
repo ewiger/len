@@ -61,8 +61,8 @@ jobs:
           echo "CI on $sha did not finish within 45 minutes" >&2
           exit 1
 
-  # The tag names the version every crate carries: the workspace sets one
-  # version for all of them.
+  # The tag names the version in Cargo.toml, and CHANGELOG.md has a section
+  # for it.
   version:
     name: The tag names the manifest's version
     runs-on: ubuntu-latest
@@ -205,36 +205,28 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
-      # A crate whose version is already on crates.io is left out, so a run
-      # that stopped halfway, or a tag for a version published by hand, can
-      # be run again.
-      - name: Leave out what is already published
+      # A version already on crates.io is not published again, so a run that
+      # stopped after publishing, or a tag for a version published by hand,
+      # can be run again.
+      - name: Is this version published
         id: published
         run: |
           version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          exclude=""
-          left=0
-          for crate in $(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name'); do
-            status=$(curl -s -o /dev/null -w '%{http_code}' \
-              -A "len-release (https://github.com/${{ github.repository }})" \
-              "https://crates.io/api/v1/crates/$crate/$version")
-            if [ "$status" = 200 ]; then
-              echo "$crate $version is already published"
-              exclude="$exclude --exclude $crate"
-            else
-              left=$((left + 1))
-            fi
-          done
-          echo "exclude=$exclude" >> "$GITHUB_OUTPUT"
-          echo "left=$left" >> "$GITHUB_OUTPUT"
+          status=$(curl -s -o /dev/null -w '%{http_code}' \
+            -A "len-release (https://github.com/${{ github.repository }})" \
+            "https://crates.io/api/v1/crates/len-lang/$version")
+          if [ "$status" = 200 ]; then
+            echo "len-lang $version is already published"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: rust-lang/crates-io-auth-action@v1
-        if: steps.published.outputs.left != '0'
+        if: steps.published.outputs.done != 'true'
         id: auth
-      # `cargo publish` packages and builds every crate before uploading, in
-      # dependency order, so a crate that does not build from its own `.crate`
-      # file never reaches the registry.
+      # `cargo publish` packages and builds the crate before uploading, so a
+      # crate that does not build from its own `.crate` file never reaches the
+      # registry.
       - name: Publish
-        if: steps.published.outputs.left != '0'
+        if: steps.published.outputs.done != 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: cargo publish --locked --workspace ${{ steps.published.outputs.exclude }}
+        run: cargo publish --locked
