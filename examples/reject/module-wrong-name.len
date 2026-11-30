@@ -1,0 +1,6 @@
+// The name a file states is the one its path gives. A file that was moved or
+// copied is caught here, at the file itself (LEN-0016).
+
+module reject.another_name
+
+type Person

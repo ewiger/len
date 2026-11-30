@@ -1,6 +1,8 @@
 // A claim is proved in a context only where a formal says what it means
 // there (LEN-0005, LEN-0006).
 
+module reject.prove_without_formal
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

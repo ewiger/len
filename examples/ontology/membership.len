@@ -1,6 +1,8 @@
 // The ontology-level baseline (LEN-0003): types, constants, a relation with
 // two named forms, a fact and a claim.
 
+module ontology.membership
+
 type Person
 type Organization
 

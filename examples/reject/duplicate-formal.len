@@ -1,5 +1,7 @@
 // A claim has at most one formal in a context (LEN-0005).
 
+module reject.duplicate_formal
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

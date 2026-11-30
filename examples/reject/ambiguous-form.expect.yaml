@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-FORM-002
-      line: 11
+      line: 13
       column: 5
       name: trusts.english
       conflicts: acquainted.english

@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-GOAL-007
-      line: 26
+      line: 28
       column: 11
       goal: AncestryReviewed
       needs: AncestryProved

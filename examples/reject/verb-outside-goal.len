@@ -1,5 +1,7 @@
 // Work to be done is written only inside a `goal` block (LEN-0006).
 
+module reject.verb_outside_goal
+
 type Person
 const Alice, Carol: Person
 rel ancestor(x: Person, y: Person)

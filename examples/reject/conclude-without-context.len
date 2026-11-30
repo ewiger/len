@@ -1,6 +1,8 @@
 // A conclusion is drawn in a named context: its outcome is one of that
 // context's truth values (LEN-0012).
 
+module reject.conclude_without_context
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

@@ -1,5 +1,7 @@
 // A definition gives meaning to a declared symbol (LEN-0005).
 
+module reject.define_unknown_symbol
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

@@ -155,8 +155,8 @@ pub fn lex(source: &str) -> Vec<Token> {
 
 /// Keywords of the ontology level.
 pub const ONTOLOGY_KEYWORDS: &[&str] = &[
-    "import", "from", "as", "type", "const", "rel", "form", "fact", "claim", "private", "rule",
-    "query",
+    "module", "import", "from", "as", "type", "const", "rel", "form", "fact", "claim", "private",
+    "rule", "query",
 ];
 /// Formal-level nouns: things that exist once declared (LEN-0006).
 pub const FORMAL_NOUNS: &[&str] = &[
@@ -389,6 +389,9 @@ const GOAL_CONSTRAINTS: &[&str] = &["using", "backend", "budget"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Module {
+    /// The name the source states with `module a.b` (LEN-0016). A `.len` file
+    /// states one; the cells of a card do not.
+    pub name: Option<Name>,
     pub items: Vec<Item>,
 }
 
@@ -402,10 +405,14 @@ pub fn parse(source: &str, level: Level) -> (Module, Vec<Diagnostic>) {
         diagnostics: Vec::new(),
     };
     let mut module = Module::default();
+    let mut first = true;
     while parser.at < parser.tokens.len() {
-        if let Some(item) = parser.item() {
+        if parser.peek_is("module") {
+            parser.module_statement(first, &mut module.name);
+        } else if let Some(item) = parser.item() {
             module.items.push(item);
         }
+        first = false;
     }
     (module, parser.diagnostics)
 }
@@ -540,6 +547,44 @@ impl Parser {
             self.at += 1;
         }
         out
+    }
+
+    /// `module a.b`: the name of the module, stated once, before everything
+    /// else in the file (LEN-0016).
+    fn module_statement(&mut self, first: bool, declared: &mut Option<Name>) {
+        let keyword = self.tokens[self.at].clone();
+        self.at += 1;
+        if !self.on_line(keyword.pos.line) {
+            self.syntax("expected a module name after `module`");
+            return;
+        }
+        let Some(name) = self.path("a module name") else {
+            self.skip_item(keyword.pos.line);
+            return;
+        };
+        if self.on_line(keyword.pos.line) {
+            self.syntax("expected the end of the line after the module name");
+            self.skip_item(keyword.pos.line);
+        }
+        if let Some(existing) = declared {
+            let message = format!("the module is already named `{}`", existing.text);
+            self.diagnostics.push(
+                Diagnostic::error("LEN-MODULE-003", keyword.pos, message)
+                    .with("module", name.text.clone()),
+            );
+            return;
+        }
+        if !first {
+            self.diagnostics.push(
+                Diagnostic::error(
+                    "LEN-MODULE-003",
+                    keyword.pos,
+                    "`module` is the first statement of a file, before every import",
+                )
+                .with("module", name.text.clone()),
+            );
+        }
+        *declared = Some(name);
     }
 
     fn item(&mut self) -> Option<Item> {
@@ -1290,6 +1335,34 @@ mod tests {
         let (module, diagnostics) = parse(source, Level::OntologyOnly);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(module.items.len(), 5);
+    }
+
+    #[test]
+    fn reads_the_module_statement() {
+        let (module, diagnostics) = parse("// a note\nmodule a.b_c\ntype P\n", Level::Formal);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let name = module.name.expect("a name");
+        assert_eq!(
+            (name.text.as_str(), name.pos.line, name.pos.column),
+            ("a.b_c", 2, 8)
+        );
+        assert_eq!(module.items.len(), 1);
+        assert!(parse("type P\n", Level::Formal).0.name.is_none());
+    }
+
+    #[test]
+    fn the_module_statement_is_first_and_written_once() {
+        let rules = |source: &str| -> Vec<(&str, u32)> {
+            let (_, diagnostics) = parse(source, Level::OntologyOnly);
+            diagnostics.iter().map(|d| (d.rule, d.pos.line)).collect()
+        };
+        assert_eq!(rules("import m\nmodule a\n"), [("LEN-MODULE-003", 2)]);
+        assert_eq!(rules("module a\nmodule b\n"), [("LEN-MODULE-003", 2)]);
+        assert_eq!(rules("module\ntype P\n"), [("LEN-SYNTAX-001", 2)]);
+        assert_eq!(rules("type module\n"), [("LEN-NAME-003", 1)]);
+        // A statement out of place still names the module.
+        let (module, _) = parse("type P\nmodule a\n", Level::Formal);
+        assert_eq!(module.name.map(|name| name.text), Some("a".to_string()));
     }
 
     #[test]

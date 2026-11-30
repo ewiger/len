@@ -1,5 +1,7 @@
 // A claim body is exactly one atom (LEN-0003).
 
+module reject.multi_atom_claim
+
 type Person
 const Alice, Bob: Person
 rel parent(x: Person, y: Person)

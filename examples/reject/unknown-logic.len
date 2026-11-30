@@ -1,5 +1,7 @@
 // A context names an object language known to the build (LEN-0005).
 
+module reject.unknown_logic
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

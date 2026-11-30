@@ -5,7 +5,11 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use len_core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
-use len_elaborator::{check, Loader};
+use len_elaborator::check_file;
+
+mod modules;
+
+use modules::{module_path, FileLoader};
 use serde_json::{json, Map, Value};
 
 /// Exit statuses (LEN-0014).
@@ -134,6 +138,11 @@ fn collect(paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
             }
             files.push(path.clone());
         } else if path.extension().is_some_and(|e| e == "hmd") {
+            // The card reader goes here (issue 0005). The `len#eval` cells of
+            // a card are one module, named by the card's path, and a cell
+            // never carries a `module` line: the reader checks a card with
+            // `len_elaborator::check`, not `check_file`, and reports a
+            // `module` line in a cell as an error (LEN-0016).
             return Err(format!(
                 "{}: cards are not read yet; only .len files are",
                 path.display()
@@ -165,52 +174,6 @@ fn walk(dir: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Finds imported modules on disk. `a.b` is `a/b.len` under the directory of
-/// the importing file or the nearest directory above it that has it.
-struct FileLoader {
-    start: PathBuf,
-}
-
-impl FileLoader {
-    fn locate(&self, module: &str) -> Option<PathBuf> {
-        let relative: PathBuf = module.split('.').collect();
-        self.start
-            .ancestors()
-            .map(|dir| dir.join(&relative).with_extension("len"))
-            .find(|candidate| candidate.is_file())
-    }
-}
-
-impl Loader for FileLoader {
-    fn load(&self, module: &str) -> Option<String> {
-        std::fs::read_to_string(self.locate(module)?).ok()
-    }
-}
-
-/// The module path of a file: its path under the module root, with `/` read
-/// as `.`. The root is the nearest directory above the file that is marked as
-/// a project or a vault, or else the file's own directory.
-fn module_path(file: &Path) -> String {
-    let absolute = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
-    let parent = absolute.parent().unwrap_or(Path::new("."));
-    let root = parent
-        .ancestors()
-        .find(|dir| {
-            [".len", ".hmd", ".git"]
-                .iter()
-                .any(|m| dir.join(m).exists())
-        })
-        .unwrap_or(parent);
-    absolute
-        .strip_prefix(root)
-        .unwrap_or(&absolute)
-        .with_extension("")
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().replace('-', "_"))
-        .collect::<Vec<_>>()
-        .join(".")
-}
-
 fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
     let paths = if paths.is_empty() {
         vec![PathBuf::from(".")]
@@ -234,11 +197,8 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
                 return ExitCode::from(INTERNAL);
             }
         };
-        let absolute = file.canonicalize().unwrap_or_else(|_| file.clone());
-        let loader = FileLoader {
-            start: absolute.parent().unwrap_or(Path::new(".")).to_path_buf(),
-        };
-        let checked = check(&source, &module_path(file), level, &loader);
+        let loader = FileLoader::beside(file);
+        let checked = check_file(&source, &module_path(file), level, &loader);
         let errors = checked
             .diagnostics
             .iter()

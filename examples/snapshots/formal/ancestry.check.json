@@ -39,7 +39,7 @@
       {
         "body": {
           "column": 5,
-          "line": 52,
+          "line": 54,
           "text": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
         },
         "context": "GenealogyFixedPoint",
@@ -52,7 +52,7 @@
       {
         "body": {
           "column": 5,
-          "line": 29,
+          "line": 31,
           "text": "forall x, y, z: Person {\n        (ancestor(x, y) and ancestor(y, z))\n        implies ancestor(x, z)\n    }"
         },
         "claim": "AncestryTransitivity",
@@ -61,7 +61,7 @@
       {
         "body": {
           "column": 5,
-          "line": 57,
+          "line": 59,
           "text": "ancestor(x, z) :- ancestor(x, y), ancestor(y, z)."
         },
         "claim": "AncestryTransitivity",

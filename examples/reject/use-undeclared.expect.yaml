@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-CONTEXT-003
-      line: 11
+      line: 13
       column: 25
       context: Genealogy
       name: sibling

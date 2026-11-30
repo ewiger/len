@@ -1,6 +1,8 @@
 // A selection of facts names a relation and constants that are declared
 // (LEN-0005).
 
+module reject.facts_undeclared
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

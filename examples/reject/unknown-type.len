@@ -1,4 +1,6 @@
 // A constant must name a declared type.
 
+module reject.unknown_type
+
 type Person
 const CERN: Organization

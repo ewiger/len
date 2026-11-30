@@ -2,6 +2,6 @@ check:
   status: error
   diagnostics:
     - rule: LEN-CONTEXT-006
-      line: 10
+      line: 12
       column: 9
       context: Genealogy

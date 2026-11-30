@@ -284,7 +284,11 @@ A module's **contract** is its public declarations. These are HQL's rules.
 Imports exist today: `import m`, `from m import a, b` and `as` are parsed, a
 missing module, a missing name and a private name are reported
 (LEN-IMPORT-001, LEN-IMPORT-002, LEN-IMPORT-003), and a module exports only
-what it declares. The rest is to build.
+what it declares. The `module` statement is built: a `.len` file without it
+is `LEN-MODULE-001`, one that names another module is `LEN-MODULE-002`, and a
+statement that is not first, or is written twice, is `LEN-MODULE-003`;
+`module` is reserved; `mod.len` states the name of its folder; every example
+file carries its line. The rest is to build.
 
 - `len-syntax`: the `module` statement; `*`, `except (…)`; `internal`
   reserved; an import
@@ -340,9 +344,18 @@ Rejected, each with one diagnostic, under `examples/reject/`:
   That is a lint ([[LEN-0015]]).
 - A card's module may later be read from a file LEN writes, such as an
   extracted `.len` copy. Does that copy carry a `module` line?
+- What does a `mod.len` directly in a module root state? It has no folder to
+  name. The checker gives it the name `mod` until this is decided.
+- The home directory holds `~/.len/` for the user's configuration. The checker
+  does not take it for a project root, or every file under it with no project
+  of its own would be named by its path from the home directory. Should a
+  project be marked by `.len/config.toml` and not by `.len/` alone?
 
 ## Changelog
 
+- 2026-11-30: the `module` statement is implemented (`LEN-MODULE-001` to
+  `003`). A directory under version control is no longer taken for a module
+  root: the roots are a project (`.len/`) and a vault (`.hmd/`), as specified.
 - 2026-11-30: a `.len` file states its name with `module`, as in HQL; only a
   card's cells do not. The first draft had no `module` line at all.
 - 2026-11-30: drafted. Replaces "Modules, imports and visibility" in

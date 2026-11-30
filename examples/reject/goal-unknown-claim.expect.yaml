@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-GOAL-002
-      line: 19
+      line: 21
       column: 11
       claim: Descent
       goal: DescentProved

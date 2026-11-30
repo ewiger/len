@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-CONTEXT-005
-      line: 12
+      line: 14
       column: 12
       context: Genealogy
       relation: parent

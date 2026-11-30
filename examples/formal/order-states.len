@@ -9,6 +9,8 @@
 
 // ---------------------------------------------------------------- ontology
 
+module formal.order_states
+
 type State
 const Placed, Paid, Shipped: State
 

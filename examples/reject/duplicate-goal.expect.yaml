@@ -2,6 +2,6 @@ check:
   status: error
   diagnostics:
     - rule: LEN-GOAL-008
-      line: 24
+      line: 26
       column: 10
       goal: "AncestrySettled.Proved"

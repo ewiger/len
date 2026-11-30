@@ -32,7 +32,7 @@
         "assume": [
           {
             "column": 9,
-            "line": 82,
+            "line": 84,
             "text": "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }"
           }
         ],
@@ -55,7 +55,7 @@
       {
         "body": {
           "column": 5,
-          "line": 54,
+          "line": 56,
           "text": "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)."
         },
         "context": "Workspace",
@@ -75,7 +75,7 @@
       {
         "body": {
           "column": 5,
-          "line": 63,
+          "line": 65,
           "text": ":- reaches(Core, Cli)."
         },
         "claim": "CoreIndependentOfCli",
@@ -84,7 +84,7 @@
       {
         "body": {
           "column": 5,
-          "line": 67,
+          "line": 69,
           "text": ":- reaches(a, a)."
         },
         "claim": "NoDependencyCycle",
@@ -93,7 +93,7 @@
       {
         "body": {
           "column": 5,
-          "line": 90,
+          "line": 92,
           "text": "not reaches(Core, Cli)"
         },
         "claim": "CoreIndependentOfCli",

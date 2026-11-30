@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-MODULE-001
+      line: 1
+      column: 1
+      module: reject.module_missing

@@ -2,6 +2,8 @@
 // conflicting evidence, one justification for and one against, and a
 // conclusion that is expected to come out as `both`.
 
+module formal.membership_inquiry
+
 from ontology.membership import Person, Organization, member, Bob, CERN, Membership
 
 rel terminated_membership(person: Person, organization: Organization)

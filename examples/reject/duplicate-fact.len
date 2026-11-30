@@ -1,6 +1,8 @@
 // A fact has no name: its identity is its canonical atom, so the same fact
 // written in two spellings is declared twice.
 
+module reject.duplicate_fact
+
 type Person
 type Organization
 const Alice: Person

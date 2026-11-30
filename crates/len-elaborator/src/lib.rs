@@ -30,10 +30,45 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Parses and checks one module.
+/// Parses and checks the declarations of one module, named `path` by where
+/// its source is. Whether the source states that name is not checked here.
 pub fn check(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Checked {
     let mut stack = vec![path.to_string()];
     check_module(source, path, level, loader, &mut stack)
+}
+
+/// Parses and checks a `.len` file, which opens with `module <name>`, where
+/// the name is the one its path gives (LEN-0016).
+pub fn check_file(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Checked {
+    let mut checked = check(source, path, level, loader);
+    let stated = len_syntax::parse(source, level).0.name;
+    match stated {
+        None => {
+            let first = Pos { line: 1, column: 1 };
+            let message = format!("a `.len` file opens with its name: write `module {path}`");
+            checked
+                .diagnostics
+                .push(Diagnostic::error("LEN-MODULE-001", first, message).with("module", path));
+        }
+        Some(name) if name.text != path => {
+            let message = format!(
+                "this file states the module `{}`, and its path gives `{path}`",
+                name.text
+            );
+            checked.diagnostics.push(
+                Diagnostic::error("LEN-MODULE-002", name.pos, message)
+                    .with("declared", name.text)
+                    .with("expected", path),
+            );
+        }
+        Some(_) => {}
+    }
+    sort(&mut checked.diagnostics);
+    checked
+}
+
+fn sort(diagnostics: &mut [Diagnostic]) {
+    diagnostics.sort_by(|a, b| (a.pos, a.rule).cmp(&(b.pos, b.rule)));
 }
 
 fn check_module(
@@ -54,9 +89,7 @@ fn check_module(
         forms: Vec::new(),
     };
     elaborator.run(&syntax, level, loader, stack);
-    elaborator
-        .diagnostics
-        .sort_by(|a, b| (a.pos, a.rule).cmp(&(b.pos, b.rule)));
+    sort(&mut elaborator.diagnostics);
     Checked {
         module: elaborator.module,
         diagnostics: elaborator.diagnostics,
@@ -762,6 +795,25 @@ claim Membership {
         );
         assert_eq!(rules("type prove\n"), [("LEN-NAME-003", 1, 6)]);
         assert_eq!(rules("rule r(x) { a }\ntype P\n"), [("LEN-RULE-001", 1, 1)]);
+    }
+
+    #[test]
+    fn a_file_states_the_name_its_path_gives() {
+        let rules = |source: &str| -> Vec<(&'static str, u32, u32)> {
+            check_file(source, "a.b", Level::OntologyOnly, &NoImports)
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(rules("// a note\nmodule a.b\ntype P\n"), []);
+        assert_eq!(rules("// a note\ntype P\n"), [("LEN-MODULE-001", 1, 1)]);
+        assert_eq!(rules("module a.c\ntype P\n"), [("LEN-MODULE-002", 1, 8)]);
+        let missing = check_file("type P\n", "a.b", Level::OntologyOnly, &NoImports);
+        assert_eq!(
+            missing.diagnostics[0].fields,
+            [("module", "a.b".to_string())]
+        );
     }
 
     struct One(&'static str);

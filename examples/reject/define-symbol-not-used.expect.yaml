@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-FORMAL-003
-      line: 15
+      line: 17
       column: 8
       context: Genealogy
       symbol: ancestor

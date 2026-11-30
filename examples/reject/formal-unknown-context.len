@@ -1,5 +1,7 @@
 // A formal gives a claim its meaning in a declared context (LEN-0005).
 
+module reject.formal_unknown_context
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-FORMAL-006
-      line: 16
+      line: 18
       column: 8
       context: Genealogy
       logic: fol

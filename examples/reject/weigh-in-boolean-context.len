@@ -1,6 +1,8 @@
 // A context in which evidence is weighed is not boolean: evidence for and
 // against can both be present, or both absent (LEN-0005, LEN-0012).
 
+module reject.weigh_in_boolean_context
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

@@ -18,16 +18,19 @@ two imports bind is ambiguous where it is used; imports form no cycle;
 
 `import m`, `from m import a, b` and `as` parse. A module is searched for in
 the importing file's folder and the folders above it, with no roots. `import
-a.b` does not bind `b`. There is no `module` statement, no `mod.len`, no `*`, no `except`, no cycle
-check, and `private` before `fact` or `import` is dropped without a word.
+a.b` does not bind `b`. The `module` statement is built and checked against
+the file's path, and `mod.len` states its folder's name, but an import does
+not find a `mod.len`. There is no `*`, no `except`, no cycle check, and
+`private` before `fact` or `import` is dropped without a word.
 
 ## Done when
 
 - [ ] Module roots come from the project, `[modules] roots`, `--modules` and
   `$LEN_PATH`, and `len context` lists them.
-- [ ] A `.len` file without its `module` line, or with one that names another
-  module, is an error; a `module` line in a card's cell is an error; every
-  example file carries its line.
+- [x] A `.len` file without its `module` line, or with one that names another
+  module, is an error; every example file carries its line.
+- [ ] A `module` line in a card's cell is an error (with the card reader,
+  issue 0005).
 - [ ] `mod.len` is the module of its folder; `a.len` beside `a/mod.len`, and a
   module under two roots, are errors.
 - [ ] `import a.b` binds `b`; `as`, `*` and `except` work.

@@ -1,5 +1,7 @@
 // A goal depends on goals that are declared (LEN-0006).
 
+module reject.needs_unknown_goal
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

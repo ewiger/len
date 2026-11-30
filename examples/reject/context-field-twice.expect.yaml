@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-CONTEXT-007
-      line: 11
+      line: 13
       column: 5
       context: Genealogy
       field: logic

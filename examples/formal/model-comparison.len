@@ -1,6 +1,8 @@
 // Scientific model comparison (design notes, complete inquiry cycles). Kept as
 // documentation: units, parameter estimates and the metric are not specified.
 
+module formal.model_comparison
+
 type PhysicalModel
 type ExperimentalDomain
 // IdealGas and VanDerWaals are introduced by `model` below. Whether a model

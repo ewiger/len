@@ -34,7 +34,7 @@
       {
         "body": {
           "column": 5,
-          "line": 38,
+          "line": 40,
           "text": "pub struct Placed;\n    pub struct Paid;\n    pub struct Shipped;\n    pub struct Order<State> { id: u64, state: State }"
         },
         "context": "Impl",
@@ -47,7 +47,7 @@
       {
         "body": {
           "column": 5,
-          "line": 48,
+          "line": 50,
           "text": "pub fn place(id: u64) -> Order<Placed>;\n    pub fn pay(order: Order<Placed>) -> Order<Paid>;\n    pub fn ship(order: Order<Paid>) -> Order<Shipped>;"
         },
         "claim": "PaidBeforeShipped",

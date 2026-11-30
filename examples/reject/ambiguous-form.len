@@ -1,5 +1,7 @@
 // Two relations offer the same form pattern, so `Alice knows Bob` matches both.
 
+module reject.ambiguous_form
+
 type Person
 const Alice, Bob: Person
 

@@ -1,6 +1,8 @@
 // `in` fixes the context of an obligation, and the context is declared
 // (LEN-0006).
 
+module reject.goal_unknown_context
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

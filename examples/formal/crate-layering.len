@@ -10,6 +10,8 @@
 // ---------------------------------------------------------------- ontology
 // What a build tool can report, and what the team wants to be true of it.
 
+module formal.crate_layering
+
 type Crate
 const Syntax, Core, Elaborator, Cli: Crate
 

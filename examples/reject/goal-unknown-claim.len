@@ -1,5 +1,7 @@
 // What is to be proved is a declared claim (LEN-0006).
 
+module reject.goal_unknown_claim
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

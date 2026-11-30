@@ -1,5 +1,7 @@
 // A context selects facts only of the relations it uses (LEN-0005).
 
+module reject.facts_not_used
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

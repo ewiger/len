@@ -1,0 +1,4 @@
+// A `.len` file opens with its name, `module reject.module_missing`
+// (LEN-0016). This one does not.
+
+type Person

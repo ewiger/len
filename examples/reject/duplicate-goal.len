@@ -1,6 +1,8 @@
 // A goal's identity is its path, so two goals held by one goal have
 // different names (LEN-0006).
 
+module reject.duplicate_goal
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

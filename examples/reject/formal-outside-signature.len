@@ -1,6 +1,8 @@
 // A formal is written over the names its context uses. This context uses
 // nothing the claim is about (LEN-0005).
 
+module reject.formal_outside_signature
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

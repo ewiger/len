@@ -162,5 +162,5 @@ fn a_wrong_expectation_names_the_field() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let expected = expectation(&fixtures.join("wrong-line.len")).expect("an expectation");
     let found = mismatches(&expected, &check(&fixtures, "wrong-line.len", &[]));
-    assert_eq!(found, ["diagnostic 0, field `line`: expected 9, found 10"]);
+    assert_eq!(found, ["diagnostic 0, field `line`: expected 11, found 12"]);
 }

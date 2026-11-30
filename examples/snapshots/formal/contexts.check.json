@@ -44,7 +44,7 @@
         "assume": [
           {
             "column": 9,
-            "line": 80,
+            "line": 82,
             "text": "forall x, y: Person { parent(x, y) implies ancestor(x, y) }\n        forall x, y, z: Person {\n            (parent(x, y) and ancestor(y, z)) implies ancestor(x, z)\n        }"
           }
         ],
@@ -67,7 +67,7 @@
       {
         "body": {
           "column": 5,
-          "line": 60,
+          "line": 62,
           "text": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
         },
         "context": "Family",
@@ -83,7 +83,7 @@
       {
         "body": {
           "column": 5,
-          "line": 43,
+          "line": 45,
           "text": "ancestor(Alice, Carol)."
         },
         "claim": "AliceAncestorOfCarol",
@@ -92,7 +92,7 @@
       {
         "body": {
           "column": 5,
-          "line": 65,
+          "line": 67,
           "text": "ancestor(Alice, Carol)."
         },
         "claim": "AliceAncestorOfCarol",
@@ -101,7 +101,7 @@
       {
         "body": {
           "column": 5,
-          "line": 88,
+          "line": 90,
           "text": "ancestor(Alice, Carol)"
         },
         "claim": "AliceAncestorOfCarol",

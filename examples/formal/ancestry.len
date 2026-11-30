@@ -4,6 +4,8 @@
 //
 // examples/formal/contexts.len introduces the words used here.
 
+module formal.ancestry
+
 type Person
 rel parent(x: Person, y: Person)
 rel ancestor(x: Person, y: Person)

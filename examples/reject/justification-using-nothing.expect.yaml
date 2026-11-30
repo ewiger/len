@@ -2,7 +2,7 @@ check:
   status: error
   diagnostics:
     - rule: LEN-GOAL-011
-      line: 10
+      line: 12
       column: 5
       goal: AncestryJustified
       target: J1

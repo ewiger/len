@@ -1,5 +1,7 @@
 // An obligation has a target (LEN-0006).
 
+module reject.obligation_without_target
+
 type Person
 const Alice, Carol: Person
 rel parent(x: Person, y: Person)

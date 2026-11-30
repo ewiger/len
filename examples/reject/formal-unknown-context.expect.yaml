@@ -2,6 +2,6 @@ check:
   status: error
   diagnostics:
     - rule: LEN-FORMAL-001
-      line: 14
+      line: 16
       column: 20
       context: Kinship

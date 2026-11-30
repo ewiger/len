@@ -1,5 +1,7 @@
 // A form must mention every parameter of its relation exactly once.
 
+module reject.form_missing_parameter
+
 type Person
 rel parent(x: Person, y: Person) {
     form english: x is_a_parent

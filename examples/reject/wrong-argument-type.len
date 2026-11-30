@@ -1,5 +1,7 @@
 // An argument must have its parameter's type.
 
+module reject.wrong_argument_type
+
 type Person
 type Organization
 const Alice: Person

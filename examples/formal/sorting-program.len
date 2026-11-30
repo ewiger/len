@@ -17,6 +17,8 @@
 // ---------------------------------------------------------------- ontology
 // What sorting is about. Nothing here mentions a programming language.
 
+module formal.sorting_program
+
 type Seq
 const Shuffled, Ordered: Seq
 
