@@ -1,8 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-GOAL-006
-      line: 21
-      column: 11
-      goal: AncestryProved
-      needs: RecordsTrusted

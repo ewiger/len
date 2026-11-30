@@ -9,12 +9,9 @@
       "Bob": "Person",
       "CERN": "Organization"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "member(Alice, CERN)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -25,11 +22,11 @@
         "relation": "member(person: Person, organization: Organization)"
       }
     ],
+    "rules": [],
     "types": [
       "Person",
       "Organization"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "ontology.membership",
   "path": "ontology/membership.len",

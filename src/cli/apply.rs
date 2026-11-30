@@ -99,6 +99,7 @@ pub fn run(paths: &[PathBuf], target: Option<&str>, yes: bool, json: bool) -> Ex
                 .map_err(|error| format!("the result was not kept: {error}"))?;
             Ok(ResultEntry {
                 obligation: pending.obligation,
+                resolver: Some(run.inputs.resolver.clone()),
                 context: run.inputs.context.clone(),
                 backend: pending.backend,
                 version: pending.version,

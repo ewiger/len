@@ -8,6 +8,7 @@ neither a checkout of this directory nor `--modules`/`LEN_PATH` configuration.
 | --- | --- | --- |
 | `std.knowledge` | [knowledge/mod.len](std/knowledge/mod.len) | Knowledge objects, contexts, representations and transformations |
 | `std.knowledge.inquiry` | [knowledge/inquiry.len](std/knowledge/inquiry.len) | Evidence, witnesses, judgments and revision |
+| `std.resolution` | [resolution.len](std/resolution.len) | Typed resolver routing, selected premises/rules and native representations |
 | `std.knowledge.truth` | [knowledge/truth.len](std/knowledge/truth.len) | Contextual truth domains and mappings |
 
 ```len
@@ -23,7 +24,7 @@ claim Accepted { q.establishes(Candidate, Meaning, Review) }
 
 This checks a declaration of an open claim. It does not verify `Candidate`.
 Knowledge concepts and predicates are library definitions, not compiler
-keywords. `ClaimRef`, `TypeRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
+keywords. `ClaimRef`, `TypeRef`, `RuleRef`, `GoalRef`, `RelationRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
 scalar types are compiler primitives.
 
 `src/library.rs` lists the bundled sources. Add a module there when extending
@@ -35,3 +36,11 @@ entries, including their imports. The crate's package includes `lib/` so that
 project or host replacements. Project configuration cannot add objects to it.
 The vocabulary is experimental on this branch; its semantics and limitations
 are documented in the [assessment](../doc/notes/knowledge-ontology/assessment.md).
+
+The experimental runtime consumes `std.resolution` facts during `plan` and
+`apply`. Its parser remains unaware of the library's names. The only installed
+adapter is `horn` with operation `derive`; `Method` names alone do not execute
+external tools. `Adapter` now has a `name: String` schema and `Representation`
+has `language: String` and `source: String`. Opaque `const` identities remain
+legal but provide no executable contents. See
+[the relational L1 contract](../doc/proposals/LEN-0017/index.hmd).

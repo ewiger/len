@@ -50,8 +50,6 @@
       "TranslationReview": "std.knowledge.Context",
       "Unresolved": "std.knowledge.inquiry.Status"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.contains(Sorting, SortExists)",
       "std.knowledge.contains(Sorting, SortCorrect)",
@@ -80,7 +78,6 @@
       "std.knowledge.inquiry.produced_by(OneRun, RunCases)",
       "std.knowledge.inquiry.has_status(OneRun, CasePassed)"
     ],
-    "formals": [],
     "functions": [
       {
         "name": "sort",
@@ -110,10 +107,10 @@
         "relation": "realizes(f: Fn(Seq) -> Seq, r: Rel(Seq, Seq))"
       }
     ],
+    "rules": [],
     "types": [
       "Seq"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "ontology.knowledge.sorting",
   "path": "ontology/knowledge/sorting.len",

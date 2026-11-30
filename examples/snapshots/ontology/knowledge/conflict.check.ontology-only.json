@@ -33,8 +33,6 @@
       "True": "std.knowledge.truth.TruthValue",
       "Unresolved": "std.knowledge.inquiry.Status"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.interprets(OpenInterpretation, GeneralValidity, OpenWorld)",
       "std.knowledge.interprets(DatasetInterpretation, DatasetValidity, ClosedDataset)",
@@ -58,11 +56,10 @@
       "std.knowledge.inquiry.has_status(Pending, Unresolved)",
       "std.knowledge.inquiry.supersedes(Negative, Positive)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "ontology.knowledge.conflict",
   "path": "ontology/knowledge/conflict.len",

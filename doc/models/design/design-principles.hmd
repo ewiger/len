@@ -5,7 +5,31 @@ designed against. Each is stated once here, with the place it comes from;
 proposals and models refer to it instead of restating it. Nothing on this card
 is implemented by being written here, and it fixes no syntax.
 
-## The principles in brief
+## Golden principle 0: L0 defines the vocabulary
+
+> **L0 defines the vocabulary of knowledge. L1 provides universal mechanisms
+> for expressing, deriving and obtaining knowledge using that vocabulary.**
+
+This is LEN's leading architectural principle. The principles below are
+supporting considerations; they must not introduce a second, compiler-owned
+ontology at L1.
+
+Types, relations, functions, objects and claims belong to L0. Domain words,
+including interpretation, context, evidence, proof and computation, belong in
+LEN modules and the standard library. Their declared forms provide syntax.
+L1 supplies general binding, composition, rules and goals over that vocabulary.
+A rule can compute a relational consequence without making computation a
+separate domain-specific grammar. A goal requests an outcome; a configured
+resolver attempts it and records what it established.
+
+`decl` supplies typed objects, including configuration. Possible guidance for
+particular implementation languages remains ordinary, open-ended data until a
+concrete consumer demonstrates a need for additional semantics.
+
+Sources: [L1 simplification, part 1](../../notes/knowledge-ontology/simple-l1.part1.md),
+[part 2](../../notes/knowledge-ontology/simple-l1.part2.md).
+
+## The supporting principles in brief
 
 1. [LEN reasons about knowledge, and about its own models of it](#len-reasons-about-knowledge-and-about-its-own-models-of-it)
 2. [The card is the unit of knowledge, and its claims have evidence](#the-card-is-the-unit-of-knowledge-and-its-claims-have-evidence)

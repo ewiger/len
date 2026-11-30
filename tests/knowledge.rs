@@ -46,8 +46,7 @@ fn references_are_identities_and_do_not_assert_claim_bodies() {
     assert_eq!(module.facts.len(), 1);
     assert_eq!(module.facts[0].args, ["B", "A"]);
     // No proof, universal quantifier or evaluation is introduced by a cycle.
-    assert!(module.formals.is_empty());
-    assert!(module.goals.is_empty());
+    assert!(module.requests.is_empty());
 }
 
 #[test]
@@ -334,7 +333,7 @@ fn proof_transfer_requires_both_checking_and_faithfulness_premises() {
             &NoImports,
         );
         assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
-        let inputs = Inputs::of(&result.module, "prove", "Transfer", "Policy").unwrap();
+        let inputs = Inputs::for_goal(&result.module, "TransferReview").unwrap();
         assert!(!inputs.facts.iter().any(|f| f.relation == "proposition"));
         let result = len::horn::HornBackend.run(&inputs).unwrap();
         assert_eq!(result.outcome, outcome);

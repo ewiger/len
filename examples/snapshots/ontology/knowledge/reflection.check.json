@@ -22,8 +22,6 @@
       "Lowering": "std.knowledge.Transformation",
       "Review": "std.knowledge.Context"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.contains(L0Model, ContextIsOpen)",
       "std.knowledge.contains(L0Model, DependencyInspectable)",
@@ -33,7 +31,6 @@
       "std.knowledge.interprets(Formalization, ConsistentCollection, Review)",
       "std.knowledge.transforms(Lowering, L0Representation, AdapterRepresentation)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -45,8 +42,8 @@
         "relation": "records_links(r: Rel(ClaimRef, ClaimRef))"
       }
     ],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "ontology.knowledge.reflection",
   "path": "ontology/knowledge/reflection.len",

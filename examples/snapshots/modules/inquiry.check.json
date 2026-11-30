@@ -5,8 +5,6 @@
       "BobIsMember": "modules.membership.member(modules.Bob, modules.CERN)"
     },
     "constants": {},
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "modules.membership.member(modules.Alice, modules.CERN)",
       "modules.membership.member(modules.Bob, modules.CERN)",
@@ -14,7 +12,6 @@
       "modules.places.located(modules.CERN, modules.places.Geneva)",
       "family.parents.parent(family.parents.Alice, family.parents.Bob)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -22,8 +19,8 @@
         "relation": "located(person: modules.Person, place: modules.places.Place)"
       }
     ],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "modules.inquiry",
   "path": "modules/inquiry.len",

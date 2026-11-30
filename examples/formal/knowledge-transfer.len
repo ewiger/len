@@ -1,5 +1,7 @@
 // A finite policy proof, not a proof that arbitrary formalizations are faithful.
 module formal.knowledge_transfer
+import std.knowledge as k
+import std.resolution as r
 type Witness
 type Interpretation
 type SemanticContext
@@ -16,18 +18,15 @@ claim Transfer { licensed(Proof, Meaning, Target, Classical) }
 // Explicit premises of this policy example. The checker supplies neither.
 fact checked(Proof, Meaning)
 fact faithful(Meaning, Target, Classical)
-context Policy {
-    logic: horn
-    use Witness, Interpretation, SemanticContext, checked, faithful, licensed, Target
-    facts: checked(*, *), faithful(*, *, *)
+rule TransferPolicy(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext) {
+    checked(w, i) and faithful(i, c, ctx) implies licensed(w, i, c, ctx)
 }
-define licensed in Policy {
-    licensed(w, i, c, ctx) :- checked(w, i), faithful(i, c, ctx).
-}
-formal Transfer in Policy {
-    licensed(Proof, Meaning, Target, Classical).
-}
-goal TransferReview {
-    prove Transfer in Policy
-    conclude Transfer in Policy
-}
+decl Horn: k.Adapter { name: "horn" }
+decl Derive: k.Method { adapter: Horn operation: "derive" }
+decl Review: k.Context { description: "Explicit transfer policy" }
+decl Policy: r.Resolver { method: Derive context: Review }
+fact r.premises(Policy, checked)
+fact r.premises(Policy, faithful)
+fact r.uses_rule(Policy, TransferPolicy)
+fact r.handles(Policy, licensed)
+goal TransferReview { Transfer }

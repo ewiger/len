@@ -1,0 +1,5 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-RULE-002
+      severity: error

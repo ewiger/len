@@ -1,0 +1,87 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "GasAdequacy": "adequate(IdealGas, LowPressureDomain)",
+      "VanDerWaalsBetter": "better_predicts(VanDerWaals, IdealGas)"
+    },
+    "constants": {
+      "IdealGas": "PhysicalModel",
+      "LowPressureDomain": "ExperimentalDomain",
+      "Measurements": "std.knowledge.Resource",
+      "VanDerWaals": "PhysicalModel"
+    },
+    "facts": [],
+    "goals": [
+      {
+        "claim": "VanDerWaalsBetter",
+        "expressions": [
+          "better_predicts(VanDerWaals, IdealGas)"
+        ],
+        "name": "PredictionsCompared"
+      }
+    ],
+    "objects": [
+      {
+        "name": "IdealGas",
+        "type": "PhysicalModel",
+        "value": {
+          "equation": {
+            "kind": "string",
+            "value": "P * V = n * R * T"
+          }
+        }
+      },
+      {
+        "name": "VanDerWaals",
+        "type": "PhysicalModel",
+        "value": {
+          "equation": {
+            "kind": "string",
+            "value": "(P + a * n^2 / V^2) * (V - n*b) = n*R*T"
+          }
+        }
+      },
+      {
+        "name": "Measurements",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "csv"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "../fixtures/measurements.csv"
+          }
+        }
+      }
+    ],
+    "records": [
+      {
+        "fields": {
+          "equation": "String"
+        },
+        "name": "PhysicalModel"
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "adequate(candidate: PhysicalModel, domain: ExperimentalDomain)"
+      },
+      {
+        "forms": {},
+        "relation": "better_predicts(a: PhysicalModel, b: PhysicalModel)"
+      }
+    ],
+    "rules": [],
+    "types": [
+      "PhysicalModel",
+      "ExperimentalDomain"
+    ]
+  },
+  "module": "formal.model_comparison",
+  "path": "formal/model-comparison.len",
+  "status": "ok"
+}

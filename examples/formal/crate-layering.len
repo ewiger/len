@@ -1,29 +1,18 @@
-// A software use of `formal`: the layering of a workspace. The crates and the
-// dependencies are those LEN had before it became one crate; its modules
-// `syntax`, `core`, `elaborator` and the command line keep the same layering.
-//
-// An architecture rule ("the core never depends on the command line") is a
-// claim. The manifests give the facts, a context says how to read them, and a
-// formal turns the rule into something a solver can decide on every commit.
-//
-// examples/formal/contexts.len introduces the words used here.
-
-// ---------------------------------------------------------------- ontology
-// What a build tool can report, and what the team wants to be true of it.
-
+// Native representations are typed data. Only ground Horn queries execute.
+// Other adapters, universal propositions and code generation remain open.
 module formal.crate_layering
+import std.knowledge as k
+import std.resolution as r
 
 type Crate
 const Syntax, Core, Elaborator, Cli: Crate
 
-// `depends_on` is what a manifest declares. `reaches` is what follows from it.
 rel depends_on(a: Crate, b: Crate)
 rel reaches(a: Crate, b: Crate)
 
 rel independent_of(a: Crate, b: Crate)
 rel acyclic(r: Rel(Crate, Crate))
 
-// One fact per `path` dependency in a workspace's Cargo.toml files.
 fact depends_on(Core, Syntax)
 fact depends_on(Elaborator, Syntax)
 fact depends_on(Elaborator, Core)
@@ -31,8 +20,6 @@ fact depends_on(Cli, Syntax)
 fact depends_on(Cli, Core)
 fact depends_on(Cli, Elaborator)
 
-// The architecture rules. Each is one atom: it names the rule and does not
-// say how to check it.
 claim CoreIndependentOfCli {
     independent_of(Core, Cli)
 }
@@ -41,65 +28,37 @@ claim NoDependencyCycle {
     acyclic(depends_on)
 }
 
-// --------------------------------------------- 1. the manifests are complete
-// `Workspace` reads the manifests as the whole truth: a dependency that is
-// not declared does not exist. That is what least-fixed-point semantics
-// gives, and it is what makes "does not reach" provable at all.
+decl WorkspaceContext: k.Context { description: "Workspace interpretation" }
+decl WorkspaceAdapter: k.Adapter { name: "horn" }
+decl WorkspaceMethod: k.Method { adapter: WorkspaceAdapter operation: "derive" }
+decl Workspace: r.Resolver { method: WorkspaceMethod context: WorkspaceContext }
 
-context Workspace {
-    logic: horn
-    semantics: least_fixed_point
-    use Crate, depends_on, reaches
-    facts: depends_on(*, *)
-}
+fact r.premises(Workspace, depends_on)
 
-define reaches in Workspace {
-    reaches(a, b) :- depends_on(a, b).
-    reaches(a, c) :- depends_on(a, b), reaches(b, c).
-}
+decl WorkspaceProgram1: k.Representation { language: "horn" source: "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)." }
+fact r.program(Workspace, WorkspaceProgram1)
 
-// A clause without a head is a denial: its body must never hold. The solver
-// computes `reaches` and looks for a match. None is a proof; one is a
-// counterexample, and the chain of `depends_on` facts behind it is the
-// offending import path.
-formal CoreIndependentOfCli in Workspace {
-    :- reaches(Core, Cli).
-}
+decl OpenWorkspaceContext: k.Context { description: "OpenWorkspace interpretation" }
+decl OpenWorkspaceAdapter: k.Adapter { name: "fol" }
+decl OpenWorkspaceMethod: k.Method { adapter: OpenWorkspaceAdapter operation: "derive" }
+decl OpenWorkspace: r.Resolver { method: OpenWorkspaceMethod context: OpenWorkspaceContext }
 
-formal NoDependencyCycle in Workspace {
-    :- reaches(a, a).
-}
+fact r.premises(OpenWorkspace, depends_on)
 
-// ------------------------------------------- 2. the manifests may be partial
-// `OpenWorkspace` reads the same facts in first-order logic. The facts say
-// where `depends_on` holds and leave open where else it may: a build script,
-// a generated file or a plugin could add an edge no manifest shows. Here the
-// rule can be stated, and cannot be proved.
+decl OpenWorkspaceProgram1: k.Representation { language: "fol" source: "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }" }
+fact r.program(OpenWorkspace, OpenWorkspaceProgram1)
 
-context OpenWorkspace {
-    logic: fol
-    use Crate, depends_on, reaches
-    facts: depends_on(*, *)
+decl Expression1: k.Representation { language: "horn" source: ":- reaches(Core, Cli)." }
+goal Review1 { CoreIndependentOfCli }
+fact r.resolves_with(Review1, Workspace)
+fact r.query(Review1, Expression1)
 
-    assume {
-        forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }
-        forall a, b, c: Crate {
-            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)
-        }
-    }
-}
+decl Expression2: k.Representation { language: "horn" source: ":- reaches(a, a)." }
+goal Review2 { NoDependencyCycle }
+fact r.resolves_with(Review2, Workspace)
+fact r.query(Review2, Expression2)
 
-formal CoreIndependentOfCli in OpenWorkspace {
-    not reaches(Core, Cli)
-}
-
-// -------------------------------------------------------------------- goal
-// What a continuous-integration run wants. Adding `fact depends_on(Core, Cli)`
-// turns both `Workspace` proofs into counterexamples: the first with a path of
-// one step, the second with the cycle Core, Cli, Core.
-
-goal LayeringHolds {
-    prove CoreIndependentOfCli in Workspace       // provable: Core reaches only Syntax
-    prove NoDependencyCycle in Workspace          // provable: no crate reaches itself
-    prove CoreIndependentOfCli in OpenWorkspace   // stays open: absence is not a premise
-}
+decl Expression3: k.Representation { language: "fol" source: "not reaches(Core, Cli)" }
+goal Review3 { CoreIndependentOfCli }
+fact r.resolves_with(Review3, OpenWorkspace)
+fact r.query(Review3, Expression3)

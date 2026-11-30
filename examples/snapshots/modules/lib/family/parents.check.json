@@ -6,12 +6,9 @@
       "Alice": "modules.Person",
       "Bob": "modules.Person"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "parent(Alice, Bob)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -21,8 +18,8 @@
         "relation": "parent(x: modules.Person, y: modules.Person)"
       }
     ],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "family.parents",
   "path": "modules/lib/family/parents.len",

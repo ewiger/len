@@ -6,311 +6,381 @@
       "SortExists": "total(sorts)"
     },
     "constants": {
+      "Expression1": "std.knowledge.Representation",
+      "Expression2": "std.knowledge.Representation",
+      "Expression3": "std.knowledge.Representation",
+      "Expression4": "std.knowledge.Representation",
+      "Impl": "std.resolution.Resolver",
+      "ImplAdapter": "std.knowledge.Adapter",
+      "ImplContext": "std.knowledge.Context",
+      "ImplMethod": "std.knowledge.Method",
+      "ImplProgram1": "std.knowledge.Representation",
+      "ImplProgram2": "std.knowledge.Representation",
       "Ordered": "Seq",
-      "Shuffled": "Seq"
+      "Shuffled": "Seq",
+      "SortReview": "std.resolution.Resolver",
+      "SortReviewAdapter": "std.knowledge.Adapter",
+      "SortReviewContext": "std.knowledge.Context",
+      "SortReviewMethod": "std.knowledge.Method",
+      "Spec": "std.resolution.Resolver",
+      "SpecAdapter": "std.knowledge.Adapter",
+      "SpecContext": "std.knowledge.Context",
+      "SpecMethod": "std.knowledge.Method",
+      "SpecProgram1": "std.knowledge.Representation",
+      "Types": "std.resolution.Resolver",
+      "TypesAdapter": "std.knowledge.Adapter",
+      "TypesContext": "std.knowledge.Context",
+      "TypesMethod": "std.knowledge.Method",
+      "TypesProgram1": "std.knowledge.Representation"
     },
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "fol",
-        "name": "Spec",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Seq",
-          "sorted",
-          "permutation",
-          "sorts"
-        ]
-      },
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "type_theory",
-        "name": "Types",
-        "semantics": null,
-        "truth": "witnessed",
-        "use": [
-          "Seq",
-          "sorted",
-          "permutation",
-          "sorts"
-        ]
-      },
-      {
-        "assume": [],
-        "code": "rust",
-        "facts": [],
-        "fields": {
-          "crates": "std",
-          "toolchain": "\"1.98\""
-        },
-        "name": "Impl",
-        "semantics": null,
-        "truth": "witnessed",
-        "use": [
-          "Seq",
-          "sorts",
-          "Shuffled",
-          "Ordered"
-        ]
-      },
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "belnap",
-        "name": "SortReview",
-        "semantics": null,
-        "truth": "four_valued",
-        "use": [
-          "Seq",
-          "sorts"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 52,
-          "text": "forall i, o: Seq {\n        sorts(i, o) iff (sorted(o) and permutation(i, o))\n    }"
-        },
-        "context": "Spec",
-        "parameters": [],
-        "symbol": "sorts"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 76,
-          "text": "sorts i o := sorted o and permutation i o"
-        },
-        "context": "Types",
-        "parameters": [],
-        "symbol": "sorts"
-      },
-      {
-        "body": {
-          "column": 27,
-          "line": 105,
-          "text": "[3, 1, 2]"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "Shuffled"
-      },
-      {
-        "body": {
-          "column": 26,
-          "line": 106,
-          "text": "[1, 2, 3]"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "Ordered"
-      }
-    ],
-    "facts": [],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 58,
-          "text": "forall i: Seq { exists o: Seq { sorts(i, o) } }"
-        },
-        "claim": "SortExists",
-        "context": "Spec"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 80,
-          "text": "(i : Seq) -> Sigma (o : Seq), sorts i o"
-        },
-        "claim": "SortExists",
-        "context": "Types"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 100,
-          "text": "fn sort(input: &[i32]) -> Vec<i32>;"
-        },
-        "claim": "SortExists",
-        "context": "Impl"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 109,
-          "text": "assert_eq!(sort(&Shuffled), Ordered);"
-        },
-        "claim": "OneCaseSorts",
-        "context": "Impl"
-      }
+    "facts": [
+      "std.resolution.program(Spec, SpecProgram1)",
+      "std.resolution.program(Types, TypesProgram1)",
+      "std.resolution.program(Impl, ImplProgram1)",
+      "std.resolution.program(Impl, ImplProgram2)",
+      "std.resolution.resolves_with(Review1, Spec)",
+      "std.resolution.query(Review1, Expression1)",
+      "std.resolution.resolves_with(Review2, Types)",
+      "std.resolution.query(Review2, Expression2)",
+      "std.resolution.resolves_with(Review3, Impl)",
+      "std.resolution.query(Review3, Expression3)",
+      "std.resolution.resolves_with(Review4, Impl)",
+      "std.resolution.query(Review4, Expression4)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "SortWritten",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": false,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "source",
-                "value": "\"../fixtures/sort.rs\""
-              }
-            ],
-            "context": "Impl",
-            "label": "P",
-            "target": "SortExists",
-            "verb": "implement"
-          }
+        "claim": "SortExists",
+        "expressions": [
+          "total(sorts)"
         ],
-        "path": "SortWritten"
+        "name": "Review1"
       },
       {
-        "constraints": [],
-        "goals": [],
-        "name": "SortBuilt",
-        "needs": [
-          "SortWritten"
+        "claim": "SortExists",
+        "expressions": [
+          "total(sorts)"
         ],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "method",
-                "value": "Build"
-              },
-              {
-                "key": "using",
-                "value": "P"
-              }
-            ],
-            "context": "Impl",
-            "label": null,
-            "target": "B",
-            "verb": "evaluate"
-          }
-        ],
-        "path": "SortBuilt"
+        "name": "Review2"
       },
       {
-        "constraints": [],
-        "goals": [],
-        "name": "SortRuns",
-        "needs": [
-          "SortBuilt"
+        "claim": "SortExists",
+        "expressions": [
+          "total(sorts)"
         ],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "method",
-                "value": "RunCases"
-              },
-              {
-                "key": "using",
-                "value": "B, SortCases"
-              }
-            ],
-            "context": "Impl",
-            "label": null,
-            "target": "R",
-            "verb": "evaluate"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "using",
-                "value": "R"
-              }
-            ],
-            "context": "Impl",
-            "label": null,
-            "target": "OneCaseSorts",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {
-              "for": [
-                "SortExists"
-              ]
-            },
-            "constraints": [
-              {
-                "key": "using",
-                "value": "R"
-              },
-              {
-                "key": "reason",
-                "value": "\"Every recorded case came back sorted, with the same elements.\""
-              }
-            ],
-            "context": null,
-            "label": null,
-            "target": "J",
-            "verb": "justify"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "using",
-                "value": "J"
-              }
-            ],
-            "context": "SortReview",
-            "label": null,
-            "target": "SortExists",
-            "verb": "conclude"
-          }
-        ],
-        "path": "SortRuns"
+        "name": "Review3"
       },
       {
-        "constraints": [],
-        "goals": [],
-        "name": "SortProved",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "backend",
-                "value": "lean"
-              },
-              {
-                "key": "source",
-                "value": "\"../fixtures/Sort.lean\""
-              }
-            ],
-            "context": "Types",
-            "label": null,
-            "target": "SortExists",
-            "verb": "prove"
-          }
+        "claim": "OneCaseSorts",
+        "expressions": [
+          "sorts(Shuffled, Ordered)"
         ],
-        "path": "SortProved"
+        "name": "Review4"
+      }
+    ],
+    "objects": [
+      {
+        "name": "SpecContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Spec interpretation"
+          }
+        }
+      },
+      {
+        "name": "SpecAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "fol"
+          }
+        }
+      },
+      {
+        "name": "SpecMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "SpecAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Spec",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "SpecContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "SpecMethod"
+          }
+        }
+      },
+      {
+        "name": "SpecProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "forall i, o: Seq {\n        sorts(i, o) iff (sorted(o) and permutation(i, o))\n    }"
+          }
+        }
+      },
+      {
+        "name": "TypesContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Types interpretation"
+          }
+        }
+      },
+      {
+        "name": "TypesAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "type_theory"
+          }
+        }
+      },
+      {
+        "name": "TypesMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "TypesAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Types",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "TypesContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "TypesMethod"
+          }
+        }
+      },
+      {
+        "name": "TypesProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "type_theory"
+          },
+          "source": {
+            "kind": "string",
+            "value": "sorts i o := sorted o and permutation i o"
+          }
+        }
+      },
+      {
+        "name": "ImplContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Impl interpretation"
+          }
+        }
+      },
+      {
+        "name": "ImplAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "rust"
+          }
+        }
+      },
+      {
+        "name": "ImplMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "ImplAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Impl",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "ImplContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "ImplMethod"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "[3, 1, 2]"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram2",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "[1, 2, 3]"
+          }
+        }
+      },
+      {
+        "name": "SortReviewContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "SortReview interpretation"
+          }
+        }
+      },
+      {
+        "name": "SortReviewAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "belnap"
+          }
+        }
+      },
+      {
+        "name": "SortReviewMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "SortReviewAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "SortReview",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "SortReviewContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "SortReviewMethod"
+          }
+        }
+      },
+      {
+        "name": "Expression1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "forall i: Seq { exists o: Seq { sorts(i, o) } }"
+          }
+        }
+      },
+      {
+        "name": "Expression2",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "type_theory"
+          },
+          "source": {
+            "kind": "string",
+            "value": "(i : Seq) -> Sigma (o : Seq), sorts i o"
+          }
+        }
+      },
+      {
+        "name": "Expression3",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "fn sort(input: &[i32]) -> Vec<i32>;"
+          }
+        }
+      },
+      {
+        "name": "Expression4",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "assert_eq!(sort(&Shuffled), Ordered);"
+          }
+        }
       }
     ],
     "relations": [
@@ -331,14 +401,9 @@
         "relation": "total(r: Rel(Seq, Seq))"
       }
     ],
+    "rules": [],
     "types": [
       "Seq"
-    ],
-    "unchecked": [
-      "method",
-      "method",
-      "evidence",
-      "implement"
     ]
   },
   "module": "formal.sorting_program",

@@ -5,121 +5,106 @@
       "PaidBeforeShipped": "preceded_by(Shipped, Paid)"
     },
     "constants": {
+      "Expression1": "std.knowledge.Representation",
+      "Impl": "std.resolution.Resolver",
+      "ImplAdapter": "std.knowledge.Adapter",
+      "ImplContext": "std.knowledge.Context",
+      "ImplMethod": "std.knowledge.Method",
+      "ImplProgram1": "std.knowledge.Representation",
       "Paid": "State",
       "Placed": "State",
       "Shipped": "State"
     },
-    "contexts": [
-      {
-        "assume": [],
-        "code": "rust",
-        "facts": [],
-        "fields": {
-          "crates": "std",
-          "surface": "closed",
-          "toolchain": "\"1.98\""
-        },
-        "name": "Impl",
-        "semantics": null,
-        "truth": "witnessed",
-        "use": [
-          "State",
-          "Placed",
-          "Paid",
-          "Shipped"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 40,
-          "text": "pub struct Placed;\n    pub struct Paid;\n    pub struct Shipped;\n    pub struct Order<State> { id: u64, state: State }"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "State"
-      }
-    ],
-    "facts": [],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 50,
-          "text": "pub fn place(id: u64) -> Order<Placed>;\n    pub fn pay(order: Order<Placed>) -> Order<Paid>;\n    pub fn ship(order: Order<Paid>) -> Order<Shipped>;"
-        },
-        "claim": "PaidBeforeShipped",
-        "context": "Impl"
-      }
+    "facts": [
+      "std.resolution.program(Impl, ImplProgram1)",
+      "std.resolution.resolves_with(Review1, Impl)",
+      "std.resolution.query(Review1, Expression1)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "OrderWritten",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": false,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "source",
-                "value": "\"../fixtures/order.rs\""
-              }
-            ],
-            "context": "Impl",
-            "label": "P",
-            "target": "PaidBeforeShipped",
-            "verb": "implement"
-          }
+        "claim": "PaidBeforeShipped",
+        "expressions": [
+          "preceded_by(Shipped, Paid)"
         ],
-        "path": "OrderWritten"
+        "name": "Review1"
+      }
+    ],
+    "objects": [
+      {
+        "name": "ImplContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Impl interpretation"
+          }
+        }
       },
       {
-        "constraints": [],
-        "goals": [],
-        "name": "OrderRuleHolds",
-        "needs": [
-          "OrderWritten"
-        ],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "method",
-                "value": "Build"
-              },
-              {
-                "key": "using",
-                "value": "P"
-              }
-            ],
-            "context": "Impl",
-            "label": null,
-            "target": "B",
-            "verb": "evaluate"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "using",
-                "value": "B"
-              }
-            ],
-            "context": "Impl",
-            "label": null,
-            "target": "PaidBeforeShipped",
-            "verb": "prove"
+        "name": "ImplAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "rust"
           }
-        ],
-        "path": "OrderRuleHolds"
+        }
+      },
+      {
+        "name": "ImplMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "ImplAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Impl",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "ImplContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "ImplMethod"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "pub struct Placed;\n    pub struct Paid;\n    pub struct Shipped;\n    pub struct Order<State> { id: u64, state: State }"
+          }
+        }
+      },
+      {
+        "name": "Expression1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "pub fn place(id: u64) -> Order<Placed>;\n    pub fn pay(order: Order<Placed>) -> Order<Paid>;\n    pub fn ship(order: Order<Paid>) -> Order<Shipped>;"
+          }
+        }
       }
     ],
     "relations": [
@@ -128,12 +113,9 @@
         "relation": "preceded_by(later: State, earlier: State)"
       }
     ],
+    "rules": [],
     "types": [
       "State"
-    ],
-    "unchecked": [
-      "method",
-      "implement"
     ]
   },
   "module": "formal.order_states",

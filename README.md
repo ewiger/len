@@ -15,12 +15,13 @@
 
 </div>
 
-**LEN is a declarative language for reasoning about knowledge. You model a
-domain as types, relations and facts, state what you claim about it, and say
-what each claim means in a logic or in a programming language. LEN works out
-what has to be proved, tested or judged, does it, and keeps every result with
-what it rested on. When something changes, it shows which conclusions no
-longer stand.**
+**L0 defines the vocabulary of knowledge. L1 supplies universal mechanisms
+for expressing, deriving and obtaining knowledge using that vocabulary.**
+
+LEN declares typed objects and relations, expresses rules over them, and
+requests relational outcomes with goals. Configured methods attempt those
+goals and retain results with their inputs and artifacts. The current source
+executes a finite positive Horn fragment; other adapters remain experiments.
 
 LEN brings together three practices that are usually kept apart:
 
@@ -42,49 +43,44 @@ One claim, from its statement to a recorded proof:
 
 ```len
 module family
+import std.knowledge as k
+import std.resolution as r
 
 type Person
 const Alice, Bob, Carol: Person
-
 rel parent(x: Person, y: Person)
 rel ancestor(x: Person, y: Person)
-
 fact parent(Alice, Bob)
 fact parent(Bob, Carol)
+claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-claim AliceAncestorOfCarol {
-    ancestor(Alice, Carol)
+rule Direct(x: Person, y: Person) {
+    parent(x, y) implies ancestor(x, y)
+}
+rule Transitive(x: Person, y: Person, z: Person) {
+    parent(x, y) and ancestor(y, z) implies ancestor(x, z)
 }
 
-context Family {
-    logic: horn
-    use Person, parent, ancestor
-    facts: parent(*, *)
-}
+decl Horn: k.Adapter { name: "horn" }
+decl Derive: k.Method { adapter: Horn operation: "derive" }
+decl World: k.Context { description: "Family relationships" }
+decl Family: r.Resolver { method: Derive context: World }
+fact r.premises(Family, parent)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Transitive)
+fact r.handles(Family, ancestor)
 
-define ancestor in Family {
-    ancestor(x, y) :- parent(x, y).
-    ancestor(x, z) :- parent(x, y), ancestor(y, z).
-}
-
-formal AliceAncestorOfCarol in Family {
-    ancestor(Alice, Carol).
-}
-
-goal AncestryOfCarol {
-    prove AliceAncestorOfCarol in Family
-    conclude AliceAncestorOfCarol in Family
-}
+goal AncestryOfCarol { AliceAncestorOfCarol }
 ```
 
 `len plan` lists the work and runs nothing:
 
 ```text
 Run:
-  > run       prove AliceAncestorOfCarol in Family   backend horn
+  > run       resolve AncestryOfCarol in Family   backend horn
 
 Write:
-  + create    len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
+  + create    len/goals/family/AncestryOfCarol.record.yaml   record goal/family.AncestryOfCarol
 
 Plan: 1 to run, 1 to create.
 ```
@@ -93,10 +89,10 @@ Plan: 1 to run, 1 to create.
 
 ```text
 Ran:
-  > prove AliceAncestorOfCarol in Family   backend horn   satisfied: proved in 2 clause steps
+  > resolve AncestryOfCarol in Family   backend horn   satisfied: proved in 2 clause steps
 
 Wrote:
-  created   len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
+  created   len/goals/family/AncestryOfCarol.record.yaml   record goal/family.AncestryOfCarol
 
 Apply: 1 run, 1 written, 0 skipped, 0 failed.
 ```
@@ -104,8 +100,8 @@ Apply: 1 run, 1 written, 0 skipped, 0 failed.
 Plan again and there is nothing to do. Remove `fact parent(Bob, Carol)`, and
 the proof is listed to run once more, because it rested on that fact.
 
-The output above is shortened. The full output is on the front page of
-[len-lang.org](https://len-lang.org/).
+The output above is shortened. A satisfied goal records derivability under
+its selected inputs; it does not automatically assert the claim as a fact.
 
 ## Where the ideas come from
 
@@ -131,15 +127,18 @@ LEN is at 0.1.1 and is being built. This is how far it reaches:
 | --- | --- |
 | The ontology level: `type`, `const`, `rel`, `fact`, `claim`, modules | built: checked by `len check` |
 | Knowledge ontology experiment: `fn`, declaration references, typed `decl` and TOML objects | built on this branch: checked data and signatures; no automatic inference |
-| Standard library: `std.knowledge`, `.inquiry`, `.truth` | bundled LEN source, compiled by the normal checker on import |
-| Contexts, `define`, `formal`, `assume`, goals | in part: parsed and name-checked; only Horn bodies are read |
-| `len plan` and `len apply` | in part: for `prove` in a Horn context, and `conclude` in a two-valued one |
-| Records and stale results | in part: one record for each claim; a changed input lists the run again |
+| Standard library: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` | bundled LEN source, compiled by the normal checker on import |
+| L1: scoped forms, typed `rule`, relational `goal` | built on this branch: domain words are ordinary vocabulary |
+| `len plan` and `len apply` | configured `std.resolution` objects; Horn `derive` executes; missing adapters are reported |
+| Records and stale results | one record per resolved goal, with artifacts; changed inputs list the run again |
 | First-order logic, Lean, evidence and four truth values | design |
 | Programs as results: a Rust backend, tests as evidence | design |
 | LEN inside HyperMarkDown cards, and HQL reading the records | design |
 
-The full table is on [len-lang.org/status](https://len-lang.org/status/).
+This branch replaces the earlier L1 grammar. See the
+[relational L1 assessment](doc/notes/knowledge-ontology/relational-l1.md) for
+implemented semantics, migration and open experiments. Published releases and
+the website may describe the earlier grammar.
 
 ## Install
 
@@ -156,8 +155,8 @@ To build the latest source instead, clone the repository and run
 ## Two levels
 
 A LEN source has two levels. The **ontology level** says what exists and what
-is asserted. The **formal level** says what that means and what work is
-wanted. A run with `--ontology-only` accepts the first and reports any
+is asserted. The **formal level** composes that vocabulary into rules and requested
+outcomes. A run with `--ontology-only` accepts the first and reports any
 construct of the second as an error, and it runs and writes nothing:
 
 ```sh
@@ -180,7 +179,8 @@ decl Review: k.Context { description: "review of candidate evidence" }
 
 `decl` supplies an object inline. The same typed contents can come from
 `.len/config.toml`; neither form establishes a claim or executes an adapter.
-See [configuration objects](doc/notes/knowledge-ontology/configuration.md).
+The runtime consumes selected resolver objects only when planning or applying
+a goal. See [configuration objects](doc/notes/knowledge-ontology/configuration.md).
 
 | Where | What |
 | --- | --- |

@@ -1,7 +1,5 @@
 check:
   status: error
   diagnostics:
-    - rule: LEN-GOAL-008
-      line: 26
-      column: 10
-      goal: "AncestrySettled.Proved"
+    - rule: LEN-NAME-002
+      severity: error

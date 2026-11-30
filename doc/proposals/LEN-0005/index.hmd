@@ -1,6 +1,7 @@
 # LEN-0005: Formal contexts and embedded object languages
 
 **Status**: implemented in part
+**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
 **Created**: 2026-11-29
 **Source**: [formal contexts and representations](../../notes/len-design/03-formal-contexts.md)
 **Depends on**: [[LEN-0003]]

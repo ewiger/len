@@ -11,9 +11,9 @@ type Context { description: String }
 type Logic
 type Language
 type ExecutionEnvironment
-type Adapter
+type Adapter { name: String }
 type Interpretation { subject: ClaimRef context: Context representation: Representation }
-type Representation
+type Representation { language: String source: String }
 type Property
 type Transformation
 type Artifact

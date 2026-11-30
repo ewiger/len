@@ -3,7 +3,7 @@
 //! of the formal level. This module reads no files: the caller supplies
 //! imported modules through [`Loader`].
 
-mod formal;
+mod relational;
 
 use std::collections::HashMap;
 
@@ -193,8 +193,8 @@ enum Entity {
     Relation(Relation),
     Function(Function),
     /// A claim with its atom, if the body elaborated.
-    Claim(Option<Atom>),
-    Context,
+    Claim(Option<Atom>, bool),
+    Rule,
     Goal,
 }
 
@@ -254,8 +254,8 @@ impl Entity {
             Entity::Const(_) => "a constant",
             Entity::Relation(_) => "a relation",
             Entity::Function(_) => "a function",
-            Entity::Claim(_) => "a claim",
-            Entity::Context => "a context",
+            Entity::Claim(_, _) => "a claim",
+            Entity::Rule => "a rule",
             Entity::Goal => "a goal",
         }
     }
@@ -523,19 +523,36 @@ impl Elaborator {
                 self.function(name, params, result, *private);
             }
         }
+        for item in &syntax.items {
+            match item {
+                Item::Rule { name, .. } => {
+                    self.bind(name, Entity::Rule);
+                }
+                Item::Goal { name, .. } => {
+                    self.bind(name, Entity::Goal);
+                }
+                _ => {}
+            }
+        }
         // Prebind identities independently of bodies. References (including
         // cycles) are edges in the ontology, never evaluation or premises.
         let mut claims = Vec::new();
         for item in &syntax.items {
             if let Item::Claim { name, .. } = item {
-                if self.bind(name, Entity::Claim(None)) {
+                if self.bind(name, Entity::Claim(None, false)) {
                     claims.push(name.pos);
                 }
             }
         }
         for item in &syntax.items {
             match item {
-                Item::Fact { pos, atom } => self.fact(*pos, atom),
+                Item::Fact { pos, atom } => {
+                    if let Some(atoms) = self.expression(atom, &[]) {
+                        for atom in atoms {
+                            self.register_fact(*pos, atom);
+                        }
+                    }
+                }
                 Item::Claim {
                     name,
                     params,
@@ -566,7 +583,7 @@ impl Elaborator {
                 }
             }
         }
-        self.formal_level(syntax);
+        self.relational_level(syntax);
     }
 
     fn import(
@@ -675,6 +692,14 @@ impl Elaborator {
                 );
             }
         }
+        if !self
+            .module
+            .dependencies
+            .iter()
+            .any(|m| m.path == imported.path)
+        {
+            self.module.dependencies.push(imported.clone());
+        }
         let exports = exports_of(&imported);
         for (_, bound) in &exports {
             if let Entity::Type(Some(schema)) = &bound.entity {
@@ -778,7 +803,11 @@ impl Elaborator {
     /// Registers a form of the module's own unless another of its forms has
     /// the same pattern.
     fn add_form(&mut self, form: Form, pos: Pos) -> bool {
-        if let Some(existing) = self.forms.iter().find(|f| f.shape() == form.shape()) {
+        if let Some(existing) = self
+            .forms
+            .iter()
+            .find(|f| f.shape() == form.shape() && f.scope_shape() == form.scope_shape())
+        {
             let (name, conflicts) = (form.qualified(), existing.qualified());
             let message = format!("form `{name}` has the same pattern as `{conflicts}`");
             self.error("LEN-FORM-002", pos, message);
@@ -875,6 +904,9 @@ impl Elaborator {
                 match name.text.as_str() {
                     "ClaimRef" => return Some(Type::ClaimRef),
                     "TypeRef" => return Some(Type::TypeRef),
+                    "RuleRef" => return Some(Type::RuleRef),
+                    "GoalRef" => return Some(Type::GoalRef),
+                    "RelationRef" => return Some(Type::RelationRef),
                     "String" => return Some(Type::String),
                     "Integer" => return Some(Type::Integer),
                     "Boolean" => return Some(Type::Boolean),
@@ -993,7 +1025,7 @@ impl Elaborator {
         }
         let mut pattern = Vec::new();
         let mut seen = vec![0usize; relation.params.len()];
-        for token in &decl.pattern {
+        for token in decl.pattern.iter().chain(decl.scope.iter().flatten()) {
             match relation
                 .params
                 .iter()
@@ -1022,18 +1054,18 @@ impl Elaborator {
                 complete = false;
             }
         }
+        let header_len = decl.pattern.len();
+        let scope = decl.scope.as_ref().map(|_| pattern.split_off(header_len));
         complete.then(|| Form {
             relation: relation.name.clone(),
             name: decl.name.text.clone(),
             pattern,
+            scope,
             private: decl.private,
         })
     }
 
-    fn fact(&mut self, pos: Pos, tokens: &[Token]) {
-        let Some(atom) = self.atom(tokens, &[]) else {
-            return;
-        };
+    fn register_fact(&mut self, pos: Pos, atom: Atom) {
         if self.module.facts.contains(&atom) {
             let text = atom.to_string();
             self.error(
@@ -1047,14 +1079,20 @@ impl Elaborator {
         self.module.facts.push(atom);
     }
 
-    fn claim(&mut self, name: &Name, params: &[Param], atoms: &[Vec<Token>], private: bool) {
+    fn claim(
+        &mut self,
+        name: &Name,
+        params: &[Param],
+        atoms: &[crate::syntax::Expression],
+        private: bool,
+    ) {
         if !private {
             self.hidden_types(params, "claim", &name.text);
         }
         let params = self.params(params);
         // A body of several atoms would need a meaning the ontology level
         // does not have, so only the first is read.
-        if let Some(second) = atoms.get(1).and_then(|tokens| tokens.first()) {
+        if let Some(second) = atoms.get(1).and_then(|expr| expr.tokens.first()) {
             let message = format!("the body of claim `{}` must be exactly one atom", name.text);
             self.error("LEN-CLAIM-001", second.pos, message);
             self.field("claim", &name.text);
@@ -1065,7 +1103,18 @@ impl Elaborator {
             self.field("claim", &name.text);
         }
         let atom = match (&params, atoms.first()) {
-            (Some(params), Some(tokens)) => self.atom(tokens, params),
+            (Some(params), Some(expr)) => self.expression(expr, params).and_then(|mut atoms| {
+                if atoms.len() != 1 {
+                    self.error(
+                        "LEN-CLAIM-001",
+                        name.pos,
+                        "a claim names exactly one relational application".into(),
+                    );
+                    None
+                } else {
+                    atoms.pop()
+                }
+            }),
             _ => None,
         };
         // A public claim over a private relation says something an importer
@@ -1078,7 +1127,9 @@ impl Elaborator {
                 .find(|r| r.name == atom.relation);
             relation.filter(|r| r.private).map(|r| r.name.clone())
         });
-        if let (Some(relation), Some(first)) = (hidden, atoms.first().and_then(|a| a.first())) {
+        if let (Some(relation), Some(first)) =
+            (hidden, atoms.first().and_then(|a| a.tokens.first()))
+        {
             let message = format!(
                 "the public claim `{}` is about the private relation `{relation}`, which an \
                  importer cannot name: mark the claim `private`, or make the relation public",
@@ -1088,9 +1139,10 @@ impl Elaborator {
             self.field("claim", &name.text);
             self.field("relation", &relation);
         }
-        self.scope
-            .own
-            .insert(name.text.clone(), Entity::Claim(atom.clone()));
+        self.scope.own.insert(
+            name.text.clone(),
+            Entity::Claim(atom.clone(), params.as_ref().is_some_and(|p| !p.is_empty())),
+        );
         self.module.claims.push(Claim {
             name: name.text.clone(),
             params: params.unwrap_or_default(),
@@ -1103,25 +1155,32 @@ impl Elaborator {
     fn atom(&mut self, tokens: &[Token], params: &[(String, Type)]) -> Option<Atom> {
         let first = tokens.first()?;
         let (relation, args) = match split_canonical(tokens) {
-            Some((name, args)) => {
+            Some((name, args)) if matches!(self.scope.get(&name), Some(Entity::Relation(_))) => {
                 let Some(Entity::Relation(relation)) = self.scope.get(&name).cloned() else {
-                    let written = Name {
-                        text: name.clone(),
-                        pos: first.pos,
-                    };
-                    if !self.unbound(&written) {
-                        self.error(
-                            "LEN-NAME-001",
-                            first.pos,
-                            format!("`{name}` is not a relation"),
-                        );
-                        self.field("name", &name);
-                    }
-                    return None;
+                    unreachable!()
                 };
                 (relation, args)
             }
-            None => self.formed(tokens)?,
+            Some((name, _))
+                if !self.forms.iter().chain(&self.imported_forms).any(|f| {
+                    f.scope.is_none() && relational::capture(&f.pattern, tokens).is_some()
+                }) =>
+            {
+                let written = Name {
+                    text: name.clone(),
+                    pos: first.pos,
+                };
+                if !self.unbound(&written) {
+                    self.error(
+                        "LEN-NAME-001",
+                        first.pos,
+                        format!("`{name}` is not a relation"),
+                    );
+                    self.field("name", &name);
+                }
+                return None;
+            }
+            _ => self.formed(tokens)?,
         };
         if args.len() != relation.params.len() {
             let message = format!(
@@ -1181,7 +1240,8 @@ impl Elaborator {
             forms
                 .iter()
                 .filter(|form| {
-                    form.pattern.len() == units.len()
+                    form.scope.is_none()
+                        && form.pattern.len() == units.len()
                         && form.pattern.iter().zip(&units).all(|(piece, unit)| {
                             match (piece, &unit[..]) {
                                 (Piece::Param(_), [token]) => token.kind != TokenKind::Symbol,
@@ -1264,14 +1324,10 @@ impl Elaborator {
                 Some((id, Entity::Const(ty))) => (id, Type::Named(ty)),
                 Some((id, Entity::Relation(relation))) => (id, relation.signature()),
                 Some((id, Entity::Function(function))) => (id, function.signature()),
-                Some((id, Entity::Claim(_))) => (id, Type::ClaimRef),
+                Some((id, Entity::Claim(_, _))) => (id, Type::ClaimRef),
                 Some((id, Entity::Type(_))) => (id, Type::TypeRef),
-                Some((_, other)) => {
-                    let message = format!("`{name}` is {}, not an L0 argument", other.kind());
-                    self.error("LEN-NAME-001", first.pos, message);
-                    self.field("name", &name);
-                    return None;
-                }
+                Some((id, Entity::Rule)) => (id, Type::RuleRef),
+                Some((id, Entity::Goal)) => (id, Type::GoalRef),
                 None => {
                     let written = Name {
                         text: name.clone(),
@@ -1289,7 +1345,8 @@ impl Elaborator {
                 }
             }
         };
-        if found != *expected {
+        if found != *expected && !(matches!(found, Type::Rel(_)) && *expected == Type::RelationRef)
+        {
             let message = format!("`{name}` is of type `{found}`, expected `{expected}`");
             self.error("LEN-TYPE-001", first.pos, message);
             self.field("name", &name);
@@ -1319,7 +1376,14 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
             args.iter().map(|a| identity_of_type(path, a)).collect(),
             Box::new(identity_of_type(path, result)),
         ),
-        Type::ClaimRef | Type::TypeRef | Type::String | Type::Integer | Type::Boolean => ty.clone(),
+        Type::ClaimRef
+        | Type::TypeRef
+        | Type::RuleRef
+        | Type::GoalRef
+        | Type::RelationRef
+        | Type::String
+        | Type::Integer
+        | Type::Boolean => ty.clone(),
     }
 }
 
@@ -1394,6 +1458,12 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
             }),
         );
     }
+    for rule in module.rules.iter().filter(|r| !r.private) {
+        offer(&rule.name, Entity::Rule);
+    }
+    for request in &module.requests {
+        offer(&request.name, Entity::Goal);
+    }
     for claim in module.claims.iter().filter(|c| !c.private) {
         // An argument that is a parameter of the claim is not a declaration.
         let atom = claim.atom.as_ref().map(|atom| Atom {
@@ -1410,7 +1480,7 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
                 })
                 .collect(),
         });
-        offer(&claim.name, Entity::Claim(atom));
+        offer(&claim.name, Entity::Claim(atom, !claim.params.is_empty()));
     }
     exports
 }
@@ -1550,8 +1620,8 @@ claim Membership {
             rules("type P\nrel r(x: P, y: P) {\n    form half: x only\n}\n"),
             [("LEN-FORM-001", 3, 5)]
         );
-        assert_eq!(rules("type prove\n"), [("LEN-NAME-003", 1, 6)]);
-        assert_eq!(rules("rule r(x) { a }\ntype P\n"), [("LEN-RULE-001", 1, 1)]);
+        assert!(rules("type prove\n").is_empty());
+        assert_eq!(rules("rule r(x) { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
     }
 
     #[test]

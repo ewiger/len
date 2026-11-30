@@ -21,8 +21,6 @@
       "Unsigned64": "std.knowledge.Representation",
       "WrappingAddition": "std.knowledge.Transformation"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.bounded(Unsigned64)",
       "std.knowledge.transforms(Encode, Naturals, Unsigned64)",
@@ -31,7 +29,6 @@
       "std.knowledge.depends_on(ArithmeticPreserved, RangeCoverage)",
       "std.knowledge.depends_on(ArithmeticPreserved, CheckedPrecondition)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -51,11 +48,11 @@
         "relation": "encoding_total_on_range(r: Rel(Nat, U64))"
       }
     ],
+    "rules": [],
     "types": [
       "Nat",
       "U64"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "ontology.knowledge.numerical",
   "path": "ontology/knowledge/numerical.len",

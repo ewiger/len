@@ -1,8 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-GOAL-012
-      line: 13
-      column: 5
-      claim: Ancestry
-      goal: AncestrySettled

@@ -135,6 +135,13 @@ fn the_corpus() {
         }
         for (mode, flags) in modes {
             let report = check(&root, &relative, &flags);
+            if report["status"] == "error" {
+                failures.push(format!(
+                    "{relative}: positive example failed: {}",
+                    report["diagnostics"]
+                ));
+                continue;
+            }
             let text = serde_json::to_string_pretty(&report).expect("JSON") + "\n";
             let snapshot = root
                 .join("snapshots")

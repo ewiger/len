@@ -1,69 +1,38 @@
-// The ancestry cycle (design notes, complete inquiry cycles): a claim about a
-// relation, not about people. Whether `ancestor` is transitive depends on what
-// `ancestor` means, and that is a matter of the context.
-//
-// examples/formal/contexts.len introduces the words used here.
-
+// Native representations are typed data. Only ground Horn queries execute.
+// Other adapters, universal propositions and code generation remain open.
 module formal.ancestry
+import std.knowledge as k
+import std.resolution as r
 
 type Person
 rel parent(x: Person, y: Person)
 rel ancestor(x: Person, y: Person)
 
-// A relation that takes a relation: a property of `ancestor` itself.
 rel transitive(r: Rel(Person, Person))
 
 claim AncestryTransitivity {
     transitive(ancestor)
 }
 
-// ------------------------------------------------------------ revolution 1
-// In first-order logic, with no definition and no assumption about
-// `ancestor`, the sentence below is not a theorem. The proof attempt is
-// expected to finish inconclusive, and the obligation stays open.
+decl GenealogyContext: k.Context { description: "Genealogy interpretation" }
+decl GenealogyAdapter: k.Adapter { name: "fol" }
+decl GenealogyMethod: k.Method { adapter: GenealogyAdapter operation: "derive" }
+decl Genealogy: r.Resolver { method: GenealogyMethod context: GenealogyContext }
 
-context Genealogy {
-    logic: fol
-    use Person, parent, ancestor
-}
+decl GenealogyFixedPointContext: k.Context { description: "GenealogyFixedPoint interpretation" }
+decl GenealogyFixedPointAdapter: k.Adapter { name: "horn" }
+decl GenealogyFixedPointMethod: k.Method { adapter: GenealogyFixedPointAdapter operation: "derive" }
+decl GenealogyFixedPoint: r.Resolver { method: GenealogyFixedPointMethod context: GenealogyFixedPointContext }
 
-formal AncestryTransitivity in Genealogy {
-    forall x, y, z: Person {
-        (ancestor(x, y) and ancestor(y, z))
-        implies ancestor(x, z)
-    }
-}
+decl GenealogyFixedPointProgram1: k.Representation { language: "horn" source: "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)." }
+fact r.program(GenealogyFixedPoint, GenealogyFixedPointProgram1)
 
-goal TransitivityInFirstOrderLogic {
-    prove AncestryTransitivity in Genealogy
-}
+decl Expression1: k.Representation { language: "fol" source: "forall x, y, z: Person {\n        (ancestor(x, y) and ancestor(y, z))\n        implies ancestor(x, z)\n    }" }
+goal Review1 { AncestryTransitivity }
+fact r.resolves_with(Review1, Genealogy)
+fact r.query(Review1, Expression1)
 
-// ------------------------------------------------------------ revolution 2
-// A second context defines `ancestor` as the closure of `parent`. The same
-// claim gets a second formal, in this context's logic: a clause that must
-// hold in the least model of the definition. Here it is provable, by
-// induction on the definition.
-
-context GenealogyFixedPoint {
-    logic: horn
-    semantics: least_fixed_point
-    use Person, parent, ancestor
-}
-
-define ancestor in GenealogyFixedPoint {
-    ancestor(x, y) :- parent(x, y).
-    ancestor(x, z) :- parent(x, y), ancestor(y, z).
-}
-
-formal AncestryTransitivity in GenealogyFixedPoint {
-    ancestor(x, z) :- ancestor(x, y), ancestor(y, z).
-}
-
-goal TransitivityOfTheClosure {
-    prove AncestryTransitivity in GenealogyFixedPoint {
-        backend lean
-    }
-}
-
-// The two formals are two statements of one claim. That they say the same
-// thing is a claim of its own, and is never assumed (LEN-0005).
+decl Expression2: k.Representation { language: "horn" source: "ancestor(x, z) :- ancestor(x, y), ancestor(y, z)." }
+goal Review2 { AncestryTransitivity }
+fact r.resolves_with(Review2, GenealogyFixedPoint)
+fact r.query(Review2, Expression2)

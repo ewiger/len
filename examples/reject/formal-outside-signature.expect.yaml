@@ -1,8 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-FORMAL-004
-      line: 22
-      column: 8
-      claim: Funding
-      context: Genealogy

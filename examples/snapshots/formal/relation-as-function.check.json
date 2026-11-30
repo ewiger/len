@@ -7,159 +7,302 @@
       "OneCaseDivides": "divide(Six, Two, Three)"
     },
     "constants": {
+      "Expression1": "std.knowledge.Representation",
+      "Expression2": "std.knowledge.Representation",
+      "Expression3": "std.knowledge.Representation",
+      "Expression4": "std.knowledge.Representation",
+      "Expression5": "std.knowledge.Representation",
+      "Impl": "std.resolution.Resolver",
+      "ImplAdapter": "std.knowledge.Adapter",
+      "ImplContext": "std.knowledge.Context",
+      "ImplMethod": "std.knowledge.Method",
+      "ImplProgram1": "std.knowledge.Representation",
+      "ImplProgram2": "std.knowledge.Representation",
+      "ImplProgram3": "std.knowledge.Representation",
+      "ImplProgram4": "std.knowledge.Representation",
       "Six": "Nat",
+      "Spec": "std.resolution.Resolver",
+      "SpecAdapter": "std.knowledge.Adapter",
+      "SpecContext": "std.knowledge.Context",
+      "SpecMethod": "std.knowledge.Method",
       "Three": "Nat",
       "Two": "Nat"
     },
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "fol",
-        "name": "Spec",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Nat",
-          "nonzero",
-          "no_larger",
-          "divide"
-        ]
-      },
-      {
-        "assume": [],
-        "code": "rust",
-        "facts": [],
-        "fields": {
-          "crates": "std",
-          "toolchain": "\"1.98\""
-        },
-        "name": "Impl",
-        "semantics": null,
-        "truth": "witnessed",
-        "use": [
-          "Nat",
-          "divide",
-          "Six",
-          "Two",
-          "Three"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 112,
-          "text": "pub type Nat = u32;"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "Nat"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 116,
-          "text": "#[allow(non_upper_case_globals)]\n    pub const Six: Nat = 6;"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "Six"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 121,
-          "text": "#[allow(non_upper_case_globals)]\n    pub const Two: Nat = 2;"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "Two"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 126,
-          "text": "#[allow(non_upper_case_globals)]\n    pub const Three: Nat = 3;"
-        },
-        "context": "Impl",
-        "parameters": [],
-        "symbol": "Three"
-      }
-    ],
-    "facts": [],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 87,
-          "text": "forall a, b: Nat { nonzero(b) implies exists r: Nat { divide(a, b, r) } }"
-        },
-        "claim": "DivideExists",
-        "context": "Spec"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 91,
-          "text": "forall a, b, r: Nat { divide(a, b, r) implies no_larger(r, a) }"
-        },
-        "claim": "DivideBounded",
-        "context": "Spec"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 131,
-          "text": "pub fn quotient(a: Nat, b: std::num::NonZeroU32) -> Nat;"
-        },
-        "claim": "DivideExists",
-        "context": "Impl"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 135,
-          "text": "assert!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()) <= Six);"
-        },
-        "claim": "DivideBounded",
-        "context": "Impl"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 139,
-          "text": "assert_eq!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()), Three);"
-        },
-        "claim": "OneCaseDivides",
-        "context": "Impl"
-      }
+    "facts": [
+      "std.resolution.program(Impl, ImplProgram1)",
+      "std.resolution.program(Impl, ImplProgram2)",
+      "std.resolution.program(Impl, ImplProgram3)",
+      "std.resolution.program(Impl, ImplProgram4)",
+      "std.resolution.resolves_with(Review1, Spec)",
+      "std.resolution.query(Review1, Expression1)",
+      "std.resolution.resolves_with(Review2, Spec)",
+      "std.resolution.query(Review2, Expression2)",
+      "std.resolution.resolves_with(Review3, Impl)",
+      "std.resolution.query(Review3, Expression3)",
+      "std.resolution.resolves_with(Review4, Impl)",
+      "std.resolution.query(Review4, Expression4)",
+      "std.resolution.resolves_with(Review5, Impl)",
+      "std.resolution.query(Review5, Expression5)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "DivideWritten",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": false,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "source",
-                "value": "\"../fixtures/divide.rs\""
-              }
-            ],
-            "context": "Impl",
-            "label": "P",
-            "target": "DivideExists",
-            "verb": "implement"
-          }
+        "claim": "DivideExists",
+        "expressions": [
+          "realised(divide)"
         ],
-        "path": "DivideWritten"
+        "name": "Review1"
+      },
+      {
+        "claim": "DivideBounded",
+        "expressions": [
+          "bounded(divide)"
+        ],
+        "name": "Review2"
+      },
+      {
+        "claim": "DivideExists",
+        "expressions": [
+          "realised(divide)"
+        ],
+        "name": "Review3"
+      },
+      {
+        "claim": "DivideBounded",
+        "expressions": [
+          "bounded(divide)"
+        ],
+        "name": "Review4"
+      },
+      {
+        "claim": "OneCaseDivides",
+        "expressions": [
+          "divide(Six, Two, Three)"
+        ],
+        "name": "Review5"
+      }
+    ],
+    "objects": [
+      {
+        "name": "SpecContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Spec interpretation"
+          }
+        }
+      },
+      {
+        "name": "SpecAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "fol"
+          }
+        }
+      },
+      {
+        "name": "SpecMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "SpecAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Spec",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "SpecContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "SpecMethod"
+          }
+        }
+      },
+      {
+        "name": "ImplContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Impl interpretation"
+          }
+        }
+      },
+      {
+        "name": "ImplAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "rust"
+          }
+        }
+      },
+      {
+        "name": "ImplMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "ImplAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Impl",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "ImplContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "ImplMethod"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "pub type Nat = u32;"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram2",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "#[allow(non_upper_case_globals)]\n    pub const Six: Nat = 6;"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram3",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "#[allow(non_upper_case_globals)]\n    pub const Two: Nat = 2;"
+          }
+        }
+      },
+      {
+        "name": "ImplProgram4",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "#[allow(non_upper_case_globals)]\n    pub const Three: Nat = 3;"
+          }
+        }
+      },
+      {
+        "name": "Expression1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "forall a, b: Nat { nonzero(b) implies exists r: Nat { divide(a, b, r) } }"
+          }
+        }
+      },
+      {
+        "name": "Expression2",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "forall a, b, r: Nat { divide(a, b, r) implies no_larger(r, a) }"
+          }
+        }
+      },
+      {
+        "name": "Expression3",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "pub fn quotient(a: Nat, b: std::num::NonZeroU32) -> Nat;"
+          }
+        }
+      },
+      {
+        "name": "Expression4",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "assert!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()) <= Six);"
+          }
+        }
+      },
+      {
+        "name": "Expression5",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "rust"
+          },
+          "source": {
+            "kind": "string",
+            "value": "assert_eq!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()), Three);"
+          }
+        }
       }
     ],
     "relations": [
@@ -184,11 +327,9 @@
         "relation": "bounded(r: Rel(Nat, Nat, Nat))"
       }
     ],
+    "rules": [],
     "types": [
       "Nat"
-    ],
-    "unchecked": [
-      "implement"
     ]
   },
   "module": "formal.relation_as_function",

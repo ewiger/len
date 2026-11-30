@@ -8,12 +8,9 @@
       "Lemuria": "Place",
       "Meyrin": "Place"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "located(modules.CERN, Meyrin)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -23,10 +20,10 @@
         "relation": "located(organization: modules.Organization, place: Place)"
       }
     ],
+    "rules": [],
     "types": [
       "Place"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "modules.places",
   "path": "modules/places.len",

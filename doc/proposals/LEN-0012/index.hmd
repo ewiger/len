@@ -1,6 +1,7 @@
 # LEN-0012: Reflection: `conclude`, `challenge`, `review` and `revise`
 
 **Status**: implemented in part
+**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
 **Created**: 2026-11-29
 **Source**: [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md),
 [complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);

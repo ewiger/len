@@ -1,0 +1,5 @@
+module reject.bare_scope
+type T
+const A:T
+rel p(x:T) { form scoped: within { x } }
+within { A }

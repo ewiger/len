@@ -1,0 +1,6 @@
+module reject.legacy_goal_verb
+type T
+const A:T
+rel p(x:T)
+claim C { p(A) }
+goal G { prove C in K }

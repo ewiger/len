@@ -1,7 +1,6 @@
-//! The evaluator as a backend (LEN-0013): a `prove` obligation in a context
-//! declared with `logic: horn` is settled by building a program from the
-//! context and asking whether the claim's `formal` body is in its least
-//! model.
+//! Horn execution for selected typed rules and native representations.
+//! Only explicit premises are supplied; a goal requests derivability and its
+//! outcome never implicitly asserts a truth judgment.
 
 use std::collections::BTreeSet;
 
@@ -76,7 +75,7 @@ fn steps(derivation: &Derivation) -> usize {
 }
 
 /// The program of a context and the query of a claim: the selected facts,
-/// the `define` bodies as clauses, and the `formal` body as one ground atom.
+/// the `define` bodies as clauses, and the native query as one ground atom.
 fn program(inputs: &Inputs) -> Result<(Program, Atom), String> {
     if let Some(semantics) = inputs.semantics.as_deref().filter(|s| *s != SEMANTICS) {
         return Err(format!(
@@ -91,37 +90,86 @@ fn program(inputs: &Inputs) -> Result<(Program, Atom), String> {
     for (symbol, params, body) in &inputs.definitions {
         let Body::Text(body) = body else {
             return Err(format!(
-                "`define {symbol}` is an external artifact, which `horn` does not read"
+                "native program `{symbol}` is an external artifact, which `horn` does not read"
             ));
         };
         if !params.is_empty() {
-            return Err(format!("`define {symbol}` takes a schematic parameter"));
+            return Err(format!(
+                "native program `{symbol}` takes a schematic parameter"
+            ));
         }
         let parsed = parse_program(&body.text, &constants).map_err(|errors| {
             let first = &errors[0];
             format!(
-                "`define {symbol}` is not a Horn program: {} (line {}, column {} of the body)",
+                "native program `{symbol}` is not a Horn program: {} (line {}, column {} of the body)",
                 first.message, first.line, first.column
             )
         })?;
         clauses.extend(parsed);
     }
-    let Body::Text(formal) = &inputs.formal else {
-        return Err("the `formal` is an external artifact, which `horn` does not read".to_string());
-    };
-    let query = parse_query(&formal.text, &constants).map_err(|error| {
-        if error.is_not_runnable() {
-            format!(
-                "the `formal` body is not one ground atom, which is what `horn` answers: {}",
-                error.message
+    for rule in &inputs.rules {
+        let typed = |atom: &crate::core::Atom| {
+            Atom::new(
+                atom.relation.clone(),
+                atom.args
+                    .iter()
+                    .map(|arg| {
+                        if rule.params.iter().any(|(name, _)| name == arg) {
+                            Term::Var(arg.clone())
+                        } else {
+                            Term::Const(arg.clone())
+                        }
+                    })
+                    .collect(),
+            )
+        };
+        clauses.push(crate::horn::Clause {
+            head: typed(&rule.head),
+            body: rule.body.iter().map(typed).collect(),
+        });
+    }
+    let query = if let Some(atoms) = &inputs.query {
+        if atoms.len() == 1 {
+            Atom::new(
+                atoms[0].relation.clone(),
+                atoms[0].args.iter().cloned().map(Term::Const).collect(),
             )
         } else {
-            format!(
-                "the `formal` body is not a Horn query: {} (line {}, column {} of the body)",
-                error.message, error.line, error.column
-            )
+            let query = Atom::new("$len.goal", Vec::new());
+            clauses.push(crate::horn::Clause {
+                head: query.clone(),
+                body: atoms
+                    .iter()
+                    .map(|a| {
+                        Atom::new(
+                            a.relation.clone(),
+                            a.args.iter().cloned().map(Term::Const).collect(),
+                        )
+                    })
+                    .collect(),
+            });
+            query
         }
-    })?;
+    } else {
+        let Body::Text(formal) = &inputs.formal else {
+            return Err(
+                "the native query is an external artifact, which `horn` does not read".to_string(),
+            );
+        };
+        parse_query(&formal.text, &constants).map_err(|error| {
+            if error.is_not_runnable() {
+                format!(
+                    "the native query is not one ground atom, which is what `horn` answers: {}",
+                    error.message
+                )
+            } else {
+                format!(
+                    "the native query is not a Horn query: {} (line {}, column {} of the body)",
+                    error.message, error.line, error.column
+                )
+            }
+        })?
+    };
     let facts = inputs
         .facts
         .iter()
@@ -155,10 +203,12 @@ mod tests {
     /// The inputs of `prove AliceAncestorOfCarol in Family`.
     fn family() -> Inputs {
         Inputs {
+            module: "family".into(),
             verb: "prove".into(),
-            claim: "AliceAncestorOfCarol".into(),
+            goal: "AliceAncestorOfCarol".into(),
+            resolver: "Family".into(),
             context: "Family".into(),
-            atom: atom("ancestor", &["Alice", "Carol"]),
+            requested: vec![atom("ancestor", &["Alice", "Carol"])],
             language: ("logic".into(), "horn".into()),
             truth: Some("boolean".into()),
             semantics: Some("least_fixed_point".into()),
@@ -178,6 +228,8 @@ mod tests {
                      ancestor(x, z) :- parent(x, y), ancestor(y, z).",
                 ),
             )],
+            rules: Vec::new(),
+            query: None,
             formal: text("ancestor(Alice, Carol)."),
         }
     }
@@ -229,6 +281,6 @@ mod tests {
         let mut broken = family();
         broken.definitions[0].2 = text("ancestor(x, y) :- .");
         let reason = HornBackend.admits(&broken).expect_err("a syntax error");
-        assert!(reason.contains("`define ancestor`"), "{reason}");
+        assert!(reason.contains("native program `ancestor`"), "{reason}");
     }
 }

@@ -1,0 +1,2 @@
+module reject.legacy_context
+context K { logic: horn }

@@ -1,0 +1,5 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-001
+      severity: error

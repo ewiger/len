@@ -1,51 +1,8 @@
-// A relation realised by a function.
-//
-// The archived LEN wrote a relation, its laws and the function that realises
-// it in one place:
-//
-//     rel Divide(a: Nat, b: Nat, result: Nat)
-//
-//     fn divide(a: Nat, b: Nat) -> result: Nat
-//         implements Divide(a, b, result)
-//         requires NonZero(b)
-//         ensures  NoLarger(result, a)
-//         quasi using style ProceduralAlgorithm:
-//             return a / b
-//
-// This example says the same in the current LEN. How each old clause
-// translates:
-//
-// | Archived LEN                  | Current LEN                                 | What changes                               |
-// | ----------------------------- | ------------------------------------------- | ------------------------------------------ |
-// | `rel Divide(a, b, result)`    | `rel divide(a: Nat, b: Nat, result: Nat)`   | nothing                                    |
-// | `spec … must … iff …`         | `define` of the relation in a logic context | the meaning belongs to one context         |
-// | `fn …` with `implements`      | a claim that the relation has a result, a   | three declarations instead of one head     |
-// |                               | `formal` of it in a code context holding    |                                            |
-// |                               | the signature, and a goal with `implement`  |                                            |
-// | `requires NonZero(b)`         | the hypothesis of the sentence; in the code | no clause of its own                       |
-// |                               | context, a type in the signature            |                                            |
-// | `ensures NoLarger(result, a)` | a claim of its own: a sentence in the logic | each postcondition is established and      |
-// |                               | context, a test in the code context         | recorded separately                        |
-// | `quasi:`                      | the body in a real language, named by       | no pseudocode                              |
-// |                               | `source`                                    |                                            |
-//
-// Three things do not carry over.
-//
-// - The link from the function to the relation is not stated in LEN. LEN knows
-//   that two `formal` declarations are of one claim. The function's name is in
-//   a body LEN does not read, and that the signature and the sentence say the
-//   same thing is a claim of its own.
-// - No argument of a relation can be marked as its result. A claim is one
-//   atom, so "this relation has a result" goes through a relation over
-//   relations, written again for each shape: `realised` and `bounded` below.
-// - `quasi` has no counterpart. A body reaches a backend as written, so a
-//   sketch that is not meant to build has no place.
-//
-// examples/formal/sorting-program.len introduces the words used here.
-
-// ---------------------------------------------------------------- ontology
-
+// Native representations are typed data. Only ground Horn queries execute.
+// Other adapters, universal propositions and code generation remain open.
 module formal.relation_as_function
+import std.knowledge as k
+import std.resolution as r
 
 type Nat
 const Six, Two, Three: Nat
@@ -54,11 +11,8 @@ rel nonzero(n: Nat)
 rel no_larger(x: Nat, y: Nat)
 rel divide(a: Nat, b: Nat, result: Nat)
 
-// `implements`: the relation has a result wherever the precondition holds.
 rel realised(r: Rel(Nat, Nat, Nat))
 
-// `ensures`: every result of the relation is no larger than its first
-// argument.
 rel bounded(r: Rel(Nat, Nat, Nat))
 
 claim DivideExists {
@@ -73,77 +27,49 @@ claim OneCaseDivides {
     divide(Six, Two, Three)
 }
 
-// ------------------------------------------------------- the claims, as logic
-// `requires` is the hypothesis of the first sentence. `ensures` is the second
-// sentence.
+decl SpecContext: k.Context { description: "Spec interpretation" }
+decl SpecAdapter: k.Adapter { name: "fol" }
+decl SpecMethod: k.Method { adapter: SpecAdapter operation: "derive" }
+decl Spec: r.Resolver { method: SpecMethod context: SpecContext }
 
-context Spec {
-    logic: fol
-    truth: boolean
-    use Nat, nonzero, no_larger, divide
-}
+decl ImplContext: k.Context { description: "Impl interpretation" }
+decl ImplAdapter: k.Adapter { name: "rust" }
+decl ImplMethod: k.Method { adapter: ImplAdapter operation: "derive" }
+decl Impl: r.Resolver { method: ImplMethod context: ImplContext }
 
-formal DivideExists in Spec {
-    forall a, b: Nat { nonzero(b) implies exists r: Nat { divide(a, b, r) } }
-}
+decl ImplProgram1: k.Representation { language: "rust" source: "pub type Nat = u32;" }
+fact r.program(Impl, ImplProgram1)
 
-formal DivideBounded in Spec {
-    forall a, b, r: Nat { divide(a, b, r) implies no_larger(r, a) }
-}
+decl ImplProgram2: k.Representation { language: "rust" source: "#[allow(non_upper_case_globals)]\n    pub const Six: Nat = 6;" }
+fact r.program(Impl, ImplProgram2)
 
-// -------------------------------------------------------- the claims, as code
-// The signature stands for `fn … -> result`. `requires` is carried by a type:
-// a divisor that is zero cannot be passed. `ensures` and the instance are
-// tests.
-//
-// The function is named `quotient`, not `divide`. In a code context a `define`
-// of a relation is the function that decides it, and that function would take
-// the relation's name. The one that computes the result needs another.
+decl ImplProgram3: k.Representation { language: "rust" source: "#[allow(non_upper_case_globals)]\n    pub const Two: Nat = 2;" }
+fact r.program(Impl, ImplProgram3)
 
-context Impl {
-    code: rust
-    truth: witnessed
-    toolchain: "1.98"
-    crates: std
-    use Nat, divide, Six, Two, Three
-}
+decl ImplProgram4: k.Representation { language: "rust" source: "#[allow(non_upper_case_globals)]\n    pub const Three: Nat = 3;" }
+fact r.program(Impl, ImplProgram4)
 
-define Nat in Impl {
-    pub type Nat = u32;
-}
+decl Expression1: k.Representation { language: "fol" source: "forall a, b: Nat { nonzero(b) implies exists r: Nat { divide(a, b, r) } }" }
+goal Review1 { DivideExists }
+fact r.resolves_with(Review1, Spec)
+fact r.query(Review1, Expression1)
 
-define Six in Impl {
-    #[allow(non_upper_case_globals)]
-    pub const Six: Nat = 6;
-}
+decl Expression2: k.Representation { language: "fol" source: "forall a, b, r: Nat { divide(a, b, r) implies no_larger(r, a) }" }
+goal Review2 { DivideBounded }
+fact r.resolves_with(Review2, Spec)
+fact r.query(Review2, Expression2)
 
-define Two in Impl {
-    #[allow(non_upper_case_globals)]
-    pub const Two: Nat = 2;
-}
+decl Expression3: k.Representation { language: "rust" source: "pub fn quotient(a: Nat, b: std::num::NonZeroU32) -> Nat;" }
+goal Review3 { DivideExists }
+fact r.resolves_with(Review3, Impl)
+fact r.query(Review3, Expression3)
 
-define Three in Impl {
-    #[allow(non_upper_case_globals)]
-    pub const Three: Nat = 3;
-}
+decl Expression4: k.Representation { language: "rust" source: "assert!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()) <= Six);" }
+goal Review4 { DivideBounded }
+fact r.resolves_with(Review4, Impl)
+fact r.query(Review4, Expression4)
 
-formal DivideExists in Impl {
-    pub fn quotient(a: Nat, b: std::num::NonZeroU32) -> Nat;
-}
-
-formal DivideBounded in Impl {
-    assert!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()) <= Six);
-}
-
-formal OneCaseDivides in Impl {
-    assert_eq!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()), Three);
-}
-
-// -------------------------------------------------------------------- goals
-// `quasi`: the body is wanted, and here its author supplies it.
-
-goal DivideWritten {
-    implement P: DivideExists in Impl {
-        source: "../fixtures/divide.rs"
-    }
-}
+decl Expression5: k.Representation { language: "rust" source: "assert_eq!(quotient(Six, std::num::NonZeroU32::new(Two).unwrap()), Three);" }
+goal Review5 { OneCaseDivides }
+fact r.resolves_with(Review5, Impl)
+fact r.query(Review5, Expression5)

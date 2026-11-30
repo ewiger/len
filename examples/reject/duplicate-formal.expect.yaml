@@ -1,8 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-FORMAL-005
-      line: 20
-      column: 1
-      claim: Ancestry
-      context: Genealogy

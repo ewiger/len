@@ -1,8 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-GOAL-003
-      line: 22
-      column: 23
-      context: Kinship
-      goal: AncestryProved

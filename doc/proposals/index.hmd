@@ -132,3 +132,4 @@ flowchart BT
 | [LEN-0014](LEN-0014/index.hmd) | implemented in part | The command-line interface |
 | [LEN-0015](LEN-0015/index.hmd) | drafted | Lint: warnings about sources that are valid but suspect |
 | [LEN-0016](LEN-0016/index.hmd) | implemented in part | Modules: files and cards under a module root, imports and visibility, as in HQL |
+| [LEN-0017](LEN-0017/index.hmd) | implemented in part | Relational L1: forms, typed rules and configured goals |

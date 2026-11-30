@@ -20,13 +20,10 @@
       "ProofSource": "std.knowledge.Resource",
       "RustCompiler": "std.knowledge.Adapter"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.artifact_resource(ProofFile, ProofSource)",
       "std.knowledge.artifact_resource(CasesFile, CasesSource)"
     ],
-    "formals": [],
     "goals": [],
     "objects": [
       {
@@ -144,8 +141,8 @@
         "relation": "reviewable(ctx: std.knowledge.Context)"
       }
     ],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "ontology.knowledge.configured",
   "path": "ontology/knowledge/configured.len",

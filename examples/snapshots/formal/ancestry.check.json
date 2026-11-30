@@ -4,111 +4,180 @@
     "claims": {
       "AncestryTransitivity": "transitive(ancestor)"
     },
-    "constants": {},
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "fol",
-        "name": "Genealogy",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Person",
-          "parent",
-          "ancestor"
-        ]
-      },
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "horn",
-        "name": "GenealogyFixedPoint",
-        "semantics": "least_fixed_point",
-        "truth": "boolean",
-        "use": [
-          "Person",
-          "parent",
-          "ancestor"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 54,
-          "text": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
-        },
-        "context": "GenealogyFixedPoint",
-        "parameters": [],
-        "symbol": "ancestor"
-      }
-    ],
-    "facts": [],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 31,
-          "text": "forall x, y, z: Person {\n        (ancestor(x, y) and ancestor(y, z))\n        implies ancestor(x, z)\n    }"
-        },
-        "claim": "AncestryTransitivity",
-        "context": "Genealogy"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 59,
-          "text": "ancestor(x, z) :- ancestor(x, y), ancestor(y, z)."
-        },
-        "claim": "AncestryTransitivity",
-        "context": "GenealogyFixedPoint"
-      }
+    "constants": {
+      "Expression1": "std.knowledge.Representation",
+      "Expression2": "std.knowledge.Representation",
+      "Genealogy": "std.resolution.Resolver",
+      "GenealogyAdapter": "std.knowledge.Adapter",
+      "GenealogyContext": "std.knowledge.Context",
+      "GenealogyFixedPoint": "std.resolution.Resolver",
+      "GenealogyFixedPointAdapter": "std.knowledge.Adapter",
+      "GenealogyFixedPointContext": "std.knowledge.Context",
+      "GenealogyFixedPointMethod": "std.knowledge.Method",
+      "GenealogyFixedPointProgram1": "std.knowledge.Representation",
+      "GenealogyMethod": "std.knowledge.Method"
+    },
+    "facts": [
+      "std.resolution.program(GenealogyFixedPoint, GenealogyFixedPointProgram1)",
+      "std.resolution.resolves_with(Review1, Genealogy)",
+      "std.resolution.query(Review1, Expression1)",
+      "std.resolution.resolves_with(Review2, GenealogyFixedPoint)",
+      "std.resolution.query(Review2, Expression2)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "TransitivityInFirstOrderLogic",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Genealogy",
-            "label": null,
-            "target": "AncestryTransitivity",
-            "verb": "prove"
-          }
+        "claim": "AncestryTransitivity",
+        "expressions": [
+          "transitive(ancestor)"
         ],
-        "path": "TransitivityInFirstOrderLogic"
+        "name": "Review1"
       },
       {
-        "constraints": [],
-        "goals": [],
-        "name": "TransitivityOfTheClosure",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "backend",
-                "value": "lean"
-              }
-            ],
-            "context": "GenealogyFixedPoint",
-            "label": null,
-            "target": "AncestryTransitivity",
-            "verb": "prove"
-          }
+        "claim": "AncestryTransitivity",
+        "expressions": [
+          "transitive(ancestor)"
         ],
-        "path": "TransitivityOfTheClosure"
+        "name": "Review2"
+      }
+    ],
+    "objects": [
+      {
+        "name": "GenealogyContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Genealogy interpretation"
+          }
+        }
+      },
+      {
+        "name": "GenealogyAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "fol"
+          }
+        }
+      },
+      {
+        "name": "GenealogyMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "GenealogyAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Genealogy",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "GenealogyContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "GenealogyMethod"
+          }
+        }
+      },
+      {
+        "name": "GenealogyFixedPointContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "GenealogyFixedPoint interpretation"
+          }
+        }
+      },
+      {
+        "name": "GenealogyFixedPointAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
+          }
+        }
+      },
+      {
+        "name": "GenealogyFixedPointMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "GenealogyFixedPointAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "GenealogyFixedPoint",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "GenealogyFixedPointContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "GenealogyFixedPointMethod"
+          }
+        }
+      },
+      {
+        "name": "GenealogyFixedPointProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "horn"
+          },
+          "source": {
+            "kind": "string",
+            "value": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
+          }
+        }
+      },
+      {
+        "name": "Expression1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "forall x, y, z: Person {\n        (ancestor(x, y) and ancestor(y, z))\n        implies ancestor(x, z)\n    }"
+          }
+        }
+      },
+      {
+        "name": "Expression2",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "horn"
+          },
+          "source": {
+            "kind": "string",
+            "value": "ancestor(x, z) :- ancestor(x, y), ancestor(y, z)."
+          }
+        }
       }
     ],
     "relations": [
@@ -125,10 +194,10 @@
         "relation": "transitive(r: Rel(Person, Person))"
       }
     ],
+    "rules": [],
     "types": [
       "Person"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "formal.ancestry",
   "path": "formal/ancestry.len",

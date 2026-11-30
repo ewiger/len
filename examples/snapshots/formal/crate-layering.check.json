@@ -9,133 +9,228 @@
       "Cli": "Crate",
       "Core": "Crate",
       "Elaborator": "Crate",
-      "Syntax": "Crate"
+      "Expression1": "std.knowledge.Representation",
+      "Expression2": "std.knowledge.Representation",
+      "Expression3": "std.knowledge.Representation",
+      "OpenWorkspace": "std.resolution.Resolver",
+      "OpenWorkspaceAdapter": "std.knowledge.Adapter",
+      "OpenWorkspaceContext": "std.knowledge.Context",
+      "OpenWorkspaceMethod": "std.knowledge.Method",
+      "OpenWorkspaceProgram1": "std.knowledge.Representation",
+      "Syntax": "Crate",
+      "Workspace": "std.resolution.Resolver",
+      "WorkspaceAdapter": "std.knowledge.Adapter",
+      "WorkspaceContext": "std.knowledge.Context",
+      "WorkspaceMethod": "std.knowledge.Method",
+      "WorkspaceProgram1": "std.knowledge.Representation"
     },
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [
-          "depends_on(*, *)"
-        ],
-        "fields": {},
-        "logic": "horn",
-        "name": "Workspace",
-        "semantics": "least_fixed_point",
-        "truth": "boolean",
-        "use": [
-          "Crate",
-          "depends_on",
-          "reaches"
-        ]
-      },
-      {
-        "assume": [
-          {
-            "column": 9,
-            "line": 85,
-            "text": "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }"
-          }
-        ],
-        "facts": [
-          "depends_on(*, *)"
-        ],
-        "fields": {},
-        "logic": "fol",
-        "name": "OpenWorkspace",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Crate",
-          "depends_on",
-          "reaches"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 57,
-          "text": "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)."
-        },
-        "context": "Workspace",
-        "parameters": [],
-        "symbol": "reaches"
-      }
-    ],
     "facts": [
       "depends_on(Core, Syntax)",
       "depends_on(Elaborator, Syntax)",
       "depends_on(Elaborator, Core)",
       "depends_on(Cli, Syntax)",
       "depends_on(Cli, Core)",
-      "depends_on(Cli, Elaborator)"
-    ],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 66,
-          "text": ":- reaches(Core, Cli)."
-        },
-        "claim": "CoreIndependentOfCli",
-        "context": "Workspace"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 70,
-          "text": ":- reaches(a, a)."
-        },
-        "claim": "NoDependencyCycle",
-        "context": "Workspace"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 93,
-          "text": "not reaches(Core, Cli)"
-        },
-        "claim": "CoreIndependentOfCli",
-        "context": "OpenWorkspace"
-      }
+      "depends_on(Cli, Elaborator)",
+      "std.resolution.premises(Workspace, depends_on)",
+      "std.resolution.program(Workspace, WorkspaceProgram1)",
+      "std.resolution.premises(OpenWorkspace, depends_on)",
+      "std.resolution.program(OpenWorkspace, OpenWorkspaceProgram1)",
+      "std.resolution.resolves_with(Review1, Workspace)",
+      "std.resolution.query(Review1, Expression1)",
+      "std.resolution.resolves_with(Review2, Workspace)",
+      "std.resolution.query(Review2, Expression2)",
+      "std.resolution.resolves_with(Review3, OpenWorkspace)",
+      "std.resolution.query(Review3, Expression3)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "LayeringHolds",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Workspace",
-            "label": null,
-            "target": "CoreIndependentOfCli",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Workspace",
-            "label": null,
-            "target": "NoDependencyCycle",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "OpenWorkspace",
-            "label": null,
-            "target": "CoreIndependentOfCli",
-            "verb": "prove"
-          }
+        "claim": "CoreIndependentOfCli",
+        "expressions": [
+          "independent_of(Core, Cli)"
         ],
-        "path": "LayeringHolds"
+        "name": "Review1"
+      },
+      {
+        "claim": "NoDependencyCycle",
+        "expressions": [
+          "acyclic(depends_on)"
+        ],
+        "name": "Review2"
+      },
+      {
+        "claim": "CoreIndependentOfCli",
+        "expressions": [
+          "independent_of(Core, Cli)"
+        ],
+        "name": "Review3"
+      }
+    ],
+    "objects": [
+      {
+        "name": "WorkspaceContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Workspace interpretation"
+          }
+        }
+      },
+      {
+        "name": "WorkspaceAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
+          }
+        }
+      },
+      {
+        "name": "WorkspaceMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "WorkspaceAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "Workspace",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "WorkspaceContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "WorkspaceMethod"
+          }
+        }
+      },
+      {
+        "name": "WorkspaceProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "horn"
+          },
+          "source": {
+            "kind": "string",
+            "value": "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)."
+          }
+        }
+      },
+      {
+        "name": "OpenWorkspaceContext",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "OpenWorkspace interpretation"
+          }
+        }
+      },
+      {
+        "name": "OpenWorkspaceAdapter",
+        "type": "std.knowledge.Adapter",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "fol"
+          }
+        }
+      },
+      {
+        "name": "OpenWorkspaceMethod",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "OpenWorkspaceAdapter"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "derive"
+          }
+        }
+      },
+      {
+        "name": "OpenWorkspace",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "OpenWorkspaceContext"
+          },
+          "method": {
+            "kind": "ref",
+            "value": "OpenWorkspaceMethod"
+          }
+        }
+      },
+      {
+        "name": "OpenWorkspaceProgram1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }"
+          }
+        }
+      },
+      {
+        "name": "Expression1",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "horn"
+          },
+          "source": {
+            "kind": "string",
+            "value": ":- reaches(Core, Cli)."
+          }
+        }
+      },
+      {
+        "name": "Expression2",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "horn"
+          },
+          "source": {
+            "kind": "string",
+            "value": ":- reaches(a, a)."
+          }
+        }
+      },
+      {
+        "name": "Expression3",
+        "type": "std.knowledge.Representation",
+        "value": {
+          "language": {
+            "kind": "string",
+            "value": "fol"
+          },
+          "source": {
+            "kind": "string",
+            "value": "not reaches(Core, Cli)"
+          }
+        }
       }
     ],
     "relations": [
@@ -156,10 +251,10 @@
         "relation": "acyclic(r: Rel(Crate, Crate))"
       }
     ],
+    "rules": [],
     "types": [
       "Crate"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "formal.crate_layering",
   "path": "formal/crate-layering.len",

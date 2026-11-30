@@ -5,6 +5,7 @@
 use crate::elaborator::{Conflict, Loader};
 
 pub const MODULES: &[(&str, &str)] = &[
+    ("std.resolution", include_str!("../lib/std/resolution.len")),
     (
         "std.knowledge",
         include_str!("../lib/std/knowledge/mod.len"),
@@ -77,7 +78,7 @@ mod tests {
                 "{name}: {:?}",
                 result.diagnostics
             );
-            assert!(result.module.unchecked.is_empty());
+            assert!(result.module.requests.is_empty());
         }
     }
 

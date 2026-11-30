@@ -1,6 +1,7 @@
 # LEN-0002: Two levels, one executable: the ontology level and the formal level
 
 **Status**: implemented in part
+**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
 **Created**: 2026-11-29
 **Source**: [architecture and language levels](../../notes/len-design/01-architecture.md);
 design discussion of 2026-11-29 on running `len` ontology-only

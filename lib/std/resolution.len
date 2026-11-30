@@ -1,0 +1,12 @@
+// Runtime contract for the experimental relational resolver.
+module std.resolution
+import std.knowledge as k
+
+type Resolver { method: k.Method context: k.Context }
+rel handles(resolver: Resolver, relation: RelationRef)
+rel resolves_with(request: GoalRef, resolver: Resolver)
+rel uses_rule(resolver: Resolver, clause: RuleRef)
+rel premises(resolver: Resolver, relation: RelationRef)
+// Native programs and queries are explicit, separately reviewable objects.
+rel program(resolver: Resolver, representation: k.Representation)
+rel query(request: GoalRef, representation: k.Representation)

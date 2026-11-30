@@ -12,10 +12,10 @@ use std::process::Command;
 use len::core::digest;
 use serde_json::Value;
 
-const PROVE_FAMILY: &str = "prove AliceAncestorOfCarol in Family";
-const PROVE_BARE: &str = "prove AliceAncestorOfCarol in Bare";
-const PROVE_FOL: &str = "prove AliceAncestorOfCarol in FamilyFol";
-const RECORD: &str = "len/claims/formal/contexts/AliceAncestorOfCarol.record.yaml";
+const PROVE_FAMILY: &str = "resolve FamilyReview in Family";
+const PROVE_BARE: &str = "resolve BareReview in Bare";
+const PROVE_FOL: &str = "resolve FolReview in FamilyFol";
+const RECORD: &str = "len/goals/formal/contexts/FamilyReview.record.yaml";
 
 /// A fresh project holding a copy of the example.
 fn project(name: &str) -> PathBuf {
@@ -97,25 +97,19 @@ fn one_claim_from_its_statement_to_a_record() {
     assert_eq!(obligations(&plan["runs"]), [PROVE_FAMILY, PROVE_BARE]);
     assert_eq!(plan["runs"][0]["backend"], "horn");
     assert_eq!(obligations(&plan["not_runnable"]), [PROVE_FOL]);
-    assert_eq!(plan["resources"].as_array().expect("a list").len(), 1);
+    assert_eq!(plan["resources"].as_array().expect("a list").len(), 2);
     let write = &plan["resources"][0];
     assert_eq!(write["action"], "create");
     assert_eq!(write["path"], RECORD);
-    assert_eq!(
-        write["resource"],
-        "claim/formal.contexts.AliceAncestorOfCarol"
-    );
+    assert_eq!(write["resource"], "goal/formal.contexts.FamilyReview");
     // The record waits for the runs: its content is known after apply.
-    assert_eq!(
-        write["after"],
-        serde_json::json!([PROVE_FAMILY, PROVE_BARE])
-    );
+    assert_eq!(write["after"], serde_json::json!([PROVE_FAMILY]));
     assert_eq!(write["content"], Value::Null);
     // 2 to run, 1 not runnable, 1 record to create.
     let summary = &plan["summary"];
     assert_eq!(summary["run"], 2);
     assert_eq!(summary["not_runnable"], 1);
-    assert_eq!(summary["create"], 1);
+    assert_eq!(summary["create"], 2);
     assert_eq!(files(&dir), before, "a plan writes nothing");
 
     // 2. `len apply` runs the backend, keeps the artifact and writes the
@@ -144,19 +138,17 @@ fn one_claim_from_its_statement_to_a_record() {
     let written = record(&dir);
     assert_eq!(
         written["len"]["resource"],
-        "claim/formal.contexts.AliceAncestorOfCarol"
+        "goal/formal.contexts.FamilyReview"
     );
     assert_eq!(written["atom"], "ancestor(Alice, Carol)");
     assert_eq!(written["results"][0]["obligation"], PROVE_FAMILY);
     assert_eq!(written["results"][0]["outcome"], "satisfied");
+    assert_eq!(written["results"][0]["resolver"], "Family");
+    assert_eq!(written["results"][0]["context"], "World");
     assert_eq!(written["results"][0]["artifact"], proof);
     assert_eq!(written["results"][0]["inputs"], plan["runs"][0]["inputs"]);
-    assert_eq!(written["results"][1]["outcome"], "unsatisfied");
-    let conclusions = written["conclusions"].as_array().expect("a list");
-    assert_eq!(conclusions.len(), 1);
-    assert_eq!(conclusions[0]["context"], "Family");
-    assert_eq!(conclusions[0]["value"], "true");
-    assert_eq!(conclusions[0]["artifact"], proof);
+    // A satisfied request records evidence; it does not assert a truth judgment.
+    assert_eq!(written["conclusions"], serde_json::json!([]));
     let after_apply = files(&dir);
     assert!(after_apply.contains(&RECORD.to_string()));
     assert!(after_apply.contains(&"len/manifest.yaml".to_string()));
@@ -169,7 +161,7 @@ fn one_claim_from_its_statement_to_a_record() {
     assert_eq!(again["written"], serde_json::json!([]));
     assert_eq!(again["plan"]["summary"]["run"], 0);
     assert_eq!(again["plan"]["summary"]["current"], 2);
-    assert_eq!(again["plan"]["summary"]["unchanged"], 1);
+    assert_eq!(again["plan"]["summary"]["unchanged"], 2);
     assert_eq!(
         fs::read(dir.join(RECORD)).expect("the record"),
         record_bytes
@@ -180,7 +172,7 @@ fn one_claim_from_its_statement_to_a_record() {
     fs::remove_dir_all(dir.join(".len/state")).expect("the state is deleted");
     let fresh = envelope(&dir, &["plan"]);
     assert_eq!(fresh["plan"]["summary"]["run"], 0);
-    assert_eq!(fresh["plan"]["summary"]["unchanged"], 1);
+    assert_eq!(fresh["plan"]["summary"]["unchanged"], 2);
 
     // 4. Removing a fact the proof rests on makes the next plan list the
     //    run again. The run in `Bare`, which selects no facts, stays current.
@@ -221,7 +213,7 @@ fn a_record_edited_in_the_knowledge_base_is_not_written_over() {
     assert_eq!(envelope(&dir, &["apply", "--yes"])["exit"], 0);
     let path = dir.join(RECORD);
     let text = fs::read_to_string(&path).expect("the record");
-    let edited = text.replace("outcome: unsatisfied", "outcome: satisfied");
+    let edited = text.replace("outcome: satisfied", "outcome: unsatisfied");
     assert_ne!(edited, text);
     fs::write(&path, &edited).expect("the record is edited");
 

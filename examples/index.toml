@@ -7,7 +7,6 @@
 # snapshots. Cards under hmd/ are not read yet (issue 0005).
 
 [documentation_only]
-"formal/model-comparison.len" = "units, parameters and the statistical method are not specified yet"
 
 [fixtures]
 # Evidence sources named by the examples.

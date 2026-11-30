@@ -36,8 +36,6 @@
       "Specification": "std.knowledge.Representation",
       "Termination": "std.knowledge.Property"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.interprets(FormalContract, ExtractedCorrect, ProofContext)",
       "std.knowledge.inquiry.witness_artifact(Proof, ProofFile)",
@@ -50,11 +48,10 @@
       "std.knowledge.interprets(IndependentContract, IndependentCorrect, RustContext)",
       "std.knowledge.inquiry.candidate_for(Counterexample, IndependentContract)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "ontology.knowledge.program",
   "path": "ontology/knowledge/program.len",

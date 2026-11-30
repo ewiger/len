@@ -33,8 +33,6 @@
       "ThermometerA": "std.knowledge.inquiry.Evidence",
       "ThermometerB": "std.knowledge.inquiry.Evidence"
     },
-    "contexts": [],
-    "definitions": [],
     "facts": [
       "std.knowledge.model_assumes(LumpedTemperature, SmallGradient)",
       "std.knowledge.model_assumes(LumpedTemperature, AmbientStable)",
@@ -53,7 +51,6 @@
       "std.knowledge.inquiry.supersedes(Revised, Earlier)",
       "std.knowledge.revises_model(SpatialTemperature, LumpedTemperature)"
     ],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -61,8 +58,8 @@
         "relation": "applicable_assumption(property: std.knowledge.Property, phenomenon: std.knowledge.Phenomenon)"
       }
     ],
-    "types": [],
-    "unchecked": []
+    "rules": [],
+    "types": []
   },
   "module": "ontology.knowledge.science",
   "path": "ontology/knowledge/science.len",
