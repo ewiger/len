@@ -7,7 +7,10 @@ use clap::{Parser, Subcommand};
 use len_core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
 use len_elaborator::check_file;
 
+mod apply;
 mod modules;
+mod plan;
+mod project;
 
 use modules::{module_path, FileLoader};
 use serde_json::{json, Map, Value};
@@ -15,6 +18,7 @@ use serde_json::{json, Map, Value};
 /// Exit statuses (LEN-0014).
 const FOUND_ERRORS: u8 = 1;
 const USAGE: u8 = 2;
+const LOCKED: u8 = 3;
 const INTERNAL: u8 = 4;
 
 #[derive(Parser)]
@@ -44,15 +48,22 @@ enum Command {
     Render { cards: Vec<PathBuf> },
     /// Format LEN source in place.
     Fmt { paths: Vec<PathBuf> },
-    /// List the runs and the writes an apply would perform.
+    /// List the runs and the writes an apply would perform. Runs nothing.
     Plan {
+        /// The sources to plan for; the whole project when none is given.
+        paths: Vec<PathBuf>,
         #[arg(long)]
         target: Option<String>,
     },
-    /// Run the backends, then write the resources.
+    /// Run the backends, keep the artifacts, then write the records.
     Apply {
+        /// The sources to apply; the whole project when none is given.
+        paths: Vec<PathBuf>,
         #[arg(long)]
         target: Option<String>,
+        /// Answer yes to the confirmation.
+        #[arg(long)]
+        yes: bool,
     },
     /// Take an existing card or region under LEN's ownership.
     Import {
@@ -111,8 +122,37 @@ fn main() -> ExitCode {
             );
             ExitCode::from(USAGE)
         }
+        Command::Plan { paths, target } => plan::run(paths, target.as_deref(), json),
+        Command::Apply { paths, target, yes } => apply::run(paths, target.as_deref(), *yes, json),
+        Command::Init => run_init(json),
         other => {
             eprintln!("len {}: not implemented yet", other.name());
+            ExitCode::from(INTERNAL)
+        }
+    }
+}
+
+/// `len init`: makes the working directory a project.
+fn run_init(json: bool) -> ExitCode {
+    let done = std::env::current_dir().and_then(|dir| len_state::init(&dir));
+    match done {
+        Ok(done) if json => {
+            plan::print_json(
+                &json!({ "command": "init", "status": "ok", "exit": 0, "done": done }),
+            );
+            ExitCode::SUCCESS
+        }
+        Ok(done) => {
+            for line in &done {
+                println!("{line}");
+            }
+            if done.is_empty() {
+                println!("nothing to do: this is already a project");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("len init: {error}");
             ExitCode::from(INTERNAL)
         }
     }

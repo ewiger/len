@@ -50,13 +50,19 @@ pub fn module_root(file: &Path) -> Option<PathBuf> {
 /// home directory is neither: its `.len/` and `.hmd/` hold the configuration
 /// of the user, not of a project.
 pub fn root_above(dir: &Path) -> Option<PathBuf> {
+    marked_above(dir, &[".len", ".hmd"])
+}
+
+/// The nearest directory at or above `dir`, the home directory excepted,
+/// that holds one of the marker directories.
+pub fn marked_above(dir: &Path, markers: &[&str]) -> Option<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .map(|home| home.canonicalize().unwrap_or(home));
     dir.ancestors()
         .filter(|dir| home.as_deref() != Some(*dir))
-        .find(|dir| [".len", ".hmd"].iter().any(|m| dir.join(m).is_dir()))
+        .find(|dir| markers.iter().any(|m| dir.join(m).is_dir()))
         .map(Path::to_path_buf)
 }
 
