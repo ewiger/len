@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use len_state::ArtifactStore;
 
-use crate::modules::marked_above;
+use crate::modules::Roots;
 
 /// A knowledge base `len apply` may write.
 #[derive(Clone, Debug)]
@@ -54,7 +54,7 @@ impl Project {
     /// The project at or above `from`.
     pub fn find(from: &Path) -> Result<Project, String> {
         let from = from.canonicalize().unwrap_or_else(|_| from.to_path_buf());
-        let dir = marked_above(&from, &[".len"]).ok_or_else(|| {
+        let dir = Roots::above(&from).project.ok_or_else(|| {
             "no project here: no `.len/` at or above this directory; run `len init`".to_string()
         })?;
         let config = dir.join(".len").join("config.toml");

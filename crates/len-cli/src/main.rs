@@ -8,6 +8,7 @@ use len_core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
 use len_elaborator::check_file;
 
 mod apply;
+mod context;
 mod modules;
 mod plan;
 mod project;
@@ -34,6 +35,9 @@ struct Cli {
     /// Print one JSON document for the command, and nothing else.
     #[arg(long, global = true, value_name = "FORMAT", value_parser = ["json"])]
     envelope: Option<String>,
+    /// A module root for this run, beside the project's own. May be repeated.
+    #[arg(long, global = true, value_name = "DIR")]
+    modules: Vec<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -96,7 +100,7 @@ fn main() -> ExitCode {
     // `len FILE` is `len check FILE`, so the most common action is shortest.
     let mut args: Vec<String> = std::env::args().collect();
     let first = (1..args.len())
-        .find(|&i| !args[i].starts_with('-') && (i == 1 || args[i - 1] != "--envelope"));
+        .find(|&i| !args[i].starts_with('-') && (i == 1 || !takes_a_value(&args[i - 1])));
     if let Some(index) = first {
         let word = &args[index];
         if Path::new(word).exists() && !is_command(word) {
@@ -110,8 +114,10 @@ fn main() -> ExitCode {
         Level::Formal
     };
     let json = cli.envelope.is_some();
+    modules::set_command_line_roots(&cli.modules);
     match &cli.command {
         Command::Check { paths } => run_check(paths, level, json),
+        Command::Context => context::run(level, json),
         // These exist only to do what an ontology-only run forbids.
         Command::Plan { .. } | Command::Apply { .. } | Command::Import { .. }
             if level == Level::OntologyOnly =>
@@ -156,6 +162,11 @@ fn run_init(json: bool) -> ExitCode {
             ExitCode::from(INTERNAL)
         }
     }
+}
+
+/// Whether the word after this option is its value and not a command.
+fn takes_a_value(option: &str) -> bool {
+    ["--envelope", "--modules"].contains(&option)
 }
 
 fn is_command(word: &str) -> bool {
@@ -238,6 +249,10 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
             }
         };
         let loader = FileLoader::beside(file);
+        if let Some(problem) = loader.roots.problems.first() {
+            eprintln!("len check: {problem}");
+            return ExitCode::from(USAGE);
+        }
         let checked = check_file(&source, &module_path(file), level, &loader);
         let errors = checked
             .diagnostics

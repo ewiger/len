@@ -18,6 +18,8 @@ fn examples() -> PathBuf {
 fn check(dir: &Path, file: &str, flags: &[&str]) -> Value {
     let output = Command::new(env!("CARGO_BIN_EXE_len"))
         .current_dir(dir)
+        // The corpus is checked under the project's own module roots.
+        .env_remove("LEN_PATH")
         .args(["check", "--envelope", "json"])
         .args(flags)
         .arg(file)
