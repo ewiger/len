@@ -1,0 +1,17 @@
+// A module under a configured root imports one under the project root
+// (LEN-0016): the roots are places to look, and a module name is the same
+// from wherever it is imported.
+
+module family.parents
+
+from modules import Person
+
+// This module's own constants. They are not the `Alice` and `Bob` of
+// `modules`: a declaration is the one its module makes.
+const Alice, Bob: Person
+
+rel parent(x: Person, y: Person) {
+    form english: x is_parent_of y
+}
+
+fact parent(Alice, Bob)

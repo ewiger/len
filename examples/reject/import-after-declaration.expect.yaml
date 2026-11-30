@@ -1,0 +1,6 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-007
+      line: 7
+      column: 1

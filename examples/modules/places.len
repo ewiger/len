@@ -1,0 +1,17 @@
+// `import` binds the last segment of the module's path (LEN-0016): after
+// `import modules`, a declaration of that module is written `modules.name`,
+// in a type as well as in an atom.
+
+module modules.places
+
+import modules
+
+type Place
+
+const Geneva, Meyrin, Atlantis, Lemuria: Place
+
+rel located(organization: modules.Organization, place: Place) {
+    form english: organization is_in place
+}
+
+fact located(modules.CERN, Meyrin)

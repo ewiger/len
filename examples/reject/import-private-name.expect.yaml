@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-002
+      line: 7
+      column: 32
+      name: invited
+      module: modules.membership

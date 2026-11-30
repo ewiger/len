@@ -1,0 +1,9 @@
+// A public declaration does not mention a private type in its signature: an
+// importer of `knows` would hold a relation over a type it cannot name
+// (LEN-0016).
+
+module reject.private_type_in_public_relation
+
+private type Person
+
+rel knows(x: Person, y: Person)

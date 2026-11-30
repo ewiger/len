@@ -1,0 +1,9 @@
+// `import` binds the module's name, not the names the module declares. A bare
+// `Person` is an error that names both spellings: `membership.Person`, or
+// `from ontology.membership import Person` (LEN-0016).
+
+module reject.import_bare_name
+
+import ontology.membership
+
+const Dan: Person

@@ -1,0 +1,6 @@
+// The same module name as `reject/roots/one/twice.len`, under another module
+// root (LEN-0016).
+
+module twice
+
+type Place

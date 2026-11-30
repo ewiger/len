@@ -1,0 +1,8 @@
+// A module found under two roots. `examples/.len/config.toml` names this
+// folder and `reject/roots/two` as module roots, and both hold `twice.len`.
+// A root is a place to look and not a priority, so neither file wins
+// (LEN-0016).
+
+module twice
+
+type Person

@@ -1,0 +1,6 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-SPEC-001
+      line: 11
+      column: 1

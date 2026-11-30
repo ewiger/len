@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-VIS-002
+      line: 12
+      column: 5
+      claim: Acquainted
+      relation: knows

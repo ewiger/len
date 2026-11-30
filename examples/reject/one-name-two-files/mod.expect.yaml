@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-MODULE-004
+      line: 5
+      column: 8
+      module: reject.one_name_two_files
+      files: reject/one-name-two-files.len, reject/one-name-two-files/mod.len

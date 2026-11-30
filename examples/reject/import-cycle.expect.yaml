@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-003
+      line: 7
+      column: 1
+      module: reject.import_cycle_back
+      cycle: reject.import_cycle -> reject.import_cycle_back -> reject.import_cycle

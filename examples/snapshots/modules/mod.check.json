@@ -1,0 +1,26 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Alice": "Person",
+      "Bob": "Person",
+      "CERN": "Organization",
+      "Carol": "Person"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [],
+    "formals": [],
+    "goals": [],
+    "relations": [],
+    "types": [
+      "Person",
+      "Organization"
+    ],
+    "unchecked": []
+  },
+  "module": "modules",
+  "path": "modules/mod.len",
+  "status": "ok"
+}

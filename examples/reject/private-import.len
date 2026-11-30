@@ -1,0 +1,6 @@
+// `private` does not mark an import: an import is already private to the
+// module that writes it (LEN-0016).
+
+module reject.private_import
+
+private import ontology.membership

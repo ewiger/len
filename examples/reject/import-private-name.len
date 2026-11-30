@@ -1,0 +1,7 @@
+// A private declaration is reached by no importer. `modules.membership`
+// declares `invited` as `private`, so for an importer it declares no such
+// name (LEN-0016).
+
+module reject.import_private_name
+
+from modules.membership import invited

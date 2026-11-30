@@ -1,0 +1,39 @@
+// Every import statement, and how a name resolves (LEN-0016).
+
+module modules.inquiry
+
+// `import … as` binds the alias, and not `modules`.
+import modules as base
+
+// `import` binds the last segment: `membership` and `places`.
+import modules.membership
+import modules.places
+
+// `from … import *` binds every public name, and `except` leaves names out.
+// `Geneva`, `Meyrin`, `Place` and `located` are bound; `Atlantis` and
+// `Lemuria` are not.
+from modules.places import * except (Atlantis, Lemuria)
+
+// `from … import … as` binds the alias. The relation keeps its identity:
+// `parent_of` is `family.parents.parent` under another name.
+from family.parents import parent as parent_of, Alice as Mother, Bob as Son
+
+// This module's own declaration wins over the `located` that `*` binds. The
+// imported one stays reachable through its module, as `places.located`.
+rel located(person: base.Person, place: Place)
+
+fact membership.member(base.Alice, base.CERN)
+
+// A form has no qualified spelling, so `import` reaches every public form of
+// the module's relations.
+fact base.Bob belongs_to base.CERN
+
+// The own `located` takes a person; the imported one takes an organization.
+fact located(base.Alice, Geneva)
+fact places.located(base.CERN, Geneva)
+
+fact parent_of(Mother, Son)
+
+claim BobIsMember {
+    membership.member(base.Bob, base.CERN)
+}

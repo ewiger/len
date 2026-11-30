@@ -1,0 +1,30 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {},
+    "contexts": [],
+    "definitions": [],
+    "facts": [],
+    "formals": [],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "english": "person belongs_to organization",
+          "short": "person in organization"
+        },
+        "relation": "member(person: modules.Person, organization: modules.Organization)"
+      },
+      {
+        "forms": {},
+        "relation": "invited(person: modules.Person, organization: modules.Organization)"
+      }
+    ],
+    "types": [],
+    "unchecked": []
+  },
+  "module": "modules.membership",
+  "path": "modules/membership.len",
+  "status": "ok"
+}

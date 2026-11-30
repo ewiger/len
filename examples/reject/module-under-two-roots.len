@@ -1,0 +1,7 @@
+// An import of a module that two roots hold. Both `reject/roots/one` and
+// `reject/roots/two` are module roots and hold `twice.len`; the import is the
+// error here, and each of the two files reports it too (LEN-0016).
+
+module reject.module_under_two_roots
+
+import twice

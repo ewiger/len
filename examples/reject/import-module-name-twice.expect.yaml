@@ -1,0 +1,9 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-005
+      line: 8
+      column: 1
+      name: membership
+      module: modules.membership
+      bound: ontology.membership

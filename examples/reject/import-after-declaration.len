@@ -1,0 +1,7 @@
+// Imports come first, before every declaration of the module (LEN-0016).
+
+module reject.import_after_declaration
+
+type Place
+
+from ontology.membership import Person

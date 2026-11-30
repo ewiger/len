@@ -1,0 +1,16 @@
+// `mod.len` is the module named by its folder (LEN-0016): this file is
+// `modules`, and the files beside it are its children, `modules.membership`,
+// `modules.places` and `modules.inquiry`. The names form a tree, and the tree
+// is not a dependency: a child sees nothing of this module until it imports
+// it.
+
+module modules
+
+type Person
+type Organization
+
+const Alice, Bob: Person
+const CERN: Organization
+
+// A private declaration is reached by no importer, qualified or not.
+private const Carol: Person

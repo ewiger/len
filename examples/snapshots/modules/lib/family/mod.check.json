@@ -1,0 +1,28 @@
+{
+  "diagnostics": [
+    {
+      "column": 1,
+      "line": 12,
+      "module": "family.parents",
+      "rule": "LEN-IMPORT-008",
+      "severity": "warning"
+    }
+  ],
+  "elaborated": {
+    "claims": {
+      "AliceIsAParent": "family.parents.parent(family.parents.Alice, family.parents.Bob)"
+    },
+    "constants": {},
+    "contexts": [],
+    "definitions": [],
+    "facts": [],
+    "formals": [],
+    "goals": [],
+    "relations": [],
+    "types": [],
+    "unchecked": []
+  },
+  "module": "family",
+  "path": "modules/lib/family/mod.len",
+  "status": "ok"
+}

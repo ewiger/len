@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-006
+      line: 10
+      column: 13
+      name: Alice
+      candidates: modules.Alice, ontology.membership.Alice

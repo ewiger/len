@@ -1,0 +1,16 @@
+// A module under a configured root (LEN-0016). `examples/.len/config.toml`
+// names `modules/lib` under `[modules] roots`, so this file is `family`, not
+// `modules.lib.family`: a file is named under the innermost root that holds
+// it.
+//
+// A parent that imports its child gets a warning. A child may import its
+// parent; the other direction usually means the parent holds what belongs in
+// the child.
+
+module family
+
+import family.parents
+
+claim AliceIsAParent {
+    parents.parent(parents.Alice, parents.Bob)
+}

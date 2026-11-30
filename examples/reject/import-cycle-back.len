@@ -1,0 +1,6 @@
+// The other half of the cycle that `import-cycle.len` opens. Checked on its
+// own, this file reports the same cycle at its own import (LEN-0016).
+
+module reject.import_cycle_back
+
+import reject.import_cycle

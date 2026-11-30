@@ -1,0 +1,9 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-004
+      line: 9
+      column: 12
+      name: Person
+      module: ontology.membership
+      qualified: membership.Person

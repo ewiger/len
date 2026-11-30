@@ -1,0 +1,30 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Alice": "modules.Person",
+      "Bob": "modules.Person"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [
+      "parent(Alice, Bob)"
+    ],
+    "formals": [],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "english": "x is_parent_of y"
+        },
+        "relation": "parent(x: modules.Person, y: modules.Person)"
+      }
+    ],
+    "types": [],
+    "unchecked": []
+  },
+  "module": "family.parents",
+  "path": "modules/lib/family/parents.len",
+  "status": "ok"
+}

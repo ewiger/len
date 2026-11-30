@@ -1,0 +1,7 @@
+// Imports form no cycle. This module imports `reject.import_cycle_back`,
+// which imports this one. The import that closes the cycle is the error, and
+// the diagnostic names every module in it (LEN-0016).
+
+module reject.import_cycle
+
+import reject.import_cycle_back

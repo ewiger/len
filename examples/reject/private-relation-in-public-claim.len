@@ -1,0 +1,13 @@
+// A public claim does not have a private relation as its atom: an importer
+// would hold a claim it cannot write out (LEN-0016).
+
+module reject.private_relation_in_public_claim
+
+type Person
+const Alice, Bob: Person
+
+private rel knows(x: Person, y: Person)
+
+claim Acquainted {
+    knows(Alice, Bob)
+}

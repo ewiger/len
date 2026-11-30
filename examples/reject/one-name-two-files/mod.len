@@ -1,0 +1,7 @@
+// `mod.len` is the module named by its folder, and so is the file
+// `one-name-two-files.len` beside that folder. One name, two files
+// (LEN-0016).
+
+module reject.one_name_two_files
+
+type Person

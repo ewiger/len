@@ -1,0 +1,11 @@
+// LEN-0016 leaves open whether a fact may be private: a fact has no name an
+// importer could be kept from. Until that is decided, `private` before `fact`
+// is reported, and not dropped without a word.
+
+module reject.private_fact
+
+type Person
+const Alice, Bob: Person
+rel knows(x: Person, y: Person)
+
+private fact knows(Alice, Bob)

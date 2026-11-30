@@ -1,0 +1,8 @@
+// A public constant is not of a private type: an importer would hold a
+// constant whose type it cannot name (LEN-0016).
+
+module reject.private_type_of_public_constant
+
+private type Person
+
+const Alice: Person

@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-VIS-001
+      line: 8
+      column: 14
+      name: Alice
+      type: Person

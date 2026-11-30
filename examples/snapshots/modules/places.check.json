@@ -1,0 +1,34 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Atlantis": "Place",
+      "Geneva": "Place",
+      "Lemuria": "Place",
+      "Meyrin": "Place"
+    },
+    "contexts": [],
+    "definitions": [],
+    "facts": [
+      "located(modules.CERN, Meyrin)"
+    ],
+    "formals": [],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "english": "organization is_in place"
+        },
+        "relation": "located(organization: modules.Organization, place: Place)"
+      }
+    ],
+    "types": [
+      "Place"
+    ],
+    "unchecked": []
+  },
+  "module": "modules.places",
+  "path": "modules/places.len",
+  "status": "ok"
+}

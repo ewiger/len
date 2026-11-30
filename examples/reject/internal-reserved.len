@@ -1,0 +1,6 @@
+// `internal` is reserved for visibility across one package, as it is in HQL.
+// It marks nothing yet (LEN-0016).
+
+module reject.internal_reserved
+
+internal type Person

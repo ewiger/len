@@ -1,0 +1,8 @@
+// Two imports do not bind one module name to two modules. Both of these bind
+// `membership`; the second one is the error, and `as` is the way out
+// (LEN-0016).
+
+module reject.import_module_name_twice
+
+import ontology.membership
+import modules.membership

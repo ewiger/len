@@ -1,0 +1,10 @@
+// A name two imports bind to two different declarations is ambiguous. The
+// imports are not the error: `Alice` is, where it is used, and the diagnostic
+// names both declarations (LEN-0016).
+
+module reject.import_ambiguous_name
+
+from ontology.membership import *
+from modules import Alice
+
+fact member(Alice, CERN)

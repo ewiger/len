@@ -1,0 +1,7 @@
+// `a.len` and `a/mod.len` under one root are one name. This file and
+// `one-name-two-files/mod.len` are both `reject.one_name_two_files`, and each
+// reports it (LEN-0016).
+
+module reject.one_name_two_files
+
+type Person

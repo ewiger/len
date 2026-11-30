@@ -1,2 +1,9 @@
 # Marks examples/ as a LEN project, so that module paths start here:
 # ontology/membership.len is the module `ontology.membership`.
+
+# More module roots, relative to the project root (LEN-0016). A file under one
+# of them is named from it: modules/lib/family/parents.len is the module
+# `family.parents`. The two roots under reject/ hold one module name twice,
+# which is an error.
+[modules]
+roots = ["modules/lib", "reject/roots/one", "reject/roots/two"]

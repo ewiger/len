@@ -1,0 +1,17 @@
+// A child imports its parent (LEN-0016). `from` binds the names it lists and
+// nothing else: `Person` and `Organization` are written bare here, and the
+// name `modules` is not bound.
+
+module modules.membership
+
+from modules import Person, Organization
+
+// The relation is public, and so is its form `english`. The form `short` is
+// private: this module may write `Alice in CERN`, and an importer may not.
+rel member(person: Person, organization: Organization) {
+    form english: person belongs_to organization
+    private form short: person in organization
+}
+
+// What an importer cannot reach, by any spelling.
+private rel invited(person: Person, organization: Organization)
