@@ -1113,7 +1113,7 @@ fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token>>)> {
             t.text == "."
         }
     });
-    if !dotted || head.len() % 2 == 0 {
+    if !dotted || head.len().is_multiple_of(2) {
         return None;
     }
     let name = head.iter().map(|t| t.text.as_str()).collect::<String>();

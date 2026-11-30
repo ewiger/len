@@ -7,10 +7,11 @@
 site_name: LEN
 site_description: LEN is a declarative language for reasoning about knowledge. Model a domain as types, relations and facts, state what you claim, and say what each claim means. LEN works out what has to be proved, tested or judged, and keeps every result with what it rested on.
 
-# Served by GitHub Pages; see `.github/workflows/pages.yml`. The build emits
+# Served by GitHub Pages at the custom domain len-lang.org (set in the
+# repository Pages settings; see `.github/workflows/pages.yml`). The build emits
 # relative links and does not need this, but canonical URLs and `sitemap.xml`
 # are wrong without it.
-site_url: https://ewiger.github.io/len/
+site_url: https://len-lang.org/
 
 repo_url: https://github.com/ewiger/len
 repo_name: ewiger/len

@@ -1,21 +1,91 @@
-name: ci
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  # Weekly, so a new compiler in HQL is noticed while LEN is quiet.
+  schedule:
+    - cron: "0 6 * * 1"
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # Line tables keep file and line in a backtrace at a fraction of the size
+  # of full debug info.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  test:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  # LEN is built with the compiler HQL is built with. A tag is released only
+  # from a commit this workflow passed, so a LEN that has fallen behind HQL
+  # is not released.
+  toolchain:
+    name: Same compiler as HQL
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: Compare rust-toolchain.toml with HQL's
+        run: |
+          channel() { grep -m1 '^channel' "$1" | cut -d'"' -f2; }
+          curl -fsS https://raw.githubusercontent.com/ewiger/hql/main/rust-toolchain.toml -o hql-toolchain.toml
+          len=$(channel rust-toolchain.toml)
+          hql=$(channel hql-toolchain.toml)
+          floor=$(grep -m1 '^rust-version' Cargo.toml | cut -d'"' -f2)
+          echo "LEN $len, HQL $hql, rust-version $floor"
+          if [ "$len" != "$hql" ]; then
+            echo "LEN pins Rust $len and HQL pins Rust $hql: set channel in rust-toolchain.toml, and rust-version in Cargo.toml, to $hql" >&2
+            exit 1
+          fi
+          if [ "$floor" != "$len" ]; then
+            echo "rust-version $floor in Cargo.toml differs from the pinned $len" >&2
+            exit 1
+          fi
+
+  lint:
+    name: Format and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    # One shell on every runner: the steps below are written for it.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Git for Windows checks text out with CRLF by default. The examples and
+      # the expected outputs are compared byte for byte, so they stay LF.
+      - name: Keep LF line endings
+        if: ${{ runner.os == 'Windows' }}
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --workspace
+      - run: cargo test --locked --workspace --no-fail-fast
+
+  # What `cargo publish` uploads is built from the packaged `.crate` files,
+  # not from the tree. A pull request learns here that a crate would not
+  # build once packaged, before a release tag finds it.
+  package:
+    name: Package the crates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo package --locked --workspace

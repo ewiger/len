@@ -3,10 +3,20 @@ resolver = "2"
 members = ["crates/len-syntax", "crates/len-core", "crates/len-elaborator", "crates/len-horn", "crates/len-state", "crates/len-sync", "crates/len-cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.98.1"
 license = "MIT"
+repository = "https://github.com/ewiger/len"
+homepage = "https://github.com/ewiger/len"
+
+[workspace.dependencies]
+len-syntax = { version = "0.1.1", path = "crates/len-syntax" }
+len-core = { version = "0.1.1", path = "crates/len-core" }
+len-elaborator = { version = "0.1.1", path = "crates/len-elaborator" }
+len-horn = { version = "0.1.1", path = "crates/len-horn" }
+len-state = { version = "0.1.1", path = "crates/len-state" }
+len-sync = { version = "0.1.1", path = "crates/len-sync" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

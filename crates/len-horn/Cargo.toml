@@ -4,9 +4,12 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Horn-clause evaluator with least-fixed-point semantics for the LEN language"
 
 [lints]
 workspace = true
 
 [dependencies]
-len-core = { path = "../len-core" }
+len-core.workspace = true
