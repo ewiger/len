@@ -1,0 +1,184 @@
+# Modules
+
+This card describes the language as built. The programs are the
+[module examples](https://github.com/ewiger/len/tree/main/examples/modules)
+of the repository, and the diagnostics are what `len check` printed.
+
+An ontology that is any use is shared. The people of a club are the people
+of a family tree and of an address book, and each of those is written by
+someone else, later. Modules are how one vocabulary is declared once and
+used from many files.
+
+The design will look familiar from Rust and Python, and it is the module
+system of [HQL](https://hql-lang.org/), LEN's sibling. A reader who knows
+either can skim the code and read only the tables.
+
+## A file is a module
+
+A file states its module, and the name is the one its path gives, counted
+from the project root. The file `modules/places.len` is the module
+`modules.places`. A folder's own module lives in `mod.len`, as it does in
+Rust:
+
+```len
+// modules/mod.len
+module modules
+
+type Person
+type Organization
+
+const Alice, Bob: Person
+const CERN: Organization
+
+// A private declaration is reached by no importer, qualified or not.
+private const Carol: Person
+```
+
+A file that was moved or copied is caught at its first line:
+
+```text
+reject/module-wrong-name.len:4:8: error[LEN-MODULE-002]: this file states the module `reject.another_name`, and its path gives `reject.module_wrong_name`
+```
+
+The names form a tree, and the tree is not a dependency. `modules.places`
+sees nothing of `modules` until it imports it.
+
+## Import
+
+`import` binds the module, under its last segment, and its declarations are
+written through that name:
+
+```len
+// modules/places.len
+module modules.places
+
+import modules
+
+type Place
+
+const Geneva, Meyrin, Atlantis, Lemuria: Place
+
+rel located(organization: modules.Organization, place: Place) {
+    form english: organization is_in place
+}
+
+fact located(modules.CERN, Meyrin)
+```
+
+`from` binds the names it lists, bare, and nothing else:
+
+```len
+// modules/membership.len
+module modules.membership
+
+from modules import Person, Organization
+
+rel member(person: Person, organization: Organization) {
+    form english: person belongs_to organization
+    private form short: person in organization
+}
+
+private rel invited(person: Person, organization: Organization)
+```
+
+The spellings, side by side:
+
+| Statement | Binds | Python says |
+| --- | --- | --- |
+| `import modules.places` | `places`, so `places.Geneva` | `import modules.places as places` |
+| `import modules as base` | `base`, so `base.Person` | `import modules as base` |
+| `from modules import Person, Organization` | `Person` and `Organization` | the same |
+| `from modules.places import * except (Atlantis, Lemuria)` | every public name but those two | `from … import *`, with no way to leave one out |
+| `from family.parents import parent as parent_of` | `parent_of`, which is still `family.parents.parent` | the same |
+
+An imported name keeps its identity. `parent_of` is not a copy of `parent`:
+a fact written with either is a fact of the one relation.
+
+A bare name that was only imported qualified is an error, and the diagnostic
+gives both ways out:
+
+```text
+reject/import-bare-name.len:9:12: error[LEN-IMPORT-004]: `Person` is declared in the module `ontology.membership`, which is imported qualified: write `membership.Person`, or `from ontology.membership import Person`
+```
+
+## Forms travel with their relation
+
+A form has no qualified spelling, since `base.Bob membership.belongs_to
+base.CERN` would defeat its purpose. So importing a module brings every
+public form of its relations:
+
+```len
+// modules/inquiry.len
+module modules.inquiry
+
+import modules as base
+import modules.membership
+
+fact membership.member(base.Alice, base.CERN)
+fact base.Bob belongs_to base.CERN
+```
+
+The private form `short` stays at home. `modules.membership` may write
+`Alice in CERN`, and an importer may not.
+
+## Private
+
+Declarations are public unless marked `private`, which is the opposite
+default from Rust and the same as Python. A private declaration does not
+exist for an importer:
+
+```text
+reject/import-private-name.len:7:32: error[LEN-IMPORT-002]: the module `modules.membership` declares no public `invited`
+```
+
+And a public declaration may not lean on a private one, because an importer
+would hold a relation over a type it cannot name:
+
+```text
+reject/private-type-in-public-relation.len:9:14: error[LEN-VIS-001]: the public relation `knows` mentions the private type `Person`, which an importer cannot name: mark `knows` `private`, or make the type public
+```
+
+## No cycles
+
+Imports form no cycle, and the import that closes one is the error:
+
+```text
+reject/import-cycle.len:7:1: error[LEN-IMPORT-003]: this import closes a cycle: `reject.import_cycle` imports `reject.import_cycle_back` imports `reject.import_cycle`
+```
+
+A child may import its parent. A parent that imports its child gets a
+warning, because it usually holds something that belongs in the child:
+
+```text
+modules/lib/family/mod.len:12:1: warning[LEN-IMPORT-008]: `family` imports its child `family.parents`: a child may import its parent, and a parent that needs its child usually holds what belongs in the child
+```
+
+## Roots, and the library
+
+A project may name more places to look, in `.len/config.toml`:
+
+```toml
+[modules]
+roots = ["modules/lib"]
+```
+
+A file under a root is named from it, so `modules/lib/family/parents.len` is
+the module `family.parents`. That is how a shared ontology is vendored: it
+keeps the name its authors gave it.
+
+One root needs no configuration. The standard library is bundled with `len`,
+under the reserved name `std`:
+
+```len
+import std.knowledge as k
+import std.resolution as r
+```
+
+Those two lines open most L1 programs. Neither module is special to the
+compiler. Both are LEN source, checked like any other, and the next cards
+use them: `std.resolution` in
+[[goals-and-resolvers|Goals and resolvers]], and `std.knowledge` throughout
+[[/book/03-advanced-reasoning/index|Advanced reasoning]].
+
+Next: [[rules-and-queries|rules]], which derive new statements from facts,
+and the queries that ask for them.

@@ -1,0 +1,27 @@
+module std.knowledge.truth
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+type TruthDomain
+type TruthValue
+type TruthMapping
+
+rel belongs(value: TruthValue, domain: TruthDomain)
+rel truth_domain(ctx: k.Context, domain: TruthDomain)
+rel designated(value: TruthValue, domain: TruthDomain)
+// Operations and orderings are optional relations, not a universal algebra.
+rel negation(domain: TruthDomain, input: TruthValue, output: TruthValue)
+rel conjunction(domain: TruthDomain, a: TruthValue, b: TruthValue, result: TruthValue)
+rel truth_leq(domain: TruthDomain, a: TruthValue, b: TruthValue)
+rel information_leq(domain: TruthDomain, a: TruthValue, b: TruthValue)
+rel evaluates_to(i: k.Interpretation, value: TruthValue, ctx: k.Context)
+rel reports_value(j: q.Judgment, value: TruthValue)
+
+rel mapping_source(m: TruthMapping, ctx: k.Context)
+rel mapping_target(m: TruthMapping, ctx: k.Context)
+rel mapping_fragment(m: TruthMapping, fragment: k.Theory)
+rel maps_truth(m: TruthMapping, source: TruthValue, target: TruthValue)
+rel preserves_truth(m: TruthMapping, assumption: ClaimRef)
+rel preserves_falsity(m: TruthMapping, assumption: ClaimRef)
+rel preserves_entailment(m: TruthMapping, assumption: ClaimRef)
+rel preserves_information(m: TruthMapping, assumption: ClaimRef)

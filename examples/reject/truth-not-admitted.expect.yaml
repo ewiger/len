@@ -1,9 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-CONTEXT-002
-      line: 14
-      column: 12
-      context: Genealogy
-      logic: fol
-      truth: four_valued

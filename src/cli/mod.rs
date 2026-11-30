@@ -2,6 +2,7 @@
 
 pub mod apply;
 pub mod context;
+pub mod extensions;
 pub mod modules;
 pub mod plan;
 pub mod project;

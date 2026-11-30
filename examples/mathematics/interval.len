@@ -1,0 +1,38 @@
+/// Intervals of numbers and the relations between them. This module is
+/// vocabulary only: it says nothing about how intervals are implemented.
+/// The `intervals` extension implements it in Lean.
+module mathematics.interval
+
+type Number
+type Interval
+
+fn lower(i: Interval) -> Number
+fn upper(i: Interval) -> Number
+
+/// A point lies within the interval, bounds included.
+rel contains(i: Interval, x: Number)
+/// Every point of `a` lies within `b`.
+rel subset(a: Interval, b: Interval)
+rel less_equal(a: Number, b: Number)
+
+/// Membership is preserved by inclusion.
+claim SubsetPreservesMembership {
+    forall a, b: Interval, x: Number {
+        subset(a, b) and contains(a, x)
+            implies contains(b, x)
+    }
+}
+
+/// Any two intervals share a point. This is false of real intervals.
+claim OverlappingIntervals {
+    forall a, b: Interval {
+        exists x: Number { contains(a, x) and contains(b, x) }
+    }
+}
+
+/// The bounds of a nonempty interval are ordered.
+claim BoundsOrdered {
+    forall i: Interval, x: Number {
+        contains(i, x) implies less_equal(lower(i), upper(i))
+    }
+}

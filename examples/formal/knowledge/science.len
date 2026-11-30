@@ -1,0 +1,43 @@
+module formal.knowledge.science
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+const Cooling: k.Phenomenon
+const LumpedTemperature, SpatialTemperature: k.Model
+const DifferentialEquation, FiniteDifference: k.Representation
+const Simulation: k.Artifact
+const DiscretizationSpec: k.Specification
+const Laboratory, Numerical, ModelReview: k.Context
+const LowGradient, ConstantAmbient: k.Property
+const SimulationError: k.Question
+const ThermometerA, ThermometerB: q.Evidence
+const CampaignA, CampaignB: q.Provenance
+const CalibrationMethod: k.Method
+const Earlier, Revised: q.Judgment
+const Supported, Contested: q.Status
+rel applicable_assumption(property: k.Property, phenomenon: k.Phenomenon)
+
+claim SmallGradient { applicable_assumption(LowGradient, Cooling) }
+claim AmbientStable { applicable_assumption(ConstantAmbient, Cooling) }
+claim ModelAdequate { k.models(LumpedTemperature, Cooling, Laboratory) }
+claim SimulationVerified { k.conforms(Simulation, DiscretizationSpec, Numerical) }
+claim ExplainsCooling { k.explains(DifferentialEquation, Cooling, ModelReview) }
+claim ErrorUnderstood { k.answers(FiniteDifference, SimulationError, Numerical) }
+fact k.model_assumes(LumpedTemperature, SmallGradient)
+fact k.model_assumes(LumpedTemperature, AmbientStable)
+fact k.represents_model(DifferentialEquation, LumpedTemperature)
+fact k.represents_model(FiniteDifference, LumpedTemperature)
+fact q.evidence_origin(ThermometerA, CampaignA)
+fact q.evidence_origin(ThermometerB, CampaignB)
+// Authored assessments from different observation campaigns, not raw truth.
+fact q.supports(ThermometerA, ModelAdequate, Laboratory)
+fact q.opposes(ThermometerB, ModelAdequate, Laboratory)
+fact q.concerns(Earlier, ModelAdequate)
+fact q.justified_by(Earlier, ThermometerA)
+fact q.has_status(Earlier, Supported)
+fact q.concerns(Revised, ModelAdequate)
+fact q.justified_by(Revised, ThermometerB)
+fact q.has_status(Revised, Contested)
+fact q.supersedes(Revised, Earlier)
+fact k.revises_model(SpatialTemperature, LumpedTemperature)
+// SimulationVerified neither entails ModelAdequate nor ExplainsCooling.

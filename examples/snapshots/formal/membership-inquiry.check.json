@@ -1,117 +1,112 @@
 {
   "diagnostics": [],
   "elaborated": {
-    "claims": {},
-    "constants": {},
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "belnap",
-        "name": "MembershipReview",
-        "semantics": null,
-        "truth": "four_valued",
-        "use": [
-          "Person",
-          "Organization",
-          "member",
-          "terminated_membership"
-        ]
-      }
-    ],
-    "definitions": [],
+    "claims": {
+      "Membership": "ontology.membership.member(ontology.membership.Bob, ontology.membership.CERN)",
+      "RegisterRelevant": "supports(Register, Membership)",
+      "TerminationRelevant": "challenges(Termination, Membership)"
+    },
+    "constants": {
+      "MembershipReview": "std.knowledge.Context",
+      "Register": "Observation",
+      "RegisterFile": "std.knowledge.Resource",
+      "Termination": "Observation",
+      "TerminationFile": "std.knowledge.Resource"
+    },
     "facts": [],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 36,
-          "text": "member(Bob, CERN) and not terminated_membership(Bob, CERN)"
-        },
-        "claim": "Membership",
-        "context": "MembershipReview"
-      }
-    ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
+        "claim": null,
         "name": "MembershipSettled",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {
-              "for": [
-                "Membership"
-              ]
-            },
-            "constraints": [
-              {
-                "key": "using",
-                "value": "Register"
-              },
-              {
-                "key": "reason",
-                "value": "\"Bob appears in the personnel register.\""
-              }
-            ],
-            "context": null,
-            "label": null,
-            "target": "J1",
-            "verb": "justify"
+        "proposition": "weighed(Membership, MembershipReview)"
+      }
+    ],
+    "objects": [
+      {
+        "name": "RegisterFile",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "csv"
           },
-          {
-            "checked": true,
-            "clauses": {
-              "against": [
-                "Membership"
-              ]
-            },
-            "constraints": [
-              {
-                "key": "using",
-                "value": "Termination"
-              },
-              {
-                "key": "reason",
-                "value": "\"The termination record may contradict current membership.\""
-              }
-            ],
-            "context": null,
-            "label": null,
-            "target": "J2",
-            "verb": "justify"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [
-              {
-                "key": "using",
-                "value": "J1, J2"
-              }
-            ],
-            "context": "MembershipReview",
-            "label": null,
-            "target": "Membership",
-            "verb": "conclude"
+          "uri": {
+            "kind": "string",
+            "value": "../fixtures/register.csv"
           }
-        ],
-        "path": "MembershipSettled"
+        }
+      },
+      {
+        "name": "TerminationFile",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "text"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "../fixtures/termination.txt"
+          }
+        }
+      },
+      {
+        "name": "Register",
+        "type": "Observation",
+        "value": {
+          "source": {
+            "kind": "ref",
+            "value": "RegisterFile"
+          }
+        }
+      },
+      {
+        "name": "Termination",
+        "type": "Observation",
+        "value": {
+          "source": {
+            "kind": "ref",
+            "value": "TerminationFile"
+          }
+        }
+      },
+      {
+        "name": "MembershipReview",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Review conflicting membership evidence"
+          }
+        }
+      }
+    ],
+    "records": [
+      {
+        "fields": {
+          "source": "std.knowledge.Resource"
+        },
+        "name": "Observation"
       }
     ],
     "relations": [
       {
+        "forms": {
+          "english": "e supports c"
+        },
+        "relation": "supports(e: Observation, c: ClaimRef)"
+      },
+      {
         "forms": {},
-        "relation": "terminated_membership(person: ontology.membership.Person, organization: ontology.membership.Organization)"
+        "relation": "challenges(e: Observation, c: ClaimRef)"
+      },
+      {
+        "forms": {},
+        "relation": "weighed(c: ClaimRef, ctx: std.knowledge.Context)"
       }
     ],
-    "types": [],
-    "unchecked": [
-      "evidence",
-      "evidence"
+    "types": [
+      "Observation"
     ]
   },
   "module": "formal.membership_inquiry",

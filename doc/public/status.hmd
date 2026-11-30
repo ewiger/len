@@ -1,61 +1,45 @@
 # What works today
 
-LEN is being built, and this page says how far. It was written on 2026-11-30
-against version 0.1.0 of the source.
+This page describes LEN 0.2.0, released on 2026-11-30. Its relational
+grammar replaces the grammar of 0.1, so a program written for 0.1 needs
+rewriting.
 
-<span class="len-state len-state--built">built</span> runs in the current source.
-<span class="len-state len-state--part">in part</span> means some of it does, and the row says which.
-<span class="len-state len-state--design">design</span> is specified, or being specified, and not built.
+**L0 defines the vocabulary, states its facts and rules, and asks queries.
+L1 supplies universal mechanisms over it: forms, claims and goals.**
 
-## The stages of a claim
+| Capability | Current source |
+| --- | --- |
+| L0 declarations | Types, relations, functions, constants, asserted facts, rules, queries, typed `decl` objects and TOML object supply |
+| Standard library | Bundled LEN modules: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` |
+| Forms | Alternative notation and scoped argument binding; no implicit assertions |
+| Rules | `rule`, declared at L0 with its own identity (`RuleRef`); its body is an implication under its parameters and leading `forall`s. Declaring a rule applies it nowhere; a resolver selects it with `r.uses_rule` |
+| Queries | `query` and `?-` at L0: a conjunction of atoms, answered by `len check` from the facts and rules in scope, in an ontology-only run as well; no resolver, no record |
+| Claims | L1: a compound proposition with `not`, `and`, `or`, `implies`, `forall`, `exists` and function application, put up for judgment. `claim` and `goal` are `LEN-L0-001` in an ontology-only run |
+| Premises | Facts selected by relation with `r.premises`; rules selected with `r.uses_rule`; claims a resolver takes as premises with `r.assumes` |
+| Goals | Propositions; a claim's name stands for its proposition, so `not C` requests a refutation |
+| Resolution | Typed resolver/backend objects; explicit or relation-based routing |
+| Extensions | `extension.toml` binds declarations to native symbols; `.len/config.toml` allows them; `len extensions` shows coverage |
+| Plan and apply | Read-only planning; `horn` derivation and `lean` proof checking; artifacts and records per goal |
+| Maintenance | Input digests, cached results, stale-input detection, protection of edited/deleted records |
+| Other backends | Rust and HQL execution remain unimplemented |
+| Further formalism | Composite forms, nested binding scopes, output goals, term equality and literals remain open |
+| Knowledge feedback | Typed judgment construction, dependency scheduling and cross-goal result reuse remain open |
+| HMD integration | Cards and code cells remain unimplemented |
 
-Every claim goes through the same stages. One claim, `AliceAncestorOfCarol`,
-goes through all of them today with nothing done by hand.
+`context`, `method`, `evidence`, `formal`, `define`, `prove`, `verify` and
+`conclude` are no longer specialized grammar. A project can declare those
+words as types, relations or forms. Old specialized blocks are rejected.
+`rule` is a keyword again, with a new body: one compound proposition.
 
-| Stage | Words | State | How far |
-| --- | --- | --- | --- |
-| Stated | `type` `const` `rel` `form` `fact` `claim` `import` | <span class="len-state len-state--built">built</span> | checked by `len check` |
-| Evidenced | `evidence` | <span class="len-state len-state--design">design</span> | the block is delimited and not read |
-| Given meaning | `context` `define` `formal` `assume` | <span class="len-state len-state--part">in part</span> | parsed and name-checked; only Horn bodies are read |
-| Wanted | `goal`, `needs`, the verbs of work | <span class="len-state len-state--part">in part</span> | parsed and name-checked |
-| Planned | `len plan` | <span class="len-state len-state--part">in part</span> | for `prove`, and for `conclude` in a two-valued context: lists the runs with their backends, what cannot be run, and the writes |
-| Evaluated | `len apply`, a backend | <span class="len-state len-state--part">in part</span> | for `prove` in a `horn` context: the built-in backend runs and its artifact is kept |
-| Concluded | `justify` `conclude` | <span class="len-state len-state--part">in part</span> | `conclude` in a two-valued context is `true` on a checked proof; `justify` and the weighing of evidence have no behaviour |
-| Recorded | records, stamps | <span class="len-state len-state--part">in part</span> | one record for each claim, with its stamp, and a manifest |
-| Relied on | none | <span class="len-state len-state--design">design</span> | no word yet lets a context take a result as a premise |
-| Stale | stamps | <span class="len-state len-state--part">in part</span> | a changed input of a run lists the run again; nothing propagates to results that relied on it |
+The `horn` backend performs finite positive Horn inference. A satisfied run
+records derivability under the selected inputs; failure to derive is not
+falsity. The `lean` backend translates a proposition through an extension's
+bindings and has Lean check the extension's proof; a rejected proof is not a
+refutation, and a proof establishes the proposition under the extension's
+definitions, not their faithfulness. `apply` does not assert a truth judgment.
 
-## The words
-
-| Group | Words | State | How far |
-| --- | --- | --- | --- |
-| Ontology | `import` `from` `as` `type` `const` `rel` `form` `fact` `claim` `private` | <span class="len-state len-state--built">built</span> | checked |
-| Modules | `module` `import` `from` `as` `except` `private` | <span class="len-state len-state--built">built</span> | for `.len` files: module roots, `mod.len`, what `import` and `from` bind, ambiguity, cycles and visibility |
-| Contexts | `context` `logic` `truth` `semantics` `use` `facts` | <span class="len-state len-state--part">in part</span> | parsed and name-checked |
-| Meaning | `define` `formal` `assume` | <span class="len-state len-state--part">in part</span> | parsed and name-checked |
-| Goals | `goal` `needs` `in` `for` `against` `using` `backend` `reason` | <span class="len-state len-state--part">in part</span> | parsed and name-checked |
-| Work with behaviour | `prove`; `conclude` in a two-valued context | <span class="len-state len-state--built">built</span> | planned and applied |
-| Work with a design | `justify` `evaluate`; `conclude` that weighs evidence | <span class="len-state len-state--design">design</span> | reserved words |
-| Other work | `derive` `disprove` `verify` `validate` `observe` `accept` `reject` `retract` `challenge` `review` `revise` `resolve` and others | <span class="len-state len-state--design">design</span> | reserved words, with no syntax yet |
-| Other nouns | `evidence` `method` `model` `policy` `card` | <span class="len-state len-state--design">design</span> | delimited and not read |
-| Programs | `implement`, contexts with `code` | <span class="len-state len-state--design">design</span> | used in examples; no proposal specifies them yet |
-
-## Backends
-
-A backend is anything that can settle an obligation: a prover, a test runner,
-a person.
-
-| Backend | Settles | State |
-| --- | --- | --- |
-| `horn` | `prove` in a Horn context, by least fixed point | <span class="len-state len-state--built">built</span> |
-| First-order logic | `prove` in a `fol` context | <span class="len-state len-state--design">design</span> |
-| Lean | `prove` in a type theory | <span class="len-state len-state--design">design</span> |
-| Rust | builds a program and runs its tests as evidence | <span class="len-state len-state--design">design</span> |
-| Bend, Tauto, Haskell | later work | <span class="len-state len-state--design">design</span> |
-
-## Where the design is written
-
-The design is decided in proposals, and each proposal lists what it still has
-to settle. They are kept in the repository:
-[the proposals](https://github.com/ewiger/len/tree/main/doc/proposals) and
-[the issues in flight](https://github.com/ewiger/len/tree/main/doc/issues).
+The repository contains the
+[contract](https://github.com/ewiger/len/blob/main/doc/proposals/LEN-0017/index.hmd),
+[extension contract](https://github.com/ewiger/len/blob/main/doc/proposals/LEN-0018/index.hmd),
+[measured assessment](https://github.com/ewiger/len/blob/main/doc/notes/knowledge-ontology/relational-l1.md)
+and executable examples under `examples/formal/` and `examples/mathematics/`.

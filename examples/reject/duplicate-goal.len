@@ -1,29 +1,6 @@
-// A goal's identity is its path, so two goals held by one goal have
-// different names (LEN-0006).
-
 module reject.duplicate_goal
-
-type Person
-const Alice, Carol: Person
-rel parent(x: Person, y: Person)
-rel ancestor(x: Person, y: Person)
-claim Ancestry { ancestor(Alice, Carol) }
-
-context Genealogy {
-    logic: fol
-    use Person, parent, ancestor
-}
-
-formal Ancestry in Genealogy {
-    ancestor(Alice, Carol)
-}
-
-goal AncestrySettled {
-    goal Proved {
-        prove Ancestry in Genealogy
-    }
-
-    goal Proved {
-        disprove Ancestry in Genealogy
-    }
-}
+type T
+const A:T
+rel p(x:T)
+goal G { p(A) }
+goal G { p(A) }

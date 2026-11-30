@@ -1,12 +1,8 @@
 //! Lexer, parser and syntax tree of LEN, and the level gate (LEN-0002, LEN-0003).
 //!
-//! The parser reads the ontology level in full. Of the formal level it reads
-//! contexts, the verbs of meaning (`define`, `formal`, `assume`) and goal
-//! blocks (LEN-0005, LEN-0006). A body written in a context's object language
-//! is delimited by balanced braces and kept as source text. The other formal
-//! nouns are delimited (a line, plus a balanced brace block) and kept as
-//! opaque items. Under an ontology-only run every formal-level construct is
-//! reported instead.
+//! L0 declares the vocabulary, the facts, the rules, and the queries asked of
+//! them. Forms spell relational expressions; L1 adds claims and goals.
+//! Native implementations live in extensions, never in LEN source.
 
 use std::fmt;
 
@@ -100,8 +96,8 @@ impl Token {
     }
 }
 
-/// Splits a source into tokens. Any character is a token of some kind, because
-/// object-language bodies may use symbols the host grammar does not know.
+/// Splits a source into tokens. Any character is a token of some kind, so
+/// that an unknown symbol is reported where it stands.
 pub fn lex(source: &str) -> Vec<Token> {
     let chars: Vec<char> = source.chars().collect();
     let mut tokens = Vec::new();
@@ -162,48 +158,33 @@ pub fn lex(source: &str) -> Vec<Token> {
 
 /// Keywords of the ontology level.
 pub const ONTOLOGY_KEYWORDS: &[&str] = &[
-    "module", "import", "from", "as", "except", "type", "const", "rel", "form", "fact", "claim",
-    "private", "internal", "rule", "query",
+    "module", "import", "from", "as", "except", "type", "const", "rel", "form", "fact", "rule",
+    "query", "private", "internal", "fn", "decl",
 ];
-/// Formal-level nouns: things that exist once declared (LEN-0006).
-pub const FORMAL_NOUNS: &[&str] = &[
-    "context", "evidence", "method", "model", "policy", "goal", "card",
-];
-/// Verbs of meaning: complete when checked, written outside goal blocks.
-pub const MEANING_VERBS: &[&str] = &["define", "formal", "assume"];
-/// Verbs of work: desired, written only inside a `goal` block.
-pub const WORK_VERBS: &[&str] = &[
-    "prove",
-    "disprove",
-    "derive",
-    "verify",
-    "justify",
-    "validate",
-    "discover",
-    "explain",
-    "estimate",
-    "compare",
-    "evaluate",
-    "observe",
-    "conclude",
-    "challenge",
-    "review",
-    "revise",
-    "resolve",
-    "decide",
-    "act",
-    "accept",
-    "reject",
-    "retract",
-];
+/// Formal mechanisms; domain-specific words remain available to library forms.
+/// A claim is a proposition put up for judgment, which is formal reasoning.
+pub const FORMAL_KEYWORDS: &[&str] = &["claim", "goal"];
+/// The words of compound propositions (L1). They are expression syntax, not
+/// declarations.
+pub const CONNECTIVES: &[&str] = &["and", "or", "not", "implies", "forall", "exists"];
 
-/// Whether a word is reserved at both levels and so cannot name a declaration.
 pub fn is_reserved(word: &str) -> bool {
-    ONTOLOGY_KEYWORDS.contains(&word) || is_formal_keyword(word)
-}
-
-fn is_formal_keyword(word: &str) -> bool {
-    FORMAL_NOUNS.contains(&word) || MEANING_VERBS.contains(&word) || WORK_VERBS.contains(&word)
+    ONTOLOGY_KEYWORDS.contains(&word)
+        || FORMAL_KEYWORDS.contains(&word)
+        || CONNECTIVES.contains(&word)
+        || matches!(
+            word,
+            "ClaimRef"
+                | "RuleRef"
+                | "TypeRef"
+                | "GoalRef"
+                | "RelationRef"
+                | "String"
+                | "Integer"
+                | "Boolean"
+                | "true"
+                | "false"
+        )
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -217,6 +198,7 @@ pub enum TypeRef {
     Named(Name),
     /// `Rel(A, B)`: the type of relations with that signature.
     Rel(Vec<TypeRef>, Pos),
+    Fn(Vec<TypeRef>, Box<TypeRef>, Pos),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -250,6 +232,7 @@ pub struct FormDecl {
     pub pos: Pos,
     pub name: Name,
     pub pattern: Vec<Token>,
+    pub scope: Option<Vec<Token>>,
     pub private: bool,
 }
 
@@ -259,10 +242,17 @@ pub enum Item {
     Type {
         name: Name,
         private: bool,
+        fields: Option<Vec<Param>>,
     },
     Const {
         names: Vec<Name>,
         ty: Name,
+        private: bool,
+    },
+    Object {
+        name: Name,
+        ty: Name,
+        fields: Vec<(Name, Value)>,
         private: bool,
     },
     Rel {
@@ -271,138 +261,119 @@ pub enum Item {
         forms: Vec<FormDecl>,
         private: bool,
     },
+    Fn {
+        name: Name,
+        params: Vec<Param>,
+        result: TypeRef,
+        private: bool,
+    },
     /// The tokens of the atom, to be read after name resolution, because the
     /// forms in scope decide the parse.
     Fact {
         pos: Pos,
-        atom: Vec<Token>,
+        atom: Expression,
     },
     Claim {
         name: Name,
         params: Vec<Param>,
-        /// One token sequence for each line of the body.
-        atoms: Vec<Vec<Token>>,
+        /// One proposition for each proposition written at the top of the
+        /// body; more than one is reported by the elaborator.
+        body: Vec<Prop>,
         private: bool,
     },
-    Context(ContextDecl),
-    /// `define symbol in Context { … }`.
-    Define {
-        pos: Pos,
-        symbol: Name,
-        /// The schematic parameters of `define symbol(r) in Context`.
-        params: Option<Vec<Name>>,
-        context: Name,
-        body: Body,
+    /// A declared inference principle. Declaring it applies it nowhere: a
+    /// query applies the rules in scope, and a resolver the ones it selects.
+    Rule {
+        name: Name,
+        params: Vec<Param>,
+        /// As for a claim: one proposition, checked by the elaborator.
+        body: Vec<Prop>,
+        private: bool,
     },
-    /// `formal Claim in Context { … }`.
-    Formal {
+    /// A question asked of the facts and rules in scope. `?-` writes one
+    /// without a name.
+    Query {
         pos: Pos,
-        claim: Name,
-        context: Name,
-        body: Body,
+        name: Option<Name>,
+        /// The variables of the pattern, each with the type written at its
+        /// first occurrence.
+        params: Vec<Param>,
+        body: Vec<Prop>,
     },
-    /// `assume in Context { … }`.
-    Assume {
-        pos: Pos,
-        context: Name,
-        body: Verbatim,
-    },
-    Goal(GoalDecl),
-    /// A formal-level construct that is delimited and not read.
-    Unread {
-        keyword: String,
-        pos: Pos,
+    Goal {
+        name: Name,
+        /// The requested propositions, conjoined.
+        body: Vec<Prop>,
     },
 }
 
-/// Source text kept exactly as written: an object-language body, or a value
-/// the host grammar does not read. The position is that of its first token.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Verbatim {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Value {
     pub pos: Pos,
-    pub text: String,
+    pub kind: ValueKind,
 }
 
-/// The body of a `define` or a `formal`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Body {
-    /// A brace block in the context's object language, without its braces.
-    Text(Verbatim),
-    /// `from "path"`: a reference to an external artifact, quotes included.
-    External(Verbatim),
+pub enum ValueKind {
+    Ref(Name),
+    String(String),
+    Integer(i64),
+    Boolean(bool),
+    Record(Vec<(Name, Value)>),
 }
 
-/// One selection of `facts:` in a context.
+/// Relational notation: a scope supplies shared arguments, never assertion.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FactSelection {
-    /// `all`: every fact over the relations the context uses.
-    All(Pos),
-    /// `relation(*, Constant)`: `None` stands for `*`.
-    Pattern {
-        relation: Name,
-        args: Vec<Option<Name>>,
+pub struct Expression {
+    pub tokens: Vec<Token>,
+    pub rows: Option<Vec<Expression>>,
+}
+
+/// A quantifier of a compound proposition.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quantifier {
+    Forall,
+    Exists,
+}
+
+/// A proposition as written. Its leaves are read after name resolution,
+/// because the forms in scope decide their parse.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Prop {
+    Leaf(Expression),
+    Not(Pos, Box<Prop>),
+    And(Pos, Vec<Prop>),
+    Or(Pos, Vec<Prop>),
+    Implies(Pos, Box<Prop>, Box<Prop>),
+    Quantified {
+        pos: Pos,
+        quantifier: Quantifier,
+        binders: Vec<Param>,
+        body: Box<Prop>,
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ContextEntry {
-    /// `key: value`, such as `logic: fol`. The value is not read here.
-    Field { key: Name, value: Verbatim },
-    /// `use A, B`.
-    Use(Vec<Name>),
-    /// `facts: selection, selection`.
-    Facts(Vec<FactSelection>),
-    /// `assume { … }`.
-    Assume(Verbatim),
-}
+impl Prop {
+    /// Where the proposition starts.
+    pub fn pos(&self) -> Pos {
+        match self {
+            Prop::Leaf(expr) => expr.tokens.first().map(|t| t.pos).unwrap_or_default(),
+            Prop::Not(pos, _)
+            | Prop::And(pos, _)
+            | Prop::Or(pos, _)
+            | Prop::Implies(pos, _, _)
+            | Prop::Quantified { pos, .. } => *pos,
+        }
+    }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ContextDecl {
-    pub name: Name,
-    pub entries: Vec<ContextEntry>,
+    /// The single relational expression, when the proposition is one.
+    pub fn leaf(&self) -> Option<&Expression> {
+        match self {
+            Prop::Leaf(expr) => Some(expr),
+            _ => None,
+        }
+    }
 }
-
-/// One line of a constraint block: `using J1, J2` or `reason: "…"`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Constraint {
-    pub key: Name,
-    pub value: Verbatim,
-}
-
-/// A word and the names after it on an obligation's line: `in Genealogy`,
-/// `for Membership`, `using J1, J2`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Clause {
-    pub word: Name,
-    pub names: Vec<Name>,
-}
-
-/// A verb applied to a target inside a goal block.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Obligation {
-    pub verb: Name,
-    /// `P1` in `prove P1: C1 in Genealogy`.
-    pub label: Option<Name>,
-    pub target: Name,
-    pub clauses: Vec<Clause>,
-    /// The lines of the obligation's own block.
-    pub constraints: Vec<Constraint>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GoalDecl {
-    pub name: Name,
-    /// The goals named after `needs`.
-    pub needs: Vec<Name>,
-    /// Constraints written on the goal itself.
-    pub constraints: Vec<Constraint>,
-    pub obligations: Vec<Obligation>,
-    /// The goals this one holds.
-    pub goals: Vec<GoalDecl>,
-}
-
-/// The constraints a goal block may state for all of its obligations.
-const GOAL_CONSTRAINTS: &[&str] = &["using", "backend", "budget"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Module {
@@ -410,18 +381,42 @@ pub struct Module {
     /// states one; the cells of a card do not.
     pub name: Option<Name>,
     pub items: Vec<Item>,
+    /// Doc comments, by the line of the declaration they document: the
+    /// `///` lines written directly above it, joined without their markers.
+    pub docs: std::collections::BTreeMap<u32, String>,
+}
+
+/// The `///` blocks of a source, each by the line that follows it.
+pub fn doc_comments(source: &str) -> std::collections::BTreeMap<u32, String> {
+    let mut docs = std::collections::BTreeMap::new();
+    let mut block: Vec<&str> = Vec::new();
+    for (index, line) in source.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if let Some(text) = trimmed.strip_prefix("///") {
+            block.push(text.strip_prefix(' ').unwrap_or(text));
+            continue;
+        }
+        if !block.is_empty() {
+            let line = u32::try_from(index + 1).unwrap_or(u32::MAX);
+            docs.insert(line, block.join("\n"));
+            block.clear();
+        }
+    }
+    docs
 }
 
 /// Parses a module at the given level.
 pub fn parse(source: &str, level: Level) -> (Module, Vec<Diagnostic>) {
     let mut parser = Parser {
-        chars: source.chars().collect(),
         tokens: lex(source),
         at: 0,
         level,
         diagnostics: Vec::new(),
     };
-    let mut module = Module::default();
+    let mut module = Module {
+        docs: doc_comments(source),
+        ..Module::default()
+    };
     let mut first = true;
     let mut declared = false;
     while parser.at < parser.tokens.len() {
@@ -445,7 +440,6 @@ pub fn parse(source: &str, level: Level) -> (Module, Vec<Diagnostic>) {
 }
 
 struct Parser {
-    chars: Vec<char>,
     tokens: Vec<Token>,
     at: usize,
     level: Level,
@@ -521,7 +515,7 @@ impl Parser {
                 Diagnostic::error(
                     "LEN-NAME-003",
                     name.pos,
-                    format!("`{}` is a keyword and cannot name {what}", name.text),
+                    format!("`{}` is reserved and cannot name {what}", name.text),
                 )
                 .with("name", name.text.clone()),
             );
@@ -550,30 +544,6 @@ impl Parser {
                 break;
             }
         }
-    }
-
-    /// The tokens up to the end of the current line, continuing across lines
-    /// while a parenthesis is open, and stopping before `stop`.
-    fn line_tokens(&mut self, stop: Option<&str>) -> Vec<Token> {
-        let Some(first) = self.peek() else {
-            return Vec::new();
-        };
-        let line = first.pos.line;
-        let mut depth = 0i32;
-        let mut out = Vec::new();
-        while let Some(t) = self.peek() {
-            if depth <= 0 && (t.pos.line != line || stop.is_some_and(|s| t.is(s))) {
-                break;
-            }
-            if t.is("(") {
-                depth += 1;
-            } else if t.is(")") {
-                depth -= 1;
-            }
-            out.push(t.clone());
-            self.at += 1;
-        }
-        out
     }
 
     /// `module a.b`: the name of the module, stated once, before everything
@@ -628,8 +598,17 @@ impl Parser {
         }
         let keyword = self.peek()?.clone();
         let word = keyword.text.as_str();
-        if is_formal_keyword(word) {
-            return self.formal(&keyword);
+        if FORMAL_KEYWORDS.contains(&word) && self.level == Level::OntologyOnly {
+            self.skip_item(line);
+            self.diagnostics.push(
+                Diagnostic::error(
+                    "LEN-L0-001",
+                    keyword.pos,
+                    format!("`{word}` is a formal-level mechanism; this run is ontology-only"),
+                )
+                .with("construct", word),
+            );
+            return None;
         }
         let item = match word {
             "import" | "from" => {
@@ -645,7 +624,9 @@ impl Parser {
             }
             "type" => self.type_decl(private),
             "const" => self.const_decl(private),
+            "decl" => self.object_decl(private),
             "rel" => self.rel(private),
+            "fn" => self.function(private),
             "fact" => {
                 if private {
                     // LEN-0016 leaves open whether a fact may be private.
@@ -657,28 +638,34 @@ impl Parser {
                     ));
                 }
                 self.at += 1;
-                let atom = self.line_tokens(None);
-                if atom.is_empty() {
-                    self.syntax("expected an atom after `fact`");
-                    None
-                } else {
-                    Some(Item::Fact {
-                        pos: keyword.pos,
-                        atom,
-                    })
-                }
+                let atom = self.expression()?;
+                Some(Item::Fact {
+                    pos: keyword.pos,
+                    atom,
+                })
             }
             "claim" => self.claim(private),
-            "rule" => {
-                self.diagnostics.push(Diagnostic::error(
-                    "LEN-RULE-001",
-                    keyword.pos,
-                    "`rule` is reserved and not yet specified",
-                ));
-                None
+            "rule" => self.rule(private),
+            "query" | "?" => {
+                if private {
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-VIS-003",
+                        first.pos,
+                        "a query asks a question and declares nothing that could be private",
+                    ));
+                }
+                self.query()
             }
-            // Queries are specified for cells (LEN-0004) and not read yet.
-            "query" | "?" => None,
+            "goal" => {
+                if private {
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-VIS-003",
+                        first.pos,
+                        "a goal is an operational request and cannot be private",
+                    ));
+                }
+                self.relational_goal()
+            }
             _ => {
                 self.syntax(format!("`{word}` does not start a declaration"));
                 None
@@ -714,62 +701,6 @@ impl Parser {
             .unwrap_or(self.at)
     }
 
-    fn formal(&mut self, keyword: &Token) -> Option<Item> {
-        let word = keyword.text.clone();
-        match self.level {
-            Level::OntologyOnly => {
-                self.skip_item(keyword.pos.line);
-                self.diagnostics.push(
-                    Diagnostic::error(
-                        "LEN-L0-001",
-                        keyword.pos,
-                        format!("`{word}` is a formal-level construct; this run is ontology-only"),
-                    )
-                    .with("construct", word),
-                );
-                None
-            }
-            Level::Formal if WORK_VERBS.contains(&word.as_str()) => {
-                self.skip_item(keyword.pos.line);
-                self.diagnostics.push(
-                    Diagnostic::error(
-                        "LEN-GOAL-001",
-                        keyword.pos,
-                        format!(
-                            "`{word}` is work to be done and is written only inside a `goal` block"
-                        ),
-                    )
-                    .with("verb", word),
-                );
-                None
-            }
-            Level::Formal => {
-                let start = self.at;
-                let item = match word.as_str() {
-                    "context" => self.context(),
-                    "define" => self.define(keyword.pos),
-                    "formal" => self.formal_decl(keyword.pos),
-                    "assume" => self.assume(keyword.pos),
-                    "goal" => self.goal().map(Item::Goal),
-                    _ => {
-                        self.skip_item(keyword.pos.line);
-                        Some(Item::Unread {
-                            keyword: word,
-                            pos: keyword.pos,
-                        })
-                    }
-                };
-                if item.is_none() {
-                    // One diagnostic was reported; the rest of the item is
-                    // passed over as a balanced block.
-                    self.at = start;
-                    self.skip_item(keyword.pos.line);
-                }
-                item
-            }
-        }
-    }
-
     fn on_line(&self, line: u32) -> bool {
         self.peek().is_some_and(|t| t.pos.line == line)
     }
@@ -790,394 +721,6 @@ impl Parser {
             name.text.push_str(&next.text);
         }
         Some(name)
-    }
-
-    /// One or more references separated by commas. The first is on `line`.
-    fn paths(&mut self, line: u32, what: &str) -> Option<Vec<Name>> {
-        if !self.on_line(line) {
-            self.syntax(format!("expected {what}"));
-            return None;
-        }
-        let mut names = vec![self.path(what)?];
-        while self.eat(",") {
-            names.push(self.path(what)?);
-        }
-        Some(names)
-    }
-
-    /// The source text of the tokens `from..to`, as written.
-    fn verbatim(&self, from: usize, to: usize) -> Verbatim {
-        if from >= to {
-            return Verbatim {
-                pos: self.here(),
-                text: String::new(),
-            };
-        }
-        let last = &self.tokens[to - 1];
-        let end = last.offset + last.text.chars().count();
-        Verbatim {
-            pos: self.tokens[from].pos,
-            text: self.chars[self.tokens[from].offset..end].iter().collect(),
-        }
-    }
-
-    /// A brace block kept as source text, without its braces. Only braces
-    /// delimit it, so the object language inside is free to use anything else.
-    fn block(&mut self) -> Option<Verbatim> {
-        if !self.expect("{") {
-            return None;
-        }
-        let from = self.at;
-        let mut depth = 1u32;
-        while let Some(t) = self.peek() {
-            if t.kind == TokenKind::Symbol {
-                match t.text.as_str() {
-                    "{" => depth += 1,
-                    "}" => depth -= 1,
-                    _ => {}
-                }
-            }
-            if depth == 0 {
-                let body = self.verbatim(from, self.at);
-                self.at += 1;
-                return Some(body);
-            }
-            self.at += 1;
-        }
-        self.syntax("expected `}` to close the block");
-        None
-    }
-
-    /// The rest of `line` as source text, continuing while a bracket it
-    /// opened is open, and stopping before the bracket that closes the block
-    /// around it.
-    fn rest_of_line(&mut self, line: u32) -> Verbatim {
-        let from = self.at;
-        let mut depth = 0u32;
-        while let Some(t) = self.peek() {
-            if depth == 0 && t.pos.line != line {
-                break;
-            }
-            if t.kind == TokenKind::Symbol {
-                match t.text.as_str() {
-                    "(" | "[" | "{" => depth += 1,
-                    ")" | "]" | "}" if depth == 0 => break,
-                    ")" | "]" | "}" => depth -= 1,
-                    _ => {}
-                }
-            }
-            self.at += 1;
-        }
-        self.verbatim(from, self.at)
-    }
-
-    fn context(&mut self) -> Option<Item> {
-        self.at += 1;
-        let name = self.declared_name("a context")?;
-        if !self.expect("{") {
-            return None;
-        }
-        let mut entries = Vec::new();
-        loop {
-            let Some(key) = self.peek().cloned() else {
-                self.syntax("expected `}` to close the context");
-                return None;
-            };
-            if key.is("}") {
-                self.at += 1;
-                break;
-            }
-            if key.kind != TokenKind::Ident {
-                self.syntax("expected a field of the context");
-                return None;
-            }
-            self.at += 1;
-            let line = key.pos.line;
-            match key.text.as_str() {
-                "use" if !self.peek_is(":") => {
-                    entries.push(ContextEntry::Use(self.paths(line, "a name to use")?));
-                }
-                "assume" if self.peek_is("{") => {
-                    entries.push(ContextEntry::Assume(self.block()?));
-                }
-                "facts" => {
-                    if !self.expect(":") {
-                        return None;
-                    }
-                    entries.push(ContextEntry::Facts(self.selections(line)?));
-                }
-                _ => {
-                    if !self.expect(":") {
-                        return None;
-                    }
-                    let value = self.rest_of_line(line);
-                    if value.text.is_empty() {
-                        self.syntax(format!("expected a value for `{}`", key.text));
-                        return None;
-                    }
-                    let key = Name {
-                        text: key.text,
-                        pos: key.pos,
-                    };
-                    entries.push(ContextEntry::Field { key, value });
-                }
-            }
-        }
-        Some(Item::Context(ContextDecl { name, entries }))
-    }
-
-    /// The selections after `facts:`: `all`, or patterns such as
-    /// `member(*, CERN)`, separated by commas.
-    fn selections(&mut self, line: u32) -> Option<Vec<FactSelection>> {
-        if !self.on_line(line) {
-            self.syntax("expected a selection of facts");
-            return None;
-        }
-        let mut selections = Vec::new();
-        loop {
-            let relation = self.path("a selection of facts")?;
-            if relation.text == "all" && !self.peek_is("(") {
-                selections.push(FactSelection::All(relation.pos));
-            } else {
-                if !self.expect("(") {
-                    return None;
-                }
-                let mut args = Vec::new();
-                if !self.peek_is(")") {
-                    loop {
-                        if self.eat("*") {
-                            args.push(None);
-                        } else {
-                            args.push(Some(self.path("a constant or `*`")?));
-                        }
-                        if !self.eat(",") {
-                            break;
-                        }
-                    }
-                }
-                if !self.expect(")") {
-                    return None;
-                }
-                selections.push(FactSelection::Pattern { relation, args });
-            }
-            if !self.eat(",") {
-                break;
-            }
-        }
-        Some(selections)
-    }
-
-    /// `in Context`, then a brace block or `from "artifact"`.
-    fn in_context(&mut self) -> Option<(Name, Body)> {
-        if !self.expect("in") {
-            return None;
-        }
-        let context = self.name("a context")?;
-        if !self.eat("from") {
-            return Some((context, Body::Text(self.block()?)));
-        }
-        match self.peek() {
-            Some(t) if t.kind == TokenKind::Str => {
-                let artifact = Verbatim {
-                    pos: t.pos,
-                    text: t.text.clone(),
-                };
-                self.at += 1;
-                Some((context, Body::External(artifact)))
-            }
-            _ => {
-                self.syntax("expected a quoted path after `from`");
-                None
-            }
-        }
-    }
-
-    fn define(&mut self, pos: Pos) -> Option<Item> {
-        self.at += 1;
-        let symbol = self.path("a symbol")?;
-        let params = if self.eat("(") {
-            let mut params = Vec::new();
-            if !self.peek_is(")") {
-                loop {
-                    params.push(self.name("a parameter")?);
-                    if !self.eat(",") {
-                        break;
-                    }
-                }
-            }
-            if !self.expect(")") {
-                return None;
-            }
-            Some(params)
-        } else {
-            None
-        };
-        let (context, body) = self.in_context()?;
-        Some(Item::Define {
-            pos,
-            symbol,
-            params,
-            context,
-            body,
-        })
-    }
-
-    fn formal_decl(&mut self, pos: Pos) -> Option<Item> {
-        self.at += 1;
-        let claim = self.path("a claim")?;
-        let (context, body) = self.in_context()?;
-        Some(Item::Formal {
-            pos,
-            claim,
-            context,
-            body,
-        })
-    }
-
-    fn assume(&mut self, pos: Pos) -> Option<Item> {
-        self.at += 1;
-        if !self.expect("in") {
-            return None;
-        }
-        let context = self.name("a context")?;
-        let body = self.block()?;
-        Some(Item::Assume { pos, context, body })
-    }
-
-    fn goal(&mut self) -> Option<GoalDecl> {
-        self.at += 1;
-        let name = self.declared_name("a goal")?;
-        if !self.expect("{") {
-            return None;
-        }
-        let mut goal = GoalDecl {
-            name,
-            needs: Vec::new(),
-            constraints: Vec::new(),
-            obligations: Vec::new(),
-            goals: Vec::new(),
-        };
-        loop {
-            let Some(first) = self.peek().cloned() else {
-                self.syntax("expected `}` to close the goal");
-                return None;
-            };
-            if first.is("}") {
-                self.at += 1;
-                break;
-            }
-            if first.kind != TokenKind::Ident {
-                self.syntax("expected an obligation");
-                return None;
-            }
-            let line = first.pos.line;
-            let word = first.text.as_str();
-            if word == "goal" {
-                goal.goals.push(self.goal()?);
-            } else if word == "needs" {
-                self.at += 1;
-                goal.needs.extend(self.paths(line, "a goal")?);
-            } else if GOAL_CONSTRAINTS.contains(&word) {
-                self.at += 1;
-                goal.constraints.push(self.constraint(&first));
-            } else if is_reserved(word) && !WORK_VERBS.contains(&word) {
-                // Declarations and verbs of meaning say what is; a goal block
-                // holds only what is desired.
-                self.diagnostics.push(
-                    Diagnostic::error(
-                        "LEN-GOAL-009",
-                        first.pos,
-                        format!("`{word}` is a declaration and is written outside goal blocks"),
-                    )
-                    .with("goal", goal.name.text.clone())
-                    .with("construct", word),
-                );
-                self.skip_item(line);
-            } else if let Some(obligation) = self.obligation(&goal.name)? {
-                goal.obligations.push(obligation);
-            }
-        }
-        Some(goal)
-    }
-
-    /// The value of a constraint whose key was just read.
-    fn constraint(&mut self, key: &Token) -> Constraint {
-        self.eat(":");
-        Constraint {
-            key: Name {
-                text: key.text.clone(),
-                pos: key.pos,
-            },
-            value: self.rest_of_line(key.pos.line),
-        }
-    }
-
-    /// One obligation of a goal block. The inner `None` is an obligation that
-    /// was reported and passed over.
-    fn obligation(&mut self, goal: &Name) -> Option<Option<Obligation>> {
-        let verb = self.name("a verb")?;
-        let line = verb.pos.line;
-        let ident_next = |parser: &Self| {
-            parser
-                .peek()
-                .is_some_and(|t| t.pos.line == line && t.kind == TokenKind::Ident)
-        };
-        let mut label = None;
-        if ident_next(self)
-            && self
-                .tokens
-                .get(self.at + 1)
-                .is_some_and(|t| t.pos.line == line && t.is(":"))
-        {
-            label = self.name("a name");
-            self.at += 1;
-        }
-        if !ident_next(self) {
-            self.diagnostics.push(
-                Diagnostic::error(
-                    "LEN-GOAL-010",
-                    verb.pos,
-                    format!("`{}` has no target", verb.text),
-                )
-                .with("goal", goal.text.clone())
-                .with("verb", verb.text.clone()),
-            );
-            self.skip_item(line);
-            return Some(None);
-        }
-        let target = self.path("a target")?;
-        let mut clauses = Vec::new();
-        while self.on_line(line) && !self.peek_is("{") && !self.peek_is("}") {
-            let word = self.name("a constraint such as `in` or `using`")?;
-            let names = self.paths(line, "a name")?;
-            clauses.push(Clause { word, names });
-        }
-        let mut constraints = Vec::new();
-        if self.eat("{") {
-            loop {
-                let Some(key) = self.peek().cloned() else {
-                    self.syntax("expected `}` to close the obligation");
-                    return None;
-                };
-                if key.is("}") {
-                    self.at += 1;
-                    break;
-                }
-                if key.kind != TokenKind::Ident {
-                    self.syntax("expected a constraint");
-                    return None;
-                }
-                self.at += 1;
-                constraints.push(self.constraint(&key));
-            }
-        }
-        Some(Some(Obligation {
-            verb,
-            label,
-            target,
-            clauses,
-            constraints,
-        }))
     }
 
     fn import(&mut self) -> Option<Item> {
@@ -1257,7 +800,27 @@ impl Parser {
             ));
             self.skip_item(name.pos.line);
         }
-        Some(Item::Type { name, private })
+        let fields = if self.eat("{") {
+            let mut fields = Vec::new();
+            while !self.peek_is("}") {
+                let name = self.name("a field")?;
+                if !self.expect(":") {
+                    return None;
+                }
+                let ty = self.type_ref()?;
+                fields.push(Param { name, ty });
+                self.eat(",");
+            }
+            self.at += 1;
+            Some(fields)
+        } else {
+            None
+        };
+        Some(Item::Type {
+            name,
+            private,
+            fields,
+        })
     }
 
     fn const_decl(&mut self, private: bool) -> Option<Item> {
@@ -1275,7 +838,7 @@ impl Parser {
 
     fn type_ref(&mut self) -> Option<TypeRef> {
         let name = self.path("a type")?;
-        if name.text == "Rel" && self.eat("(") {
+        if (name.text == "Rel" || name.text == "Fn") && self.eat("(") {
             let mut args = Vec::new();
             if !self.peek_is(")") {
                 loop {
@@ -1288,9 +851,114 @@ impl Parser {
             if !self.expect(")") {
                 return None;
             }
-            return Some(TypeRef::Rel(args, name.pos));
+            return if name.text == "Fn" {
+                if !self.expect("-") || !self.expect(">") {
+                    return None;
+                }
+                Some(TypeRef::Fn(args, Box::new(self.type_ref()?), name.pos))
+            } else {
+                Some(TypeRef::Rel(args, name.pos))
+            };
         }
         Some(TypeRef::Named(name))
+    }
+
+    /// An inline configuration object. Contents are checked against the
+    /// optional record schema on its nominal type, never treated as facts.
+    fn object_decl(&mut self, private: bool) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("an object")?;
+        if !self.expect(":") {
+            return None;
+        }
+        let ty = self.path("a type")?;
+        let fields = self.object_fields()?;
+        Some(Item::Object {
+            name,
+            ty,
+            fields,
+            private,
+        })
+    }
+
+    fn object_fields(&mut self) -> Option<Vec<(Name, Value)>> {
+        if !self.expect("{") {
+            return None;
+        }
+        let mut fields = Vec::new();
+        while !self.peek_is("}") {
+            let name = self.name("a field")?;
+            if !self.expect(":") {
+                return None;
+            }
+            fields.push((name, self.value()?));
+            self.eat(",");
+        }
+        self.at += 1;
+        Some(fields)
+    }
+
+    fn value(&mut self) -> Option<Value> {
+        let Some(first) = self.peek().cloned() else {
+            self.syntax("expected a value");
+            return None;
+        };
+        let kind = if first.is("{") {
+            ValueKind::Record(self.object_fields()?)
+        } else if first.kind == TokenKind::Str {
+            self.at += 1;
+            match serde_json::from_str::<String>(&first.text) {
+                Ok(text) => ValueKind::String(text),
+                Err(_) => {
+                    self.syntax("expected a quoted string with valid escapes");
+                    return None;
+                }
+            }
+        } else if first.kind == TokenKind::Number || first.is("-") {
+            self.at += 1;
+            let text = if first.is("-") {
+                let Some(digits) = self.peek().map(|t| t.text.clone()) else {
+                    self.syntax("expected digits after `-`");
+                    return None;
+                };
+                self.at += 1;
+                format!("-{digits}")
+            } else {
+                first.text.clone()
+            };
+            match text.parse::<i64>() {
+                Ok(number) => ValueKind::Integer(number),
+                Err(_) => {
+                    self.syntax("expected a signed 64-bit integer");
+                    return None;
+                }
+            }
+        } else if first.is("true") || first.is("false") {
+            self.at += 1;
+            ValueKind::Boolean(first.is("true"))
+        } else {
+            ValueKind::Ref(self.path("an object reference or a scalar value")?)
+        };
+        Some(Value {
+            pos: first.pos,
+            kind,
+        })
+    }
+
+    fn function(&mut self, private: bool) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("a function")?;
+        let params = self.params()?;
+        if !self.expect("-") || !self.expect(">") {
+            return None;
+        }
+        let result = self.type_ref()?;
+        Some(Item::Fn {
+            name,
+            params,
+            result,
+            private,
+        })
     }
 
     fn params(&mut self) -> Option<Vec<Param>> {
@@ -1349,11 +1017,23 @@ impl Parser {
                     self.skip_item(start.pos.line);
                     continue;
                 }
-                let pattern = self.line_tokens(Some("}"));
+                let expression = self.expression()?;
+                let scope = match expression.rows {
+                    Some(rows) if rows.len() == 1 && rows[0].rows.is_none() => {
+                        Some(rows[0].tokens.clone())
+                    }
+                    Some(_) => {
+                        self.syntax("a scoped form has exactly one row pattern");
+                        return None;
+                    }
+                    None => None,
+                };
+                let pattern = expression.tokens;
                 forms.push(FormDecl {
                     pos: start.pos,
                     name: form_name,
                     pattern,
+                    scope,
                     private: form_private,
                 });
             }
@@ -1367,6 +1047,325 @@ impl Parser {
         })
     }
 
+    fn expression(&mut self) -> Option<Expression> {
+        let Some(first) = self.peek().cloned() else {
+            self.syntax("expected a relational expression");
+            return None;
+        };
+        let mut tokens = Vec::new();
+        let mut depth = 0i32;
+        while let Some(t) = self.peek() {
+            if depth == 0
+                && (t.is("{")
+                    || t.is("}")
+                    || t.is(")")
+                    || t.is("and")
+                    || t.is("or")
+                    || t.is("implies")
+                    || (!tokens.is_empty() && t.pos.line != first.pos.line))
+            {
+                break;
+            }
+            if t.is("(") {
+                depth += 1;
+            }
+            if t.is(")") {
+                depth -= 1;
+            }
+            tokens.push(t.clone());
+            self.at += 1;
+        }
+        if depth != 0 {
+            self.syntax("unbalanced parentheses in expression");
+            return None;
+        }
+        if tokens.is_empty() {
+            self.syntax("expected a relational expression");
+            return None;
+        }
+        let rows = if self.eat("{") {
+            let mut rows = Vec::new();
+            while !self.peek_is("}") {
+                if self.peek().is_none() {
+                    self.syntax("expected `}` to close the scope");
+                    return None;
+                }
+                rows.push(self.expression()?);
+                if self.eat("and") && self.peek_is("}") {
+                    self.syntax("expected an expression after `and`");
+                    return None;
+                }
+            }
+            self.at += 1;
+            if rows.is_empty() {
+                self.syntax("a relational scope must contain a row");
+                return None;
+            }
+            Some(rows)
+        } else {
+            None
+        };
+        Some(Expression { tokens, rows })
+    }
+
+    /// The propositions of a brace block, up to its `}`, which is consumed.
+    fn propositions(&mut self, what: &str) -> Option<Vec<Prop>> {
+        if !self.expect("{") {
+            return None;
+        }
+        let mut props = Vec::new();
+        while !self.peek_is("}") {
+            if self.peek().is_none() {
+                self.syntax(format!("expected `}}` to close the {what}"));
+                return None;
+            }
+            props.push(self.proposition()?);
+        }
+        self.at += 1;
+        if props.is_empty() {
+            self.syntax(format!("the {what} must contain a proposition"));
+            return None;
+        }
+        Some(props)
+    }
+
+    /// `p implies q`, right-associative and weakest.
+    fn proposition(&mut self) -> Option<Prop> {
+        let pos = self.here();
+        let left = self.disjunction()?;
+        if self.eat("implies") {
+            let right = self.proposition()?;
+            return Some(Prop::Implies(pos, Box::new(left), Box::new(right)));
+        }
+        Some(left)
+    }
+
+    fn disjunction(&mut self) -> Option<Prop> {
+        let pos = self.here();
+        let mut parts = vec![self.conjunction()?];
+        while self.eat("or") {
+            parts.push(self.conjunction()?);
+        }
+        Some(if parts.len() == 1 {
+            parts.remove(0)
+        } else {
+            Prop::Or(pos, parts)
+        })
+    }
+
+    fn conjunction(&mut self) -> Option<Prop> {
+        let pos = self.here();
+        let mut parts = vec![self.unary()?];
+        while self.eat("and") {
+            if self.peek_is("}") || self.peek_is("implies") || self.peek().is_none() {
+                self.syntax("expected a proposition after `and`");
+                return None;
+            }
+            parts.push(self.unary()?);
+        }
+        Some(if parts.len() == 1 {
+            parts.remove(0)
+        } else {
+            Prop::And(pos, parts)
+        })
+    }
+
+    fn unary(&mut self) -> Option<Prop> {
+        let pos = self.here();
+        if self.eat("not") {
+            return Some(Prop::Not(pos, Box::new(self.unary()?)));
+        }
+        if self.peek_is("(") {
+            self.at += 1;
+            let inner = self.proposition()?;
+            if !self.expect(")") {
+                return None;
+            }
+            return Some(inner);
+        }
+        for (word, quantifier) in [
+            ("forall", Quantifier::Forall),
+            ("exists", Quantifier::Exists),
+        ] {
+            if self.eat(word) {
+                let binders = self.binders()?;
+                let body = self.propositions("quantified proposition")?;
+                let body = if body.len() == 1 {
+                    body.into_iter().next()?
+                } else {
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-CLAIM-001",
+                        body[1].pos(),
+                        "a quantified body is one proposition: join its parts with `and`",
+                    ));
+                    Prop::And(pos, body)
+                };
+                return Some(Prop::Quantified {
+                    pos,
+                    quantifier,
+                    binders,
+                    body: Box::new(body),
+                });
+            }
+        }
+        if self
+            .peek()
+            .is_some_and(|t| CONNECTIVES.contains(&t.text.as_str()))
+        {
+            self.syntax("expected a proposition");
+            return None;
+        }
+        Some(Prop::Leaf(self.expression()?))
+    }
+
+    /// `a, b: T, x: U`: names, each group with the type that follows it.
+    fn binders(&mut self) -> Option<Vec<Param>> {
+        let mut binders = Vec::new();
+        loop {
+            let mut names = vec![self.declared_name("a bound variable")?];
+            while self.eat(",") {
+                names.push(self.declared_name("a bound variable")?);
+            }
+            if !self.expect(":") {
+                return None;
+            }
+            let ty = self.type_ref()?;
+            binders.extend(names.into_iter().map(|name| Param {
+                name,
+                ty: ty.clone(),
+            }));
+            if !self.eat(",") {
+                break;
+            }
+        }
+        Some(binders)
+    }
+
+    fn relational_goal(&mut self) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("a goal")?;
+        let body = self.propositions("goal")?;
+        Some(Item::Goal { name, body })
+    }
+
+    fn rule(&mut self, private: bool) -> Option<Item> {
+        self.at += 1;
+        let name = self.declared_name("a rule")?;
+        let params = if self.peek_is("(") {
+            self.params()?
+        } else {
+            Vec::new()
+        };
+        let body = self.propositions("rule")?;
+        Some(Item::Rule {
+            name,
+            params,
+            body,
+            private,
+        })
+    }
+
+    /// `query Name { pattern }`, or the anonymous `?- pattern`. A pattern
+    /// is atoms joined by `and`; a variable is written with its type where
+    /// it first occurs, `ancestor(Alice, who: Person)`, and bare after that.
+    fn query(&mut self) -> Option<Item> {
+        let keyword = self.peek()?.clone();
+        self.at += 1;
+        let (name, mut body) = if keyword.is("query") {
+            let name = self.declared_name("a query")?;
+            (Some(name), self.propositions("query")?)
+        } else {
+            let adjacent = self
+                .peek()
+                .is_some_and(|t| t.is("-") && t.offset == keyword.offset + 1);
+            if !adjacent {
+                self.syntax("expected `-`: an anonymous query is written `?-`");
+                return None;
+            }
+            self.at += 1;
+            if !self.on_line(keyword.pos.line) {
+                self.syntax("expected a query after `?-`");
+                return None;
+            }
+            (None, vec![self.proposition()?])
+        };
+        let mut params = Vec::new();
+        for prop in &mut body {
+            self.query_variables(prop, &mut params);
+        }
+        Some(Item::Query {
+            pos: keyword.pos,
+            name,
+            params,
+            body,
+        })
+    }
+
+    /// Takes each `name: Type` out of a pattern, leaving the name where it
+    /// stood, and collects the variables in the order they are introduced.
+    fn query_variables(&mut self, prop: &mut Prop, params: &mut Vec<Param>) {
+        match prop {
+            Prop::Leaf(expr) => self.typed_names(expr, params),
+            Prop::Not(_, inner) | Prop::Quantified { body: inner, .. } => {
+                self.query_variables(inner, params);
+            }
+            Prop::And(_, parts) | Prop::Or(_, parts) => {
+                for part in parts {
+                    self.query_variables(part, params);
+                }
+            }
+            Prop::Implies(_, a, b) => {
+                self.query_variables(a, params);
+                self.query_variables(b, params);
+            }
+        }
+    }
+
+    fn typed_names(&mut self, expr: &mut Expression, params: &mut Vec<Param>) {
+        let tokens = std::mem::take(&mut expr.tokens);
+        let ident = |i: usize| tokens.get(i).is_some_and(|t| t.kind == TokenKind::Ident);
+        let mut i = 0;
+        while i < tokens.len() {
+            expr.tokens.push(tokens[i].clone());
+            if !(ident(i) && tokens.get(i + 1).is_some_and(|t| t.is(":")) && ident(i + 2)) {
+                i += 1;
+                continue;
+            }
+            let mut ty = Name {
+                text: tokens[i + 2].text.clone(),
+                pos: tokens[i + 2].pos,
+            };
+            let mut end = i + 3;
+            while tokens.get(end).is_some_and(|t| t.is(".")) && ident(end + 1) {
+                ty.text.push('.');
+                ty.text.push_str(&tokens[end + 1].text);
+                end += 2;
+            }
+            let name = Name {
+                text: tokens[i].text.clone(),
+                pos: tokens[i].pos,
+            };
+            if is_reserved(&name.text) {
+                self.diagnostics.push(
+                    Diagnostic::error(
+                        "LEN-NAME-003",
+                        name.pos,
+                        format!("`{}` is reserved and cannot name a variable", name.text),
+                    )
+                    .with("name", name.text.clone()),
+                );
+            }
+            params.push(Param {
+                name,
+                ty: TypeRef::Named(ty),
+            });
+            i = end;
+        }
+        for row in expr.rows.iter_mut().flatten() {
+            self.typed_names(row, params);
+        }
+    }
+
     fn claim(&mut self, private: bool) -> Option<Item> {
         self.at += 1;
         let name = self.declared_name("a claim")?;
@@ -1375,22 +1374,11 @@ impl Parser {
         } else {
             Vec::new()
         };
-        if !self.expect("{") {
-            return None;
-        }
-        let mut atoms = Vec::new();
-        while !self.peek_is("}") {
-            if self.peek().is_none() {
-                self.syntax("expected `}` to close the claim");
-                return None;
-            }
-            atoms.push(self.line_tokens(Some("}")));
-        }
-        self.at += 1;
+        let body = self.propositions("claim")?;
         Some(Item::Claim {
             name,
             params,
-            atoms,
+            body,
             private,
         })
     }
@@ -1425,9 +1413,52 @@ mod tests {
         let source = "type Person\nconst Alice, Bob: Person\n\
                       rel knows(x: Person, y: Person) {\n    form english: x knows y\n}\n\
                       fact Alice knows Bob\nclaim C {\n    knows(Bob, Alice)\n}\n";
-        let (module, diagnostics) = parse(source, Level::OntologyOnly);
+        let (module, diagnostics) = parse(source, Level::Formal);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(module.items.len(), 5);
+    }
+
+    #[test]
+    fn rules_and_queries_are_ontology_declarations_and_claims_are_formal() {
+        let source = "rule R(x: P) { p(x) implies q(x) }\nquery Q { q(x: P) }\n\
+                      ?- q(A)\n?- p(x: m.P) and q(x)\n";
+        let (module, diagnostics) = parse(source, Level::OntologyOnly);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert!(matches!(&module.items[0], Item::Rule { name, .. } if name.text == "R"));
+        assert!(matches!(&module.items[1], Item::Query { name: Some(n), .. } if n.text == "Q"));
+        assert!(
+            matches!(&module.items[2], Item::Query { name: None, params, .. } if params.is_empty())
+        );
+        // The type is taken out of the pattern, and the variable stays.
+        let Item::Query { params, body, .. } = &module.items[3] else {
+            panic!("expected a query");
+        };
+        assert!(
+            matches!(&params[..], [Param { name, ty: TypeRef::Named(ty) }]
+            if name.text == "x" && ty.text == "m.P")
+        );
+        let Prop::And(_, parts) = &body[0] else {
+            panic!("expected a conjunction");
+        };
+        let written: Vec<&str> = parts[0]
+            .leaf()
+            .expect("an atom")
+            .tokens
+            .iter()
+            .map(|t| t.text.as_str())
+            .collect();
+        assert_eq!(written, ["p", "(", "x", ")"]);
+        let rules = |source: &str| -> Vec<(&str, u32, u32)> {
+            let (_, diagnostics) = parse(source, Level::OntologyOnly);
+            diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(rules("claim C { p(A) }\n"), [("LEN-L0-001", 1, 1)]);
+        assert_eq!(rules("? - p(A)\n"), [("LEN-SYNTAX-001", 1, 3)]);
+        assert_eq!(rules("type rule\n"), [("LEN-NAME-003", 1, 6)]);
+        assert_eq!(rules("private query Q { p(A) }\n"), [("LEN-VIS-003", 1, 1)]);
     }
 
     #[test]
@@ -1517,139 +1548,5 @@ mod tests {
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert!(matches!(&module.items[0], Item::Const { ty, .. } if ty.text == "m.P"));
-    }
-
-    #[test]
-    fn gates_formal_constructs() {
-        let source = "context K {\n    logic: fol\n}\ngoal G {\n    prove C in K\n}\n";
-        let (_, diagnostics) = parse(source, Level::OntologyOnly);
-        let seen: Vec<(&str, u32)> = diagnostics.iter().map(|d| (d.rule, d.pos.line)).collect();
-        assert_eq!(seen, [("LEN-L0-001", 1), ("LEN-L0-001", 4)]);
-        let (module, diagnostics) = parse(source, Level::Formal);
-        assert!(diagnostics.is_empty());
-        assert_eq!(module.items.len(), 2);
-    }
-
-    #[test]
-    fn rejects_a_verb_outside_a_goal() {
-        let (_, diagnostics) = parse("prove C in K\n", Level::Formal);
-        assert_eq!(diagnostics[0].rule, "LEN-GOAL-001");
-    }
-
-    fn formal_items(source: &str) -> Vec<Item> {
-        let (module, diagnostics) = parse(source, Level::Formal);
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
-        module.items
-    }
-
-    #[test]
-    fn parses_a_context() {
-        let source = "context K {\n    logic: fol   // first order\n    use A, m.b\n    \
-                      facts: r(*, A), all\n    toolchain: \"1.98\"\n    \
-                      assume {\n        forall x: P { r(x, x) }\n    }\n}\n";
-        let [Item::Context(context)] = &formal_items(source)[..] else {
-            panic!("expected one context");
-        };
-        assert_eq!(context.name.text, "K");
-        let [ContextEntry::Field { key, value }, ContextEntry::Use(used), ContextEntry::Facts(facts), ContextEntry::Field {
-            value: toolchain, ..
-        }, ContextEntry::Assume(assumed)] = &context.entries[..]
-        else {
-            panic!("unexpected entries: {:?}", context.entries);
-        };
-        assert_eq!((key.text.as_str(), value.text.as_str()), ("logic", "fol"));
-        assert_eq!((value.pos.line, value.pos.column), (2, 12));
-        let used: Vec<&str> = used.iter().map(|n| n.text.as_str()).collect();
-        assert_eq!(used, ["A", "m.b"]);
-        assert!(matches!(
-            &facts[..],
-            [FactSelection::Pattern { relation, args }, FactSelection::All(_)]
-                if relation.text == "r" && args[0].is_none() && args[1].is_some()
-        ));
-        assert_eq!(toolchain.text, "\"1.98\"");
-        assert_eq!(assumed.text, "forall x: P { r(x, x) }");
-        assert_eq!((assumed.pos.line, assumed.pos.column), (7, 9));
-    }
-
-    #[test]
-    fn keeps_a_body_as_written() {
-        let source =
-            "define a in K {\n    a(x, y) :- p(x, y).\n    a(x, z)  :-  p(x, y), a(y, z).\n}\n\
-                      formal C in K from \"C.lean\"\nassume in K { [1, 2) }\ndefine t(r) in K {}\n";
-        let items = formal_items(source);
-        let [Item::Define {
-            symbol,
-            params: None,
-            context,
-            body: Body::Text(body),
-            ..
-        }, Item::Formal {
-            claim,
-            body: Body::External(artifact),
-            ..
-        }, Item::Assume { body: assumed, .. }, Item::Define {
-            params: Some(params),
-            body: Body::Text(empty),
-            ..
-        }] = &items[..]
-        else {
-            panic!("unexpected items: {items:?}");
-        };
-        assert_eq!((symbol.text.as_str(), context.text.as_str()), ("a", "K"));
-        assert_eq!(
-            body.text,
-            "a(x, y) :- p(x, y).\n    a(x, z)  :-  p(x, y), a(y, z)."
-        );
-        assert_eq!((body.pos.line, body.pos.column), (2, 5));
-        assert_eq!(
-            (claim.text.as_str(), artifact.text.as_str()),
-            ("C", "\"C.lean\"")
-        );
-        assert_eq!(assumed.text, "[1, 2)");
-        assert_eq!(params[0].text, "r");
-        assert_eq!(empty.text, "");
-    }
-
-    #[test]
-    fn parses_a_goal() {
-        let source = "goal G {\n    needs A, B.C\n    budget 10m\n    \
-                      goal H {\n        justify J1 for C { using R\n reason: \"so\" }\n    }\n    \
-                      prove P1: C in K {\n        backend lean\n    }\n    \
-                      challenge C using E\n}\n";
-        let [Item::Goal(goal)] = &formal_items(source)[..] else {
-            panic!("expected one goal");
-        };
-        let needs: Vec<&str> = goal.needs.iter().map(|n| n.text.as_str()).collect();
-        assert_eq!(needs, ["A", "B.C"]);
-        assert_eq!(goal.constraints[0].key.text, "budget");
-        assert_eq!(goal.constraints[0].value.text, "10m");
-        let justify = &goal.goals[0].obligations[0];
-        assert_eq!(justify.target.text, "J1");
-        assert_eq!(justify.clauses[0].word.text, "for");
-        assert_eq!(justify.clauses[0].names[0].text, "C");
-        let written: Vec<(&str, &str)> = justify
-            .constraints
-            .iter()
-            .map(|c| (c.key.text.as_str(), c.value.text.as_str()))
-            .collect();
-        assert_eq!(written, [("using", "R"), ("reason", "\"so\"")]);
-        let prove = &goal.obligations[0];
-        assert_eq!(prove.label.as_ref().map(|l| l.text.as_str()), Some("P1"));
-        assert_eq!(prove.target.text, "C");
-        assert_eq!(prove.clauses[0].names[0].text, "K");
-        assert_eq!(prove.constraints[0].value.text, "lean");
-        assert_eq!(goal.obligations[1].clauses[0].word.text, "using");
-    }
-
-    #[test]
-    fn a_broken_formal_item_is_one_diagnostic() {
-        let source = "context K {\n    logic fol\n    use A\n}\ntype P\n";
-        let (module, diagnostics) = parse(source, Level::Formal);
-        let seen: Vec<(&str, u32)> = diagnostics.iter().map(|d| (d.rule, d.pos.line)).collect();
-        assert_eq!(seen, [("LEN-SYNTAX-001", 2)]);
-        assert_eq!(module.items.len(), 1);
-        let (_, diagnostics) = parse("goal G {\n    prove\n    type P\n}\n", Level::Formal);
-        let seen: Vec<&str> = diagnostics.iter().map(|d| d.rule).collect();
-        assert_eq!(seen, ["LEN-GOAL-010", "LEN-GOAL-009"]);
     }
 }

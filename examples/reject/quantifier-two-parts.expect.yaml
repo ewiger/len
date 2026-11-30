@@ -1,0 +1,6 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-CLAIM-001
+      severity: error
+      line: 9

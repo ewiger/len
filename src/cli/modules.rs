@@ -315,6 +315,19 @@ impl FileLoader {
 }
 
 impl Loader for FileLoader {
+    fn configuration(&self, module: &str) -> Result<String, String> {
+        let Some(project) = &self.roots.project else {
+            return Ok(String::new());
+        };
+        let file = project.join(".len/config.toml");
+        let text = match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+            Err(error) => return Err(format!("{}: {error}", file.display())),
+        };
+        len::objects::Configuration::from_toml(&text).map(|config| config.source(module))
+    }
+
     fn load(&self, module: &str) -> Option<String> {
         match &self.roots.sources(module)[..] {
             [(_, file)] => std::fs::read_to_string(file).ok(),

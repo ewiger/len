@@ -1,0 +1,27 @@
+module formal.knowledge.numerical
+import std.knowledge as k
+
+type Nat
+type U64
+const Mathematical, Machine, Comparison: k.Context
+const Naturals, Unsigned64: k.Representation
+const Encode, WrappingAddition: k.Transformation
+const Arithmetic, Information: k.Property
+const BoundedInputs, NoOverflow: k.Specification
+const AdditionProgram: k.Artifact
+// A partial encoding is relational: an fn would suggest a total mapping.
+rel encodes(n: Nat, machine: U64)
+rel within_range(n: Nat)
+rel safe_addition(a: Nat, b: Nat)
+rel encoding_total_on_range(r: Rel(Nat, U64))
+fact k.bounded(Unsigned64)
+fact k.transforms(Encode, Naturals, Unsigned64)
+fact k.transforms(WrappingAddition, Unsigned64, Unsigned64)
+claim RangeCoverage { encoding_total_on_range(encodes) }
+claim CheckedPrecondition { k.conforms(AdditionProgram, NoOverflow, Machine) }
+claim ArithmeticPreserved { k.preserves(Encode, Arithmetic, Comparison) }
+claim WrappingLosesInformation { k.loses(WrappingAddition, Information, Comparison) }
+fact k.applicable_under(Encode, CheckedPrecondition)
+fact k.depends_on(ArithmeticPreserved, RangeCoverage)
+fact k.depends_on(ArithmeticPreserved, CheckedPrecondition)
+// No literals, bounds solver, overflow checker, or arithmetic is hidden here.

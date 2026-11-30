@@ -1,0 +1,59 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "ArithmeticPreserved": "std.knowledge.preserves(Encode, Arithmetic, Comparison)",
+      "CheckedPrecondition": "std.knowledge.conforms(AdditionProgram, NoOverflow, Machine)",
+      "RangeCoverage": "encoding_total_on_range(encodes)",
+      "WrappingLosesInformation": "std.knowledge.loses(WrappingAddition, Information, Comparison)"
+    },
+    "constants": {
+      "AdditionProgram": "std.knowledge.Artifact",
+      "Arithmetic": "std.knowledge.Property",
+      "BoundedInputs": "std.knowledge.Specification",
+      "Comparison": "std.knowledge.Context",
+      "Encode": "std.knowledge.Transformation",
+      "Information": "std.knowledge.Property",
+      "Machine": "std.knowledge.Context",
+      "Mathematical": "std.knowledge.Context",
+      "Naturals": "std.knowledge.Representation",
+      "NoOverflow": "std.knowledge.Specification",
+      "Unsigned64": "std.knowledge.Representation",
+      "WrappingAddition": "std.knowledge.Transformation"
+    },
+    "facts": [
+      "std.knowledge.bounded(Unsigned64)",
+      "std.knowledge.transforms(Encode, Naturals, Unsigned64)",
+      "std.knowledge.transforms(WrappingAddition, Unsigned64, Unsigned64)",
+      "std.knowledge.applicable_under(Encode, CheckedPrecondition)",
+      "std.knowledge.depends_on(ArithmeticPreserved, RangeCoverage)",
+      "std.knowledge.depends_on(ArithmeticPreserved, CheckedPrecondition)"
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "encodes(n: Nat, machine: U64)"
+      },
+      {
+        "forms": {},
+        "relation": "within_range(n: Nat)"
+      },
+      {
+        "forms": {},
+        "relation": "safe_addition(a: Nat, b: Nat)"
+      },
+      {
+        "forms": {},
+        "relation": "encoding_total_on_range(r: Rel(Nat, U64))"
+      }
+    ],
+    "types": [
+      "Nat",
+      "U64"
+    ]
+  },
+  "module": "formal.knowledge.numerical",
+  "path": "formal/knowledge/numerical.len",
+  "status": "ok"
+}

@@ -1,65 +1,109 @@
 # LEN Book
 
 Most of what we know, we know because somebody said so. A page states that a
-sorting routine is correct, that a customer belongs to a segment, that an
-order is never placed twice. The statement is useful, and it is also the end
-of the trail: nothing on the page says what it was based on, who checked it,
-or whether it would still hold after last week's change.
+sorting routine is correct, that one crate never depends on another, that an
+interval lies inside a second one. The statement is useful, and it is also
+the end of the trail: nothing on the page says what it was based on, who
+checked it, or whether it would still hold after last week's change.
 
 LEN is a language for the part that is usually missing. In it we say what
-exists and what is claimed about it. We say what a claim means, in a logic or
-in a programming language. We say what work would settle it: a proof, a test
-run, a measurement, a person's judgment. Then a command does the work and
-records the result beside the thing it is about, together with what the
-result rested on. When one of those inputs changes, the result is marked
-stale, and the work is listed again.
+exists and what is claimed about it. We say who is asked to settle a claim,
+and what they may take for granted. Then a command does the work and records
+the result together with what it rested on. When one of those inputs changes,
+the result is stale, and the work is listed again.
 
-The language keeps apart things that are easy to run together. A claim is not
-a fact. A statement of what a claim means is not evidence for it. A test that
-passed is evidence, and a proof is a proof, and neither is the other. What
-counts as true depends on where the question is asked: a logic has two truth
-values, and a body of evidence that may conflict or be missing needs four.
+## If you know Prolog or Datalog
 
-The book has three chapters. Read them in order on a first visit.
+Then you know half of LEN already, and the book leans on that. Here is the
+oldest program in logic programming, in Prolog:
+
+```prolog
+parent(alice, bob).
+parent(bob, carol).
+
+ancestor(X, Y) :- parent(X, Y).
+ancestor(X, Z) :- parent(X, Y), ancestor(Y, Z).
+
+?- ancestor(alice, carol).
+```
+
+Three kinds of line: facts, rules and a query. LEN has the same three, and it
+asks a question about each that Prolog does not ask.
+
+| Prolog writes | LEN asks | So LEN writes |
+| --- | --- | --- |
+| a fact | of what kind are these things? | `type`, `const` and `rel` first, then `fact` |
+| a rule | who applies it? | a `rule`, declared, which a query applies and a resolver must select |
+| a query | answered by whom, from what? | a `?-` query at the ontology level, answered from the facts and rules in scope; and a `goal`, routed to a resolver that names a backend, its premises and its rules |
+| `true.` | and tomorrow? | a record with the outcome, the proof and a digest of every input |
+
+In Prolog a rule in the file is the law of the file. In LEN a rule is an
+inference principle, declared with a name and an identity of its own. It is
+not a statement that is true or open: it is a way of getting from statements
+to statements, and what matters is who applies it. A query at the ontology level applies the rules in scope. A
+resolver applies only the rules it selects, so two resolvers may read one
+file and select different rules, and each result says which. What is put up
+for judgment is a `claim`: nobody has to believe it until work settles it.
+Those two changes are most of the language.
+
+The book also borrows from Datalog, which runs rules bottom-up to a fixed
+point; from Lean, where a proposition is proved by a term a checker accepts;
+from Terraform, where `plan` shows what `apply` would do; and from Rust,
+whose checker reports precisely before anything runs.
+
+## The levels
+
+LEN is layered, and the layers are small.
+
+| Level | Says | Words |
+| --- | --- | --- |
+| **L0**, the ontology level | what exists, what is asserted, how more is derived, and it asks | `type` `const` `rel` `fn` `decl` `fact` `rule` `query` `?-` |
+| **L1**, the mechanisms | other ways to write a relation, propositions put up for judgment, and requests | `form` `claim` `goal` |
+| Propositions | how atoms are composed, in a rule at L0 and in a claim or a goal at L1 | `and` `or` `not` `implies` `forall` `exists` |
+| The library | resolvers, backends, contexts, evidence, judgments | no words: these are types and relations declared in LEN |
+| Extensions | what the vocabulary is in Lean, natively | no words: an `extension.toml` beside native sources |
+
+Everything a reader might expect to be a keyword, such as *context*,
+*resolver*, *evidence* or *proof*, is a name declared in a library written in
+LEN. The compiler knows the words in this table and the module system.
 
 ## Following along
 
-[[/install|Install `len`]], then check any program in the book:
+[[/install|Install `len`]], make a folder a project, and check a program:
 
 ```sh
+len init
 len check club.len
 ```
 
-A command that finds nothing wrong prints nothing and exits with 0.
+A command that finds nothing wrong prints nothing and exits with 0. Every
+program in the book was run through `len`, and the output shown is what the
+command printed.
 
 ## The three chapters
 
-1. [[01-the-language/index|The language]]. Its constructs, and the three
-   things they keep apart: what exists, what it means, and what is wanted.
-   Meaning is given in a context, and a context is either a logic or a
-   programming language. This is where code and logic meet: both are
-   languages in which one claim can be stated.
-2. [[02-verification-by-design/index|Verification by design]]. Requirements
-   harder than a single fact, taken from software, and established two ways:
-   by a proof in a logic, and by a program with its tests. The running
-   example is an order that must be placed once, however many times the
-   request arrives.
-3. [[03-advanced-reasoning/index|Advanced reasoning]]. LEN inside a
-   knowledge base. HyperMarkdown vaults hold the cards and the records, HQL
-   reads them, and extensions bring in other reasoners: provers, test
-   runners, models and people who judge. This chapter covers the life of a
-   result: recorded, relied on, stale, revised.
+1. [[01-the-language/index|The language]]. L0 and L1, from a first fact to a
+   recorded proof: types and relations, forms, modules, rules and queries,
+   goals and resolvers, and where Horn clauses stop.
+2. [[02-verification-by-design/index|Verification by design]]. The
+   vocabulary is written first and says nothing about implementation. An
+   extension implements it in Lean, and claims about intervals are proved and
+   refuted there. Then the same method is pointed at programs: sorting,
+   division and the states of an order.
+3. [[03-advanced-reasoning/index|Advanced reasoning]]. Knowledge about
+   knowledge: contexts, evidence, witnesses and judgments as ordinary
+   vocabulary, claims about claims, and the life of a result in a knowledge
+   base.
 
 ## What works today
 
-The book separates the language as built from its design, and each page says
-at its head which it describes. On 2026-11-30:
+Each card says at its head whether it describes what is built. On
+2026-11-30:
 
 | Chapter | State |
 | --- | --- |
-| 1. The language | the ontology and modules are checked; contexts and goals are parsed and name-checked; a claim in a Horn context is proved by `len plan` and `len apply` |
-| 2. Verification by design | the requirements can be stated and checked; no backend proves them or runs their tests yet |
-| 3. Advanced reasoning | records are written, one for each claim; the rest is design |
+| 1. The language | built: checked, planned, applied and recorded, with the `horn` backend |
+| 2. Verification by design | intervals are proved in Lean today; the program examples are stated and checked, and wait for their extensions |
+| 3. Advanced reasoning | the vocabulary is checked and one policy is derived; judging evidence and the knowledge base are design |
 
-[[/status|What works today]] has the full table. One section of the first
-chapter is written so far: [[01-the-language/a-first-ontology|A first ontology]].
+[[/status|What works today]] has the full table.

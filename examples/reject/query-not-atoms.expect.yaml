@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-QUERY-001
+      line: 10
+      column: 4
+      query: "?1"

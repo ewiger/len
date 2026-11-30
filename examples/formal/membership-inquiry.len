@@ -1,56 +1,22 @@
-// The membership cycle, first inquiry (design notes, complete inquiry cycles):
-// conflicting evidence, one justification for and one against, and a
-// conclusion that is expected to come out as `both`.
-
+// Evidence and judgments are vocabulary. No weighing adapter is installed.
 module formal.membership_inquiry
+from ontology.membership import Bob, CERN, member
+import std.knowledge as k
+import std.knowledge.inquiry as inquiry
+import std.knowledge.truth as truth
 
-from ontology.membership import Person, Organization, member, Bob, CERN, Membership
-
-rel terminated_membership(person: Person, organization: Organization)
-
-evidence Register for Membership {
-    source: "../fixtures/register.csv"
-    content: member(Bob, CERN)
-    freshness: 30d
+type Observation { source: k.Resource }
+rel supports(e: Observation, c: ClaimRef) {
+    form english: e supports c
 }
-
-evidence Termination against Membership {
-    source: "../fixtures/termination.txt"
-    content: terminated_membership(Bob, CERN)
-}
-
-// The context is where the question is settled. It weighs evidence, and
-// evidence can speak for a claim, against it, both ways or not at all, so its
-// truth values are four, not two. It selects no facts: nothing about Bob is a
-// premise here, and everything has to come from evidence.
-context MembershipReview {
-    logic: belnap
-    truth: four_valued      // true, false, both, neither
-    use Person, Organization, member, terminated_membership
-}
-
-// What the claim says in this review. The ontology atom is `member(Bob,
-// CERN)`; the review reads it as current membership, which a termination
-// would defeat. Another context could read the same claim differently.
-formal Membership in MembershipReview {
-    member(Bob, CERN) and not terminated_membership(Bob, CERN)
-}
-
-goal MembershipSettled {
-    justify J1 for Membership {
-        using Register
-        reason: "Bob appears in the personnel register."
-    }
-
-    justify J2 against Membership {
-        using Termination
-        reason: "The termination record may contradict current membership."
-    }
-
-    // One justification for, one against: in a four-valued context the
-    // conclusion is `both`. A current register would be new evidence, and
-    // could move it to `true` or to `false`.
-    conclude Membership in MembershipReview {
-        using J1, J2
-    }
-}
+rel challenges(e: Observation, c: ClaimRef)
+rel weighed(c: ClaimRef, ctx: k.Context)
+claim Membership { Bob belongs_to CERN }
+decl RegisterFile: k.Resource { uri: "../fixtures/register.csv" format: "csv" }
+decl TerminationFile: k.Resource { uri: "../fixtures/termination.txt" format: "text" }
+decl Register: Observation { source: RegisterFile }
+decl Termination: Observation { source: TerminationFile }
+decl MembershipReview: k.Context { description: "Review conflicting membership evidence" }
+claim RegisterRelevant { Register supports Membership }
+claim TerminationRelevant { challenges(Termination, Membership) }
+goal MembershipSettled { weighed(Membership, MembershipReview) }

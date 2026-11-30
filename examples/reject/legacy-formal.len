@@ -1,0 +1,2 @@
+module reject.legacy_formal
+formal C in K { p(A). }

@@ -1,0 +1,49 @@
+// Rules and queries at the ontology level. A rule is a declared inference
+// principle; a query asks the facts and the rules in scope, with no resolver
+// and no goal. `len check --ontology-only` answers every query below.
+
+module ontology.ancestry_queries
+
+type Person
+type City
+
+const Alice, Bob, Carol, Dan: Person
+const Minsk, Geneva: City
+
+rel parent(x: Person, y: Person) {
+    form english: x is parent of y
+}
+rel ancestor(x: Person, y: Person) {
+    form english: x is ancestor of y
+}
+rel lives_in(person: Person, city: City)
+
+fact Alice is parent of Bob
+fact Bob is parent of Carol
+fact lives_in(Bob, Minsk)
+fact lives_in(Carol, Geneva)
+
+/// A parent is an ancestor.
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+/// An ancestor of a parent's child is an ancestor.
+rule Through {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+
+// Derived through both rules.
+?- Alice is ancestor of Carol
+// Not derived, which is not a refutation: these facts and rules do not give it.
+?- Dan is ancestor of Alice
+
+/// Everyone descended from Alice.
+query Descendants {
+    ancestor(Alice, who: Person)
+}
+
+// A variable is written with its type where it first occurs, and bare after
+// that. It takes names of that type only: `where` is a city.
+?- Alice is ancestor of who: Person and lives_in(who, where: City)

@@ -1,0 +1,149 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "ContextReview": "reviewable(Classical)",
+      "EvidenceRelevance": "std.knowledge.inquiry.supports(Cases, ContextReview, Classical)",
+      "WitnessAccepted": "std.knowledge.inquiry.establishes(Proof, Meaning, Classical)"
+    },
+    "constants": {
+      "Bindings": "std.knowledge.BindingMap",
+      "Build": "std.knowledge.Method",
+      "Cases": "std.knowledge.inquiry.Evidence",
+      "CasesFile": "std.knowledge.Artifact",
+      "CasesSource": "std.knowledge.Resource",
+      "Classical": "std.knowledge.Context",
+      "Formula": "std.knowledge.Representation",
+      "Meaning": "std.knowledge.Interpretation",
+      "Proof": "std.knowledge.inquiry.Witness",
+      "ProofFile": "std.knowledge.Artifact",
+      "ProofSource": "std.knowledge.Resource",
+      "RustCompiler": "std.knowledge.Adapter"
+    },
+    "facts": [
+      "std.knowledge.artifact_resource(ProofFile, ProofSource)",
+      "std.knowledge.artifact_resource(CasesFile, CasesSource)"
+    ],
+    "goals": [],
+    "objects": [
+      {
+        "name": "Bindings",
+        "type": "std.knowledge.BindingMap",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "Classical"
+          },
+          "resource": {
+            "kind": "ref",
+            "value": "ProofSource"
+          }
+        }
+      },
+      {
+        "name": "Build",
+        "type": "std.knowledge.Method",
+        "value": {
+          "adapter": {
+            "kind": "ref",
+            "value": "RustCompiler"
+          },
+          "operation": {
+            "kind": "string",
+            "value": "build"
+          }
+        }
+      },
+      {
+        "name": "Cases",
+        "type": "std.knowledge.inquiry.Evidence",
+        "value": {
+          "artifact": {
+            "kind": "ref",
+            "value": "CasesFile"
+          }
+        }
+      },
+      {
+        "name": "CasesSource",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "csv"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "fixtures/sort-cases.csv"
+          }
+        }
+      },
+      {
+        "name": "Classical",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "classical review"
+          }
+        }
+      },
+      {
+        "name": "Meaning",
+        "type": "std.knowledge.Interpretation",
+        "value": {
+          "context": {
+            "kind": "ref",
+            "value": "Classical"
+          },
+          "representation": {
+            "kind": "ref",
+            "value": "Formula"
+          },
+          "subject": {
+            "kind": "ref",
+            "value": "ContextReview"
+          }
+        }
+      },
+      {
+        "name": "Proof",
+        "type": "std.knowledge.inquiry.Witness",
+        "value": {
+          "artifact": {
+            "kind": "ref",
+            "value": "ProofFile"
+          },
+          "interpretation": {
+            "kind": "ref",
+            "value": "Meaning"
+          }
+        }
+      },
+      {
+        "name": "ProofSource",
+        "type": "std.knowledge.Resource",
+        "value": {
+          "format": {
+            "kind": "string",
+            "value": "lean"
+          },
+          "uri": {
+            "kind": "string",
+            "value": "fixtures/Sort.lean"
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "reviewable(ctx: std.knowledge.Context)"
+      }
+    ],
+    "types": []
+  },
+  "module": "formal.knowledge.configured",
+  "path": "formal/knowledge/configured.len",
+  "status": "ok"
+}

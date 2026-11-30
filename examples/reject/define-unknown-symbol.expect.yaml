@@ -1,7 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-FORMAL-002
-      line: 16
-      column: 8
-      name: descendant

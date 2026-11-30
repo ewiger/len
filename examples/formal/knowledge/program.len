@@ -1,0 +1,35 @@
+module formal.knowledge.program
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+const ProofContext, RustContext, Comparison: k.Context
+const Specification, ConstructiveTerm, ExtractedCode, IndependentCode: k.Representation
+const Extraction, IndependentTranslation: k.Transformation
+const FunctionalCorrectness, Termination: k.Property
+const ExtractedArtifact, IndependentArtifact, ProofFile, FailingInput: k.Artifact
+const Contract: k.Specification
+const FormalContract: k.Interpretation
+const Proof, Counterexample: q.Witness
+const CheckProof, Compile: k.Method
+
+claim ExtractedCorrect { k.conforms(ExtractedArtifact, Contract, RustContext) }
+claim IndependentCorrect { k.conforms(IndependentArtifact, Contract, RustContext) }
+claim SameSignature { k.signature_compatible(ExtractedCode, IndependentCode) }
+claim SameMeaning { k.corresponds(ExtractedCode, IndependentCode, Comparison) }
+claim ProofPreserved { k.preserves(Extraction, FunctionalCorrectness, Comparison) }
+claim TerminationPreserved { k.preserves(Extraction, Termination, Comparison) }
+claim TranslationAdequate { k.preserves(IndependentTranslation, FunctionalCorrectness, Comparison) }
+fact k.interprets(FormalContract, ExtractedCorrect, ProofContext)
+fact q.witness_artifact(Proof, ProofFile)
+fact q.candidate_for(Proof, FormalContract)
+fact q.witness_artifact(Counterexample, FailingInput)
+fact k.transforms(Extraction, ConstructiveTerm, ExtractedCode)
+fact k.transforms(IndependentTranslation, Specification, IndependentCode)
+fact k.depends_on(ExtractedCorrect, ProofPreserved)
+fact k.depends_on(IndependentCorrect, TranslationAdequate)
+// A counterexample is also a candidate until the adapter checks its scope.
+const IndependentContract: k.Interpretation
+fact k.interprets(IndependentContract, IndependentCorrect, RustContext)
+fact q.candidate_for(Counterexample, IndependentContract)
+claim CounterexampleChecks { q.counterexample_to(Counterexample, IndependentContract) }
+claim ProofCheckerAdequate { q.adequate_for(CheckProof, ProofPreserved, Comparison) }

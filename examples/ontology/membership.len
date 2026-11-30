@@ -1,5 +1,6 @@
 // The ontology-level baseline (LEN-0003): types, constants, a relation with
-// two named forms, a fact and a claim.
+// two named forms, a fact, and two queries asked of it. A claim about
+// membership is formal reasoning: see formal/membership-inquiry.len.
 
 module ontology.membership
 
@@ -16,6 +17,5 @@ rel member(person: Person, organization: Organization) {
 
 fact member(Alice, CERN)
 
-claim Membership {
-    Bob belongs_to CERN
-}
+?- Alice belongs_to CERN
+?- CERN contains who: Person

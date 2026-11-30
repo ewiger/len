@@ -3,10 +3,7 @@
   "elaborated": {
     "claims": {},
     "constants": {},
-    "contexts": [],
-    "definitions": [],
     "facts": [],
-    "formals": [],
     "goals": [],
     "relations": [
       {
@@ -21,8 +18,7 @@
         "relation": "invited(person: modules.Person, organization: modules.Organization)"
       }
     ],
-    "types": [],
-    "unchecked": []
+    "types": []
   },
   "module": "modules.membership",
   "path": "modules/membership.len",

@@ -26,7 +26,8 @@ conclusions no longer stand.
 cargo install len-lang
 ```
 
-LEN is at 0.1.1 and is being built. [[status|What works today]] says how far
+LEN 0.2.0 replaces the grammar of 0.1 with the relational one, so a program
+written for 0.1 needs rewriting. [[status|What works today]] says how far
 each part reaches.
 
 </div>
@@ -36,39 +37,35 @@ each part reaches.
 
     ```len
     module family
+    import std.knowledge as k
+    import std.resolution as r
 
     type Person
     const Alice, Bob, Carol: Person
-
     rel parent(x: Person, y: Person)
     rel ancestor(x: Person, y: Person)
-
     fact parent(Alice, Bob)
     fact parent(Bob, Carol)
+    claim AliceAncestorOfCarol { ancestor(Alice, Carol) }
 
-    claim AliceAncestorOfCarol {
-        ancestor(Alice, Carol)
+    rule Direct {
+        forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+    }
+    rule Transitive {
+        forall x, y, z: Person {
+            parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+        }
     }
 
-    context Family {
-        logic: horn
-        use Person, parent, ancestor
-        facts: parent(*, *)
-    }
+    decl Horn: r.Backend { name: "horn" }
+    decl World: k.Context { description: "Family relationships" }
+    decl Family: r.Resolver { backend: Horn context: World }
+    fact r.premises(Family, parent)
+    fact r.uses_rule(Family, Direct)
+    fact r.uses_rule(Family, Transitive)
+    fact r.handles(Family, ancestor)
 
-    define ancestor in Family {
-        ancestor(x, y) :- parent(x, y).
-        ancestor(x, z) :- parent(x, y), ancestor(y, z).
-    }
-
-    formal AliceAncestorOfCarol in Family {
-        ancestor(Alice, Carol).
-    }
-
-    goal AncestryOfCarol {
-        prove AliceAncestorOfCarol in Family
-        conclude AliceAncestorOfCarol in Family
-    }
+    goal AncestryOfCarol { AliceAncestorOfCarol }
     ```
 
 === "Plan"
@@ -81,12 +78,12 @@ each part reaches.
     len will perform the following actions on target local (/home/ada/family):
 
     Run:
-      > run       prove AliceAncestorOfCarol in Family   backend horn
+      > run       resolve AncestryOfCarol in Family   backend horn
       = 0 results current
 
     Write:
-      + create    len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
-                  known after apply: prove AliceAncestorOfCarol in Family
+      + create    len/goals/family/AncestryOfCarol.record.yaml   record goal/family.AncestryOfCarol
+                  known after apply: resolve AncestryOfCarol in Family
       = 0 resources unchanged
 
     Plan: 1 to run, 1 to create.
@@ -100,44 +97,20 @@ each part reaches.
 
     ```text
     Ran:
-      > prove AliceAncestorOfCarol in Family   backend horn   satisfied: proved in 2 clause steps
-                                               derivation sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
+      > resolve AncestryOfCarol in Family   backend horn   satisfied: proved in 2 clause steps
 
     Wrote:
-      created   len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
+      created   len/goals/family/AncestryOfCarol.record.yaml   record goal/family.AncestryOfCarol
 
     Apply: 1 run, 1 written, 0 skipped, 0 failed.
     ```
 
 === "Record"
 
-    ```yaml
-    # A record written by `len apply`. The `len` key is its stamp: an edit to
-    # anything below it is detected by the next `len plan`.
-    len:
-      resource: claim/family.AliceAncestorOfCarol
-      digest: sha256:ed99f8ec5334fef6ffa5fa3e83264ead689dfcf9f6c4d9daed3d701d07ff21a6
-      inputs: sha256:8e5800bb9275df355c792e58b5f96c481aa4a45161d276604519fa5217239df6
-      applied: 2026-11-30T09:33:53Z
-    claim: AliceAncestorOfCarol
-    module: family
-    atom: ancestor(Alice, Carol)
-    results:
-    - obligation: prove AliceAncestorOfCarol in Family
-      context: Family
-      backend: horn
-      version: 0.1.0
-      inputs: sha256:7796d6ac120798ba056afe91c36cf4aa24c75fcd96c60c6a1bc3cf026a39cdf8
-      outcome: satisfied
-      artifact: sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
-      kind: derivation
-      summary: proved in 2 clause steps
-    conclusions:
-    - context: Family
-      value: 'true'
-      from: prove AliceAncestorOfCarol in Family
-      artifact: sha256:0f63251c40dd6ed601695fe454eda659ef6b89fb61eb9608584c3912fdd0fcb7
-    ```
+    The goal record names `AncestryOfCarol`, preserves the requested proposition
+    `ancestor(Alice, Carol)`, and cites the resolver, backend version, input
+    digest and derivation artifact. Its outcome is `satisfied`. No truth
+    judgment is inferred automatically.
 
 === "Stale"
 
@@ -146,12 +119,12 @@ each part reaches.
 
     ```text
     Run:
-      > run       prove AliceAncestorOfCarol in Family   backend horn
+      > run       resolve AncestryOfCarol in Family   backend horn
       = 0 results current
 
     Write:
-      ~ update    len/claims/family/AliceAncestorOfCarol.record.yaml   record claim/family.AliceAncestorOfCarol
-                  known after apply: prove AliceAncestorOfCarol in Family
+      ~ update    len/goals/family/AncestryOfCarol.record.yaml   record goal/family.AncestryOfCarol
+                  known after apply: resolve AncestryOfCarol in Family
       = 0 resources unchanged
 
     Plan: 1 to run, 1 to update.
@@ -169,23 +142,23 @@ each part reaches.
 is run until a goal asks for it, and nothing is written until a plan has
 listed it.</p>
 
-<div class="len-flow" aria-label="A claim is stated, given meaning, wanted, run and recorded">
+<div class="len-flow" aria-label="A claim is stated, routed, wanted, run and recorded">
   <div class="len-flow__stage">
     <p class="len-flow__label">Stated</p>
-    <ul class="len-flow__chips"><li>type</li><li>const</li><li>rel</li><li>fact</li><li>claim</li></ul>
-    <p class="len-flow__note">What exists, what is asserted, and what is only put forward.</p>
+    <ul class="len-flow__chips"><li>type</li><li>const</li><li>rel</li><li>fn</li><li>fact</li><li>rule</li><li>claim</li></ul>
+    <p class="len-flow__note">What exists, what is asserted, how more is derived, and what is only put forward.</p>
   </div>
   <div class="len-flow__arrow" aria-hidden="true"></div>
   <div class="len-flow__stage len-flow__stage--key">
-    <p class="len-flow__label">Given meaning</p>
-    <ul class="len-flow__chips"><li>context</li><li>define</li><li>formal</li><li>assume</li></ul>
-    <p class="len-flow__note">A context names a logic, its truth values and its premises.</p>
+    <p class="len-flow__label">Routed</p>
+    <ul class="len-flow__chips"><li>Resolver</li><li>premises</li><li>uses_rule</li><li>uses</li></ul>
+    <p class="len-flow__note">A resolver names a backend, the facts it takes as premises, the rules it selects, and an extension.</p>
   </div>
   <div class="len-flow__arrow" aria-hidden="true"></div>
   <div class="len-flow__stage">
     <p class="len-flow__label">Wanted</p>
-    <ul class="len-flow__chips"><li>goal</li><li>prove</li><li>conclude</li></ul>
-    <p class="len-flow__note">Work that is desired and has not happened.</p>
+    <ul class="len-flow__chips"><li>goal</li><li>not</li><li>forall</li><li>exists</li></ul>
+    <p class="len-flow__note">A proposition that is desired and has not been settled.</p>
   </div>
   <div class="len-flow__arrow" aria-hidden="true"></div>
   <div class="len-flow__stage">
@@ -201,24 +174,27 @@ listed it.</p>
   </div>
 </div>
 
-<p class="len-flow__return"><strong>Stale.</strong> When a fact, a definition
-or a context changes, the stamp of a record no longer matches, and the next
-plan lists the run again.</p>
+<p class="len-flow__return"><strong>Stale.</strong> When a fact, a selected
+rule or a proof changes, the stamp of a record no longer matches, and the
+next plan lists the run again.</p>
 
 <div class="len-pillars" markdown>
 
 <div markdown>
 ### A claim is not a fact
 
-A `fact` is taken as given. A `claim` is open until work settles it, and a
-statement of what the claim means is not evidence for it.
+A `fact` is taken as given. A `claim` is open until work settles it. A
+`goal` asks for that work. A `rule` is something else: an inference
+principle, which takes no position on any proposition. It is declared, and
+a resolver applies it only by selecting it. At the ontology level a `?-` query asks the facts and rules in
+scope, and `len check` answers it.
 </div>
 
 <div markdown>
 ### Truth belongs to the context
 
-A result is about one context. A proof in a Horn context with its facts is
-not a proof in first-order logic, and LEN never treats it as one.
+A result is about one resolver and its context. A derivation from one set of
+premises is not a proof from another, and "not derived" is never "false".
 </div>
 
 <div markdown>
@@ -270,32 +246,32 @@ means it is specified, or being specified, and not built.</p>
 <div class="len-tiles" markdown>
 
 - **The ontology level**
-  <span>`type`, `const`, `rel` with its forms, `fact` and `claim`, checked by `len check`.</span>
+  <span>`type`, `const`, `rel` with its forms, `fn`, `decl`, `fact` and `rule`, checked by `len check`, which also answers `?-` queries from the facts and rules in scope.</span>
   <span class="len-state len-state--built">built</span>
 - **Modules**
-  <span>`module`, `import` and `from`, module roots, visibility and cycles, for `.len` files.</span>
+  <span>`module`, `import` and `from`, module roots, visibility and cycles, and a bundled standard library.</span>
   <span class="len-state len-state--built">built</span>
-- **Contexts and meaning**
-  <span>`context`, `define`, `formal` and `assume` are parsed and name-checked. Only Horn bodies are read.</span>
-  <span class="len-state len-state--part">in part</span>
-- **Goals**
-  <span>`goal` and `needs` are checked. `prove` and `conclude` have behaviour; the other verbs are reserved.</span>
-  <span class="len-state len-state--part">in part</span>
-- **Plan and apply**
-  <span>For `prove` in a Horn context, and `conclude` in a two-valued one.</span>
-  <span class="len-state len-state--part">in part</span>
+- **Compound claims**
+  <span>`not`, `and`, `or`, `implies`, `forall`, `exists` and function application. A claim is put up for judgment at the formal level; a rule is declared, and a resolver selects it.</span>
+  <span class="len-state len-state--built">built</span>
+- **Goals and resolvers**
+  <span>A goal is a proposition. Typed resolver objects route it to a backend, with its premises.</span>
+  <span class="len-state len-state--built">built</span>
+- **The `horn` backend**
+  <span>Finite positive Horn inference, bottom-up. It keeps the derivation, or the least model.</span>
+  <span class="len-state len-state--built">built</span>
+- **Extensions and Lean**
+  <span>An `extension.toml` binds declarations to Lean. Claims are translated, and Lean checks the supplied proof.</span>
+  <span class="len-state len-state--built">built</span>
 - **Records and stale results**
-  <span>One record for each claim, with its stamp. A changed input lists the run again.</span>
-  <span class="len-state len-state--part">in part</span>
-- **First-order logic**
-  <span>A frontend for `fol` contexts, and a prover behind it.</span>
-  <span class="len-state len-state--design">design</span>
-- **Evidence and four truth values**
-  <span>`evidence`, `justify`, and conclusions that are `true`, `false`, `both` or `neither`.</span>
-  <span class="len-state len-state--design">design</span>
+  <span>One record for each goal, with its stamp. A changed input lists the run again, and a hand edit is reported.</span>
+  <span class="len-state len-state--built">built</span>
 - **Programs as results**
-  <span>A context in a programming language, where a passing test is evidence for a claim.</span>
+  <span>A `rust` backend, where a build or a passing test answers a claim.</span>
   <span class="len-state len-state--design">design</span>
+- **Evidence and judgment**
+  <span>The vocabulary is checked. Weighing evidence, and results as judgments, are not built.</span>
+  <span class="len-state len-state--part">in part</span>
 
 </div>
 
@@ -332,18 +308,16 @@ reads it. LEN produces and maintains what HQL reads.
 <div class="len-parts" markdown>
 
 - <span class="len-part-no">1</span> [[book/01-the-language/index|**The language**]]
-  <span class="len-part-text">The constructs: what exists, what it means, what is wanted. A context is a logic or a programming language, and one claim can be stated in both.</span>
-  <span class="len-state len-state--part">in part</span>
+  <span class="len-part-text">From a first fact to a recorded proof, beside the Prolog it resembles: types and relations, forms, modules, rules and queries, goals and resolvers, and where Horn clauses stop.</span>
+  <span class="len-state len-state--built">built</span>
 - <span class="len-part-no">2</span> [[book/02-verification-by-design/index|**Verification by design**]]
-  <span class="len-part-text">Requirements from software, established by a proof and by a program with its tests. The example is an order placed once, by an idempotency key.</span>
-  <span class="len-state len-state--design">design</span>
+  <span class="len-part-text">The vocabulary first, the implementation in an extension. Claims about intervals proved and refuted in Lean, then sorting, division and the states of an order.</span>
+  <span class="len-state len-state--part">in part</span>
 - <span class="len-part-no">3</span> [[book/03-advanced-reasoning/index|**Advanced reasoning**]]
-  <span class="len-part-text">LEN in a knowledge base: HyperMarkdown vaults, HQL, reasoners and judges as extensions, and the life of a result.</span>
-  <span class="len-state len-state--design">design</span>
+  <span class="len-part-text">Knowledge about knowledge: contexts, evidence, witnesses and judgments as ordinary vocabulary, and the life of a result in a knowledge base.</span>
+  <span class="len-state len-state--part">in part</span>
 
 </div>
-
-One section is written so far: [[book/01-the-language/a-first-ontology|A first ontology]].
 
 </section>
 

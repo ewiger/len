@@ -9,21 +9,22 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use len::core::backend::{wanted, Backend, Inputs};
-use len::core::{digest, Diagnostic, Level, Module, Severity};
+use len::core::{digest, Claim, Diagnostic, Level, Module, Severity};
 use len::elaborator::check_file;
 use len::horn::HornBackend;
+use len::lean::LeanBackend;
 use len::state::State;
-use len::sync::{Conclusion, Found, Manifest, Record, ResultEntry, Stamp};
+use len::sync::{Found, Manifest, Record, ResultEntry, Stamp};
 use serde_json::{json, Value};
 
 use crate::cli::modules::{module_path, FileLoader};
 use crate::cli::project::{Project, Target};
 use crate::{collect, FOUND_ERRORS, INTERNAL, USAGE};
 
-/// The backends of this build. `horn` is built in and needs no declaration
-/// in the project's configuration.
+/// The backends of this build. A resolver names one through its
+/// `std.resolution.Backend`; extensions supply what it reads.
 pub fn backends() -> Vec<Box<dyn Backend>> {
-    vec![Box::new(HornBackend)]
+    vec![Box::new(HornBackend), Box::new(LeanBackend)]
 }
 
 /// A run an apply would start.
@@ -40,7 +41,7 @@ pub struct RunAction {
 pub enum Status {
     /// A result for these inputs exists: in the record, or pending in the
     /// state.
-    Current(ResultEntry),
+    Current(Box<ResultEntry>),
     /// An apply would run it: an index into [`Plan::runs`].
     Run(usize),
     /// No backend can run it, and why.
@@ -96,8 +97,6 @@ pub struct ClaimPlan {
     /// The record's path, relative to the vault.
     pub path: String,
     pub proofs: Vec<Proof>,
-    /// The boolean contexts a conclusion is wanted in.
-    pub conclusions: Vec<String>,
     /// The digest the record's stamp would carry as `inputs`.
     pub inputs: String,
     pub action: Action,
@@ -126,34 +125,18 @@ impl ClaimPlan {
         let mut entries = Vec::new();
         for proof in &self.proofs {
             match &proof.status {
-                Status::Current(entry) => entries.push(entry.clone()),
+                Status::Current(entry) => entries.push((**entry).clone()),
                 Status::Run(index) => entries.push(results.get(*index)?.clone()?),
                 Status::NotRunnable(_) => {}
             }
         }
-        // In a boolean context a conclusion is `true` when the proof was
-        // checked. Otherwise there is none: not derived is not false.
-        let conclusions = self
-            .conclusions
-            .iter()
-            .filter_map(|context| {
-                let proved = entries
-                    .iter()
-                    .find(|entry| &entry.context == context && entry.outcome == "satisfied")?;
-                Some(Conclusion {
-                    context: context.clone(),
-                    value: "true".to_string(),
-                    from: proved.obligation.clone(),
-                    artifact: proved.artifact.clone(),
-                })
-            })
-            .collect();
         Some(Record {
-            claim: self.claim.clone(),
+            goal: Some(self.claim.clone()),
+            claim: String::new(),
             module: self.module.clone(),
-            atom: self.atom.clone(),
+            proposition: self.atom.clone(),
             results: entries,
-            conclusions,
+            conclusions: Vec::new(),
         })
     }
 }
@@ -277,29 +260,12 @@ pub fn compute(paths: &[PathBuf], target: Option<&str>) -> Result<Plan, Refused>
 
     let mut runs: Vec<RunAction> = Vec::new();
     let mut building: Vec<Building> = Vec::new();
-    let mut unplanned: BTreeMap<String, usize> = BTreeMap::new();
+    let unplanned: BTreeMap<String, usize> = BTreeMap::new();
     for module in &modules {
         // Claims are looked up among those of this module only: two modules
         // may each declare a claim of one name.
         let first = building.len();
         for want in wanted(module) {
-            let boolean = want.context.as_ref().is_some_and(|context| {
-                module
-                    .contexts
-                    .iter()
-                    .any(|c| &c.name == context && c.truth.as_deref() == Some("boolean"))
-            });
-            let planned = match (want.verb.as_str(), &want.context) {
-                ("prove", _) => true,
-                // A conclusion drawn from justifications is weighed, and
-                // weighing has no behaviour yet.
-                ("conclude", Some(_)) => boolean && !want.using,
-                _ => false,
-            };
-            if !planned {
-                *unplanned.entry(want.verb.clone()).or_default() += 1;
-                continue;
-            }
             let at = match building[first..]
                 .iter()
                 .position(|found| found.plan.claim == want.claim)
@@ -311,17 +277,12 @@ pub fn compute(paths: &[PathBuf], target: Option<&str>) -> Result<Plan, Refused>
                 }
             };
             let found = &mut building[at];
-            let context = want.context.clone().unwrap_or_default();
-            if want.verb == "conclude" {
-                found.plan.conclusions.push(context);
-                continue;
-            }
             let obligation = want.obligation();
             let admitted = if want.context.is_none() {
                 Err("the obligation names no context".to_string())
             } else {
-                Inputs::of(module, "prove", &want.claim, &context)
-                    .and_then(|inputs| admitted(&backends, want.backend.as_deref(), inputs))
+                Inputs::for_goal(module, &want.claim, &project.extensions)
+                    .and_then(|inputs| admitted(&backends, inputs))
             };
             let status = match admitted {
                 Err(reason) => Status::NotRunnable(reason),
@@ -336,12 +297,13 @@ pub fn compute(paths: &[PathBuf], target: Option<&str>) -> Result<Plan, Refused>
                         .pending(&run)
                         .filter(|pending| store.contains(&pending.artifact));
                     if let Some(entry) = recorded {
-                        Status::Current(entry.clone())
+                        Status::Current(Box::new(entry.clone()))
                     } else if let Some(pending) = pending {
                         found.plan.pending.push(run.clone());
-                        Status::Current(ResultEntry {
+                        Status::Current(Box::new(ResultEntry {
                             obligation: obligation.clone(),
-                            context: context.clone(),
+                            resolver: Some(inputs.resolver.clone()),
+                            context: inputs.context.clone(),
                             backend: pending.backend,
                             version: pending.version,
                             inputs: run,
@@ -349,7 +311,7 @@ pub fn compute(paths: &[PathBuf], target: Option<&str>) -> Result<Plan, Refused>
                             artifact: pending.artifact,
                             kind: pending.kind,
                             summary: pending.summary,
-                        })
+                        }))
                     } else {
                         runs.push(RunAction {
                             obligation: obligation.clone(),
@@ -389,15 +351,25 @@ struct Building {
 
 /// Reads what the target holds about a claim.
 fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifest) -> Building {
-    let resource = len::sync::resource(&module.path, claim);
-    let path = len::sync::record_path(&target.root, &module.path, claim);
+    let request = module.requests.iter().find(|r| r.name == claim);
+    let resource = if request.is_some() {
+        format!("goal/{}.{claim}", module.path)
+    } else {
+        len::sync::resource(&module.path, claim)
+    };
+    let path = len::sync::goal_record_path(&target.root, &module.path, claim);
     let file = target.file(&path);
-    let atom = module
-        .claims
-        .iter()
-        .find(|c| c.name == claim)
-        .and_then(|c| c.atom.as_ref())
-        .map(ToString::to_string)
+    // What the record states: the requested proposition.
+    let atom = request
+        .map(|r| r.prop.to_string())
+        .or_else(|| {
+            module
+                .claims
+                .iter()
+                .find(|c| c.name == claim)
+                .and_then(Claim::proposition)
+                .map(|p| p.to_string())
+        })
         .unwrap_or_default();
     let (action, stamp, recorded) = match len::sync::read(&file) {
         Found::Absent if manifest.path_of(&resource).is_some() => {
@@ -416,7 +388,6 @@ fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifes
             resource,
             path,
             proofs: Vec::new(),
-            conclusions: Vec::new(),
             inputs: String::new(),
             action,
             stamp,
@@ -429,31 +400,11 @@ fn found_claim(module: &Module, claim: &str, target: &Target, manifest: &Manifes
 
 /// The backend that would carry out a run with these inputs, or why none
 /// would.
-fn admitted(
-    backends: &[Box<dyn Backend>],
-    asked: Option<&str>,
-    inputs: Inputs,
-) -> Result<(usize, Inputs), String> {
-    let (field, language) = (&inputs.language.0, &inputs.language.1);
-    let index = match asked {
-        Some(name) => {
-            let index = backends
-                .iter()
-                .position(|backend| backend.name() == name)
-                .ok_or_else(|| format!("backend `{name}` is not configured"))?;
-            if !backends[index].accepts(field, language) {
-                return Err(format!("backend `{name}` does not read `{language}`"));
-            }
-            index
-        }
-        None => backends
-            .iter()
-            .position(|backend| backend.accepts(field, language))
-            .ok_or_else(|| {
-                let field = if field == "code" { "code" } else { "logic" };
-                format!("no backend for {field} `{language}`")
-            })?,
-    };
+fn admitted(backends: &[Box<dyn Backend>], inputs: Inputs) -> Result<(usize, Inputs), String> {
+    let index = backends
+        .iter()
+        .position(|backend| backend.name() == inputs.backend)
+        .ok_or_else(|| format!("no backend `{}` in this build", inputs.backend))?;
     backends[index].admits(&inputs)?;
     Ok((index, inputs))
 }
@@ -471,9 +422,6 @@ fn decide(found: Building, runs: &mut [RunAction]) -> ClaimPlan {
             Status::NotRunnable(_) => "not runnable",
         };
         text.push_str(&format!("{} {run}\n", proof.obligation));
-    }
-    for context in &claim.conclusions {
-        text.push_str(&format!("conclude {} in {context}\n", claim.claim));
     }
     claim.inputs = digest::sha256(text.as_bytes());
 

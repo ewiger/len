@@ -1,23 +1,9 @@
-// A program as the answer to a claim.
-//
-// One claim is stated three ways: as a sentence of logic, as a type, and as a
-// signature in a programming language. The type is the interface between the
-// other two. In type theory nothing is "true": a statement is a type, and it
-// is established by showing something that has that type. A proof of "every
-// input has a sorted output" is a function that sorts.
-//
-// A programming language keeps the function and drops most of the statement.
-// The example shows what each result then establishes: a build, a run, a body
-// of runs, and a proof.
-//
-// examples/formal/contexts.len introduces the words used here. Three are new
-// and specified nowhere yet: the context field `code`, the truth value set
-// `witnessed`, and the verb `implement`.
-
-// ---------------------------------------------------------------- ontology
-// What sorting is about. Nothing here mentions a programming language.
-
+// The specification of sorting as claims over a relation and a function.
+// The claims are the questions; an extension that binds `Seq`, `sort` and
+// the relations to an implementation answers them.
 module formal.sorting_program
+import std.knowledge as k
+import std.resolution as r
 
 type Seq
 const Shuffled, Ordered: Seq
@@ -25,191 +11,30 @@ const Shuffled, Ordered: Seq
 rel sorted(s: Seq)
 rel permutation(a: Seq, b: Seq)
 rel sorts(input: Seq, output: Seq)
+fn sort(s: Seq) -> Seq
 
-// A relation that takes a relation: every input has an output.
-rel total(r: Rel(Seq, Seq))
-
-// The general claim, and one instance of it.
+/// What `sorts` means.
+claim Specification {
+    forall i, o: Seq { sorts(i, o) implies sorted(o) and permutation(i, o) }
+}
 claim SortExists {
-    total(sorts)
-}
-
-claim OneCaseSorts {
-    sorts(Shuffled, Ordered)
-}
-
-// ------------------------------------------------- 1. the claim, as a sentence
-// `Spec` says what `sorts` means and what the claim says. The sentence has a
-// truth value and names no way to find the output.
-
-context Spec {
-    logic: fol
-    truth: boolean
-    use Seq, sorted, permutation, sorts
-}
-
-define sorts in Spec {
-    forall i, o: Seq {
-        sorts(i, o) iff (sorted(o) and permutation(i, o))
-    }
-}
-
-formal SortExists in Spec {
     forall i: Seq { exists o: Seq { sorts(i, o) } }
 }
-
-// ----------------------------------------------------- 2. the claim, as a type
-// `Types` reads the same ontology in type theory. The sentence above becomes
-// a type: `forall` a function, `exists` a pair of a value and a proof about
-// it. A result here is never "true". It is a term of the type: a function
-// that takes any `i` and returns an `o` together with the proof that `o`
-// sorts `i`. A statement with such a term, checked, is `witnessed`. One
-// without is open, and never "false".
-
-context Types {
-    logic: type_theory
-    truth: witnessed
-    use Seq, sorted, permutation, sorts
+/// The function `sort` realises the relation `sorts`.
+claim Correctness {
+    forall s: Seq { sorts(s, sort(s)) }
 }
+claim OneCaseSorts { sorts(Shuffled, Ordered) }
 
-define sorts in Types {
-    sorts i o := sorted o and permutation i o
-}
+decl Lean: r.Backend { name: "lean" }
+decl Programs: k.Context { description: "Sorting programs and their specification" }
+decl Sorting: r.Extension { name: "sorting" }
+decl Spec: r.Resolver { backend: Lean context: Programs }
+fact r.uses(Spec, Sorting)
+fact r.handles(Spec, sorts)
+fact r.handles(Spec, sorted)
+fact r.handles(Spec, permutation)
 
-formal SortExists in Types {
-    (i : Seq) -> Sigma (o : Seq), sorts i o
-}
-
-// ------------------------------------------------ 3. the claim, as a signature
-// `Impl` reads the ontology in a programming language. `code` stands where
-// `logic` stands above: it names the language of everything written `in` the
-// context. `toolchain` and `crates` are its premises, as `facts` and `assume`
-// are the premises of a logic.
-
-context Impl {
-    code: rust
-    truth: witnessed
-    toolchain: "1.98"
-    crates: std
-    use Seq, sorts, Shuffled, Ordered
-}
-
-// The type of `Types` with the proof erased: the same function, and nothing
-// about `sorts`. A function that returns an empty vector has this type too.
-formal SortExists in Impl {
-    fn sort(input: &[i32]) -> Vec<i32>;
-}
-
-// The instance needs no erasing. For particular values, the statement is an
-// assertion, and running it decides it.
-define Shuffled in Impl { [3, 1, 2] }
-define Ordered in Impl { [1, 2, 3] }
-
-formal OneCaseSorts in Impl {
-    assert_eq!(sort(&Shuffled), Ordered);
-}
-
-// ------------------------------------------------------------ 4. the tool
-// Building a program and running it are methods like any other: typed inputs,
-// a typed result, and an implementation that names an adapter. The adapter is
-// general. It calls the compiler, calls the binary and collects what came
-// back; nothing in it is about sorting.
-
-method Build {
-    input: Program
-    output: Binary
-    implementation: tool::rustc::build
-}
-
-method RunCases {
-    input: Binary, Evidence
-    output: CaseReport
-    implementation: tool::process::run
-}
-
-evidence SortCases {
-    source: "../fixtures/sort-cases.csv"
-    observed: input, output
-}
-
-// The context where the general claim is weighed. A body of runs can speak
-// for the claim, against it, both ways or not at all, so its truth values are
-// four.
-context SortReview {
-    logic: belnap
-    truth: four_valued
-    use Seq, sorts
-}
-
-// -------------------------------------------------------------------- goals
-
-// A program is wanted: a body of the type `Impl` gives the claim. This
-// obligation supplies its own answer, so its author is recorded as the
-// resolver. Without the body it stays open for a person, a generator or a
-// search.
-goal SortWritten {
-    implement P: SortExists in Impl {
-        source: "../fixtures/sort.rs"
-    }
-}
-
-// Result 1, a build. The compiler checks the body against the signature the
-// way a proof checker checks a term against a type. Passing establishes the
-// signature and nothing more.
-goal SortBuilt {
-    needs SortWritten
-
-    evaluate B in Impl {
-        method: Build
-        using: P
-    }
-}
-
-// Result 2, a run. For the instance, the run is the proof: the assertion was
-// computed and it held. This is a real proof of a small statement.
-//
-// Result 3, a body of runs. For the general claim, the same report is only
-// evidence. No number of passing cases is a term of the type in `Types`. One
-// failing case, though, would settle the matter the other way: it meets
-// `disprove SortExists in Impl` with the input as the counterexample.
-goal SortRuns {
-    needs SortBuilt
-
-    evaluate R in Impl {
-        method: RunCases
-        using: B, SortCases
-    }
-
-    prove OneCaseSorts in Impl {
-        using R
-    }
-
-    justify J for SortExists {
-        using R
-        reason: "Every recorded case came back sorted, with the same elements."
-    }
-
-    conclude SortExists in SortReview {
-        using J
-    }
-}
-
-// Result 4, a proof. A term of the type in `Types` is a sorting function and
-// the proof of its correctness in one object. Erasing the proof from it gives
-// a program that fits the signature in `Impl`. This goal is independent of
-// the three above: the program can be built and trusted on evidence long
-// before it is met. Here it is met by its author: the file holds such a term,
-// and Lean checks it.
-//
-// That the three formals say the same thing is a claim of its own, and is
-// never assumed (LEN-0005).
-goal SortProved {
-    prove SortExists in Types {
-        backend lean
-        source: "../fixtures/Sort.lean"
-    }
-}
-
-// Changing what program is wanted is changing `claim`, `define` or `formal`
-// above. The recorded body then answers an older question: it goes stale, and
-// `SortWritten` is open again (LEN-0008).
+goal Existence { SortExists }
+goal Implementation { Correctness }
+goal Example { OneCaseSorts }

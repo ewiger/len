@@ -1,8 +1,5 @@
 check:
   status: error
   diagnostics:
-    - rule: LEN-GOAL-009
-      line: 18
-      column: 5
-      construct: formal
-      goal: AncestryProved
+    - rule: LEN-ATOM-001
+      severity: error

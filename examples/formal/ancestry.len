@@ -1,69 +1,35 @@
-// The ancestry cycle (design notes, complete inquiry cycles): a claim about a
-// relation, not about people. Whether `ancestor` is transitive depends on what
-// `ancestor` means, and that is a matter of the context.
-//
-// examples/formal/contexts.len introduces the words used here.
-
+// The definition of ancestry is two rules, which the resolver selects.
+// Its transitivity is a claim, and it is universal, so `horn` cannot settle it: a `lean`
+// resolver with a configured extension that binds the vocabulary can.
 module formal.ancestry
+import std.knowledge as k
+import std.resolution as r
 
 type Person
 rel parent(x: Person, y: Person)
 rel ancestor(x: Person, y: Person)
 
-// A relation that takes a relation: a property of `ancestor` itself.
-rel transitive(r: Rel(Person, Person))
-
-claim AncestryTransitivity {
-    transitive(ancestor)
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
 }
-
-// ------------------------------------------------------------ revolution 1
-// In first-order logic, with no definition and no assumption about
-// `ancestor`, the sentence below is not a theorem. The proof attempt is
-// expected to finish inconclusive, and the obligation stays open.
-
-context Genealogy {
-    logic: fol
-    use Person, parent, ancestor
-}
-
-formal AncestryTransitivity in Genealogy {
+rule Through {
     forall x, y, z: Person {
-        (ancestor(x, y) and ancestor(y, z))
-        implies ancestor(x, z)
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+claim AncestryTransitive {
+    forall x, y, z: Person {
+        ancestor(x, y) and ancestor(y, z) implies ancestor(x, z)
     }
 }
 
-goal TransitivityInFirstOrderLogic {
-    prove AncestryTransitivity in Genealogy
-}
+decl Lean: r.Backend { name: "lean" }
+decl Genealogy: k.Context { description: "Ancestry as the least relation closed under both rules" }
+decl Inductive: r.Extension { name: "genealogy" }
+decl Proofs: r.Resolver { backend: Lean context: Genealogy }
+fact r.uses(Proofs, Inductive)
+fact r.uses_rule(Proofs, Direct)
+fact r.uses_rule(Proofs, Through)
 
-// ------------------------------------------------------------ revolution 2
-// A second context defines `ancestor` as the closure of `parent`. The same
-// claim gets a second formal, in this context's logic: a clause that must
-// hold in the least model of the definition. Here it is provable, by
-// induction on the definition.
-
-context GenealogyFixedPoint {
-    logic: horn
-    semantics: least_fixed_point
-    use Person, parent, ancestor
-}
-
-define ancestor in GenealogyFixedPoint {
-    ancestor(x, y) :- parent(x, y).
-    ancestor(x, z) :- parent(x, y), ancestor(y, z).
-}
-
-formal AncestryTransitivity in GenealogyFixedPoint {
-    ancestor(x, z) :- ancestor(x, y), ancestor(y, z).
-}
-
-goal TransitivityOfTheClosure {
-    prove AncestryTransitivity in GenealogyFixedPoint {
-        backend lean
-    }
-}
-
-// The two formals are two statements of one claim. That they say the same
-// thing is a claim of its own, and is never assumed (LEN-0005).
+goal Transitivity { AncestryTransitive }
+fact r.resolves_with(Transitivity, Proofs)

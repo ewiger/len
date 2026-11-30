@@ -1,0 +1,97 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "Target": "proposition(Meaning)",
+      "Transfer": "licensed(Proof, Meaning, Target, Classical)"
+    },
+    "constants": {
+      "Classical": "SemanticContext",
+      "Horn": "std.resolution.Backend",
+      "Meaning": "Interpretation",
+      "Policy": "std.resolution.Resolver",
+      "Proof": "Witness",
+      "Review": "std.knowledge.Context"
+    },
+    "facts": [
+      "checked(Proof, Meaning)",
+      "faithful(Meaning, Target, Classical)",
+      "std.resolution.premises(Policy, checked)",
+      "std.resolution.premises(Policy, faithful)",
+      "std.resolution.uses_rule(Policy, TransferPolicy)",
+      "std.resolution.handles(Policy, licensed)"
+    ],
+    "goals": [
+      {
+        "claim": "Transfer",
+        "name": "TransferReview",
+        "proposition": "licensed(Proof, Meaning, Target, Classical)"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Horn",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
+          }
+        }
+      },
+      {
+        "name": "Review",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Explicit transfer policy"
+          }
+        }
+      },
+      {
+        "name": "Policy",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "Review"
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "proposition(i: Interpretation)"
+      },
+      {
+        "forms": {},
+        "relation": "checked(w: Witness, i: Interpretation)"
+      },
+      {
+        "forms": {},
+        "relation": "faithful(i: Interpretation, c: ClaimRef, ctx: SemanticContext)"
+      },
+      {
+        "forms": {},
+        "relation": "licensed(w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext)"
+      }
+    ],
+    "rules": {
+      "TransferPolicy": "forall w: Witness, i: Interpretation, c: ClaimRef, ctx: SemanticContext { (checked(w, i) and faithful(i, c, ctx)) implies licensed(w, i, c, ctx) }"
+    },
+    "types": [
+      "Witness",
+      "Interpretation",
+      "SemanticContext"
+    ]
+  },
+  "module": "formal.knowledge_transfer",
+  "path": "formal/knowledge-transfer.len",
+  "status": "ok"
+}

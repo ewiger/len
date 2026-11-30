@@ -1,0 +1,7 @@
+module reject.scoped_row_type
+type T
+type U
+const A:T
+const B:U
+rel p(x:T,y:T) { form scoped: within(x) { y } }
+fact within(A) { B }

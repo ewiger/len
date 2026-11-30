@@ -4,8 +4,7 @@ that makes it known to the build.
 A code sample marked ```` ```len ```` is coloured on the site. The lexer is a
 highlighter, not a parser: it marks the words LEN reserves, names that start
 with a capital, comments, strings and numbers, and it accepts text the checker
-would reject. The body of a `define` or a `formal` is written in another
-language, which this lexer does not know; it is coloured by the same rules.
+would reject. Native representations are ordinary strings; their contents are not LEN grammar.
 
 `mkdocs.yml` lists this file under `hooks`. Loading it puts the lexer in
 Pygments' table, so no package has to be installed.
@@ -34,34 +33,13 @@ __all__ = ["LenLexer"]
 #: What is declared, and the words inside a declaration.
 _DECLARE = (
     "module", "import", "from", "as", "except", "private", "internal",
-    "type", "const", "rel", "form", "fact", "claim", "rule", "query",
-    "context", "define", "formal", "assume", "model", "goal",
-    "evidence", "method", "policy", "card",
+    "type", "const", "rel", "fn", "decl", "form", "fact", "rule", "query",
+    "claim", "goal",
 )
-
-#: The fields of a context and of an obligation.
-_FIELDS = (
-    "logic", "truth", "semantics", "use", "facts", "code", "toolchain",
-    "crates", "surface", "needs", "in", "for", "against", "using",
-    "backend", "reason", "source", "observed", "input", "output",
-    "implementation",
-)
-
-#: Work that is wanted and has not happened.
-_WORK = (
-    "prove", "disprove", "evaluate", "justify", "conclude", "implement",
-    "derive", "verify", "validate", "observe", "accept", "reject", "retract",
-    "challenge", "review", "revise", "resolve",
-)
-
-#: Words of the logics whose bodies appear in the examples.
-_LOGIC = ("forall", "exists", "implies", "iff", "and", "or", "not")
-
-#: The values a field can take that LEN itself names.
-_VALUES = (
-    "boolean", "four_valued", "witnessed", "horn", "fol", "belnap",
-    "least_fixed_point", "true", "false", "both", "neither", "all",
-)
+_INTRINSICS = ("ClaimRef", "RuleRef", "TypeRef", "GoalRef", "RelationRef",
+               "Rel", "Fn", "String", "Integer", "Boolean")
+_LOGIC = ("implies", "and", "or", "not", "forall", "exists")
+_VALUES = ("true", "false")
 
 
 class LenLexer(RegexLexer):
@@ -72,11 +50,12 @@ class LenLexer(RegexLexer):
 
     tokens = {
         "root": [
+            (r"///[^\n]*", Comment.Special),
             (r"//[^\n]*", Comment.Single),
             (r'"(\\.|[^"\\\n])*"', String.Double),
+            (r"\?-", Keyword.Declaration),
             (words(_DECLARE, prefix=r"\b", suffix=r"\b"), Keyword.Declaration),
-            (words(_WORK, prefix=r"\b", suffix=r"\b"), Keyword),
-            (words(_FIELDS, prefix=r"\b", suffix=r"\b"), Keyword.Pseudo),
+            (words(_INTRINSICS, prefix=r"\b", suffix=r"\b"), Keyword.Type),
             (words(_LOGIC, prefix=r"\b", suffix=r"\b"), Operator.Word),
             (words(_VALUES, prefix=r"\b", suffix=r"\b"), Keyword.Constant),
             (r"\b[A-Z][A-Za-z0-9_]*\b", Name.Class),

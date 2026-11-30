@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-RULE-001
+      line: 11
+      column: 5
+      rule: Given

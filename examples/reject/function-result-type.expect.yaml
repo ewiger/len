@@ -1,0 +1,6 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-TYPE-001
+      severity: error
+      line: 7

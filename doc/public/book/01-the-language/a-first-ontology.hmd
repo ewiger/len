@@ -1,13 +1,32 @@
 # A first ontology
 
-This chapter describes the language as built. Every program in it was checked
+This card describes the language as built. Every program in it was checked
 with `len check`, and the output shown is what the command printed.
 
 Before anything can be claimed, we have to say what we are talking about. In
-LEN that is the **ontology level**: the kinds of things there are, the
-particular things, the relations they can stand in, and which statements about
-them we assert or put forward. Nothing at this level is proved, tested or
-weighed. It is vocabulary, and a few sentences written in it.
+LEN that is the **ontology level**, L0: the kinds of things there are, the
+particular things, the relations they can stand in, which statements about
+them we assert, and what can be asked of them. Nothing at this level is
+proved, tested or weighed. It is vocabulary, a few sentences written in it,
+and questions answered from those sentences.
+
+## Where Prolog starts
+
+A Prolog program starts in the middle:
+
+```prolog
+member(ada, readers).
+```
+
+That line says Ada is a member of the readers. It also decides, without
+saying so, that there is a predicate `member` with two places, that `ada` and
+`readers` are things, and that the first place holds a person. None of that
+is written down, so none of it can be checked. `member(readers, ada).` is as
+good a line as the first, and `membre(ada, readers).` quietly starts a second
+predicate.
+
+LEN makes the same statement in the same shape. It asks for the part Prolog
+left out first.
 
 ## A module, types and constants
 
@@ -32,38 +51,52 @@ const Ada, Ben: Person
 const Readers: Club
 ```
 
+A Prolog reader should stop here for a moment. In Prolog a capital letter
+makes a variable: `Ada` would stand for anything. In LEN a name is whatever
+it was declared to be, and `Ada` is one person. A variable is never made by
+spelling. It is introduced by name, with its type: in a query, below, and
+with `forall` in [[rules-and-queries|Rules and queries]].
+
 ## A relation
 
-A **relation** says how things can be connected. It names its places and gives
-each a type:
+A **relation** says how things can be connected. It names its places and
+gives each a type:
 
 ```len
 rel member(person: Person, club: Club)
 ```
 
 `member` does not say who is a member of what. It says that membership is
-something a person and a club can have between them.
+something a person and a club can have between them. Datalog systems that
+check their programs ask for the same line, written `.decl member(person:
+Person, club: Club)` in Soufflé, and a SQL reader will recognise a table
+with two typed columns and no rows.
 
-## A fact and a claim
+## A fact
 
-A **fact** is a statement we assert:
+A **fact** is a statement we assert. It is the Prolog line, and the row of
+the table:
 
 ```len
 fact member(Ada, Readers)
 ```
 
-A **claim** is a statement we put forward, with a name, so that later work can
-be about it:
+## A query
+
+A **query** asks a question of what has been said. It is written `?-`, as at
+the Prolog prompt, and it stands in the file with the rest:
 
 ```len
-claim BenIsAMember {
-    member(Ben, Readers)
-}
+?- member(Ada, Readers)
+?- member(Ben, Readers)
+?- member(who: Person, Readers)
 ```
 
-The difference is the point of the language. A fact is taken as given. A claim
-is open: nothing has settled it, and the later parts of this book are about
-what could.
+The first two name every place and ask whether the statement holds. The
+third has a **variable**, `who`. A variable is written with its type where it
+first occurs, so `who: Person` asks for the people who are members of the
+readers. Prolog would write `?- member(Who, readers).` and leave the kind of
+thing `Who` is to the reader.
 
 ## Checking
 
@@ -73,11 +106,29 @@ Put these declarations in a file, `club.len`, and check it:
 len check club.len
 ```
 
-The command prints nothing and exits with 0. It has read the file, resolved
-every name and checked every type.
+```text
+club.len:13: member(Ada, Readers): yes
+club.len:14: member(Ben, Readers): not derived
+club.len:15: member(who, Readers): who = Ada
+```
 
-Now make two mistakes. Swap the places of a fact, and name a club that was
-never declared:
+The command exits with 0. It has read the file, resolved every name, checked
+every type, and answered each query on the line where it stands. A file with
+no queries prints nothing.
+
+Ada is a member: the fact says so. Of Ben the answer is **not derived**, and
+the wording is careful. Prolog would print `false`. LEN says only that
+nothing in this file gives it, which is a statement about the file and not
+about Ben. The third query lists every name that fits, and here there is
+one.
+
+All of this is L0, and `len check --ontology-only club.len` prints the same
+three lines. A query is answered and nothing more: no file is written and
+nothing is recorded.
+
+Now make the mistakes Prolog would have accepted. Swap the places of a fact,
+name a club that was never declared, misspell the relation, and write a
+capital `X` in the hope that it is a variable:
 
 ```len
 module wrong
@@ -92,50 +143,34 @@ rel member(person: Person, club: Club)
 
 fact member(Readers, Ada)
 fact member(Ada, Writers)
+fact membre(Ada, Readers)
+fact member(X, Readers)
 ```
 
 ```text
 wrong.len:11:13: error[LEN-TYPE-001]: `Readers` is of type `Club`, expected `Person`
 wrong.len:11:22: error[LEN-TYPE-001]: `Ada` is of type `Person`, expected `Club`
 wrong.len:12:18: error[LEN-NAME-001]: `Writers` is not declared
+wrong.len:13:6: error[LEN-NAME-001]: `membre` is not a relation
+wrong.len:14:13: error[LEN-NAME-001]: `X` is not declared
 ```
 
 The command exits with 1. Each line names the file, the line and the column,
 then a code that identifies the rule, then the mistake. The types did their
-work before any reasoning started: a statement that puts a club where a person
-belongs is not false, it is not a statement.
-
-## Writing a relation the way it is said
-
-`member(Ben, Readers)` is exact and reads badly. A relation may carry a
-**form**: a second way of writing it, with a word between its places.
-
-```len
-rel member(person: Person, club: Club) {
-    form english: person belongs_to club
-}
-
-claim BenIsAMember {
-    Ben belongs_to Readers
-}
-```
-
-A form adds no meaning. The claim above is the same claim as before, and
-`len check` reads it as `member(Ben, Readers)`. A relation may have several
-forms, and the checker reports a sentence that two of them could mean.
+work before any reasoning started: a statement that puts a club where a
+person belongs is not false, it is not a statement.
 
 ## What we have
 
-| Word | Says |
-| --- | --- |
-| `module` | this file is this module |
-| `type` | there is this kind of thing |
-| `const` | there is this thing, of this type |
-| `rel` | things of these types can be connected this way |
-| `form` | the relation may also be written like this |
-| `fact` | this statement is asserted |
-| `claim` | this statement is put forward, under a name |
+| Word | Says | In Prolog |
+| --- | --- | --- |
+| `module` | this file is this module | `:- module(club, …).` |
+| `type` | there is this kind of thing | nothing |
+| `const` | there is this thing, of this type | an atom, on first use |
+| `rel` | things of these types can be connected this way | a predicate, on first use |
+| `fact` | this statement is asserted | `member(ada, readers).` |
+| `?-` or `query` | is this so, and for which things | `?- member(ada, readers).` |
 
-So far a claim is only a named sentence. The rest of this chapter gives it a
-meaning, in a logic or in a programming language, and asks for the work that
-would settle it.
+Next:
+[[relations-functions-and-forms|other ways to write a relation]], and the
+difference between a relation and a function.

@@ -1,8 +1,0 @@
-check:
-  status: error
-  diagnostics:
-    - rule: LEN-CONTEXT-004
-      line: 15
-      column: 22
-      context: Genealogy
-      name: Dave

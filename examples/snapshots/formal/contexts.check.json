@@ -6,153 +6,118 @@
     },
     "constants": {
       "Alice": "Person",
+      "Bare": "std.resolution.Resolver",
       "Bob": "Person",
-      "Carol": "Person"
+      "Carol": "Person",
+      "Family": "std.resolution.Resolver",
+      "FamilyFol": "std.resolution.Resolver",
+      "Fol": "std.resolution.Backend",
+      "Horn": "std.resolution.Backend",
+      "World": "std.knowledge.Context"
     },
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [],
-        "fields": {},
-        "logic": "horn",
-        "name": "Bare",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Person",
-          "parent",
-          "ancestor"
-        ]
-      },
-      {
-        "assume": [],
-        "facts": [
-          "parent(*, *)"
-        ],
-        "fields": {},
-        "logic": "horn",
-        "name": "Family",
-        "semantics": "least_fixed_point",
-        "truth": "boolean",
-        "use": [
-          "Person",
-          "parent",
-          "ancestor"
-        ]
-      },
-      {
-        "assume": [
-          {
-            "column": 9,
-            "line": 82,
-            "text": "forall x, y: Person { parent(x, y) implies ancestor(x, y) }\n        forall x, y, z: Person {\n            (parent(x, y) and ancestor(y, z)) implies ancestor(x, z)\n        }"
-          }
-        ],
-        "facts": [
-          "parent(*, *)"
-        ],
-        "fields": {},
-        "logic": "fol",
-        "name": "FamilyFol",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Person",
-          "parent",
-          "ancestor"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 62,
-          "text": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
-        },
-        "context": "Family",
-        "parameters": [],
-        "symbol": "ancestor"
-      }
-    ],
+    "docs": {
+      "Direct": "A parent is an ancestor.",
+      "Transitive": "An ancestor of a parent's child is an ancestor."
+    },
     "facts": [
       "parent(Alice, Bob)",
-      "parent(Bob, Carol)"
-    ],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 45,
-          "text": "ancestor(Alice, Carol)."
-        },
-        "claim": "AliceAncestorOfCarol",
-        "context": "Bare"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 67,
-          "text": "ancestor(Alice, Carol)."
-        },
-        "claim": "AliceAncestorOfCarol",
-        "context": "Family"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 90,
-          "text": "ancestor(Alice, Carol)"
-        },
-        "claim": "AliceAncestorOfCarol",
-        "context": "FamilyFol"
-      }
+      "parent(Bob, Carol)",
+      "std.resolution.premises(Family, parent)",
+      "std.resolution.uses_rule(Family, Direct)",
+      "std.resolution.uses_rule(Family, Transitive)",
+      "std.resolution.resolves_with(FamilyReview, Family)",
+      "std.resolution.resolves_with(FolReview, FamilyFol)",
+      "std.resolution.resolves_with(BareReview, Bare)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "AncestryOfCarol",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Family",
-            "label": null,
-            "target": "AliceAncestorOfCarol",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "FamilyFol",
-            "label": null,
-            "target": "AliceAncestorOfCarol",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Bare",
-            "label": null,
-            "target": "AliceAncestorOfCarol",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Family",
-            "label": null,
-            "target": "AliceAncestorOfCarol",
-            "verb": "conclude"
+        "claim": null,
+        "name": "FamilyReview",
+        "proposition": "ancestor(Alice, Carol)"
+      },
+      {
+        "claim": "AliceAncestorOfCarol",
+        "name": "FolReview",
+        "proposition": "ancestor(Alice, Carol)"
+      },
+      {
+        "claim": null,
+        "name": "BareReview",
+        "proposition": "ancestor(Alice, Carol)"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Horn",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
           }
-        ],
-        "path": "AncestryOfCarol"
+        }
+      },
+      {
+        "name": "Fol",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "fol"
+          }
+        }
+      },
+      {
+        "name": "World",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Family relationships"
+          }
+        }
+      },
+      {
+        "name": "Family",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "World"
+          }
+        }
+      },
+      {
+        "name": "Bare",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "World"
+          }
+        }
+      },
+      {
+        "name": "FamilyFol",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Fol"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "World"
+          }
+        }
       }
     ],
     "relations": [
@@ -161,14 +126,20 @@
         "relation": "parent(x: Person, y: Person)"
       },
       {
-        "forms": {},
+        "forms": {
+          "scoped": "ancestors_of ( y ) { x }",
+          "statement": "x is ancestor of y"
+        },
         "relation": "ancestor(x: Person, y: Person)"
       }
     ],
+    "rules": {
+      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+      "Transitive": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+    },
     "types": [
       "Person"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "formal.contexts",
   "path": "formal/contexts.len",

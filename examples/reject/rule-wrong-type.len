@@ -1,0 +1,13 @@
+// A rule is typed as every proposition is: `c` is a city, and `parent`
+// relates people.
+
+module reject.rule_wrong_type
+
+type Person
+type City
+rel parent(x: Person, y: Person)
+rel lives_in(person: Person, city: City)
+
+rule Mixed {
+    forall p: Person, c: City { lives_in(p, c) implies parent(p, c) }
+}

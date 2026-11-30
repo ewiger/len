@@ -1,20 +1,18 @@
 //! A built-in Horn-clause evaluator with least-fixed-point semantics.
 //!
-//! This is the object language of a context declared with `logic: horn` and
-//! `semantics: least_fixed_point` (the proposal "Formal contexts and embedded
-//! object languages" [LEN-0005]). The bodies of `define ... in K { ... }` and
-//! `formal ... in K { ... }` are written in it:
+//! This is the engine of the `horn` backend (LEN-0018). Its premises are the
+//! facts a resolver selects, the claims it assumes when they are Horn
+//! clauses, and the programs of the extensions it uses, written as:
 //!
 //! ```text
 //! ancestor(x, y) :- parent(x, y).
 //! ancestor(x, z) :- parent(x, y), ancestor(y, z).
 //! ```
 //!
-//! The evaluator knows nothing about ontologies or contexts. The caller
-//! passes the body text, the set of names that are constants, and the facts
-//! the context accepts as premises. The one place that knows a context is
-//! [`HornBackend`], which builds a program from the inputs of a run and
-//! settles a `prove` obligation with it.
+//! The evaluator knows nothing about ontologies or resolvers. The caller
+//! passes the program text, the set of names that are constants, and the
+//! facts. The one place that knows a resolver is [`HornBackend`], which
+//! builds a program from the inputs of a run and settles its goal.
 //!
 //! * [`parse_program`] reads clauses, [`parse_query`] reads one ground atom.
 //! * [`evaluate`] computes the least model of a [`Program`] bottom-up.
@@ -51,12 +49,14 @@ mod backend;
 mod eval;
 mod output;
 mod parse;
+mod query;
 
 use std::fmt;
 
 pub use backend::HornBackend;
 pub use eval::{evaluate, prove, Derivation, Justification, Model, ModelFact, Origin, Outcome};
 pub use parse::{parse_program, parse_query, ParseError, ParseErrorKind};
+pub use query::{answer, Answered};
 
 /// An argument of an atom.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

@@ -1,0 +1,18 @@
+// These objects are supplied by examples/.len/config.toml, under this
+// module's fully qualified identity. Removing those entries exposes missing
+// references; the same objects can instead be written with decl here.
+module formal.knowledge.configured
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+const RustCompiler: k.Adapter
+const Formula: k.Representation
+const ProofFile, CasesFile: k.Artifact
+rel reviewable(ctx: k.Context)
+claim ContextReview { reviewable(Classical) }
+claim EvidenceRelevance { q.supports(Cases, ContextReview, Classical) }
+claim WitnessAccepted { q.establishes(Proof, Meaning, Classical) }
+fact k.artifact_resource(ProofFile, ProofSource)
+fact k.artifact_resource(CasesFile, CasesSource)
+// Field values describe candidates. Neither claim above is established by
+// loading the objects, even when their resources exist on disk.

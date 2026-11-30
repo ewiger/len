@@ -3,17 +3,26 @@
 //! of the formal level. This module reads no files: the caller supplies
 //! imported modules through [`Loader`].
 
-mod formal;
+mod relational;
 
 use std::collections::HashMap;
 
-use crate::core::{Atom, Claim, Diagnostic, Form, Level, Module, Piece, Pos, Relation, Type};
+use crate::core::{
+    Atom, Claim, Diagnostic, Form, Function, Level, Module, Object, Piece, Pos, Query, Record,
+    Relation, Rule, Type, Value,
+};
 use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
 /// Supplies the source of an imported module.
 pub trait Loader {
     /// The source of the module with this dotted path, if it exists.
     fn load(&self, module: &str) -> Option<String>;
+
+    /// Objects supplied by a host or project configuration, expressed through
+    /// the same `decl` frontend as inline objects. Names must not collide.
+    fn configuration(&self, _module: &str) -> Result<String, String> {
+        Ok(String::new())
+    }
 
     /// Why the module with this dotted path has no single source: two files
     /// with one name, or two module roots that both hold it (LEN-0016).
@@ -38,7 +47,7 @@ impl Conflict {
     }
 }
 
-/// A loader for a module that imports nothing.
+/// A loader without project modules. The bundled standard library remains available.
 pub struct NoImports;
 
 impl Loader for NoImports {
@@ -59,7 +68,13 @@ pub fn check(source: &str, path: &str, level: Level, loader: &dyn Loader) -> Che
         stack: vec![path.to_string()],
         ..Session::default()
     };
-    check_module(source, path, level, loader, &mut session)
+    check_module(
+        source,
+        path,
+        level,
+        &crate::library::WithLibrary(loader),
+        &mut session,
+    )
 }
 
 /// Parses and checks a `.len` file, which opens with `module <name>`, where
@@ -124,7 +139,17 @@ fn check_module(
     loader: &dyn Loader,
     session: &mut Session,
 ) -> Checked {
-    let (syntax, diagnostics) = crate::syntax::parse(source, level);
+    let config = loader.configuration(path);
+    let combined = format!("{source}\n{}", config.as_deref().unwrap_or_default());
+    let config_start = source.chars().filter(|c| *c == '\n').count() as u32 + 2;
+    let (syntax, mut diagnostics) = crate::syntax::parse(&combined, level);
+    if let Err(error) = config {
+        diagnostics.push(Diagnostic::error(
+            "LEN-CONFIG-001",
+            Pos { line: 1, column: 1 },
+            error,
+        ));
+    }
     let mut elaborator = Elaborator {
         module: Module {
             path: path.to_string(),
@@ -135,8 +160,18 @@ fn check_module(
         forms: Vec::new(),
         imported_forms: Vec::new(),
         relations: HashMap::new(),
+        schemas: HashMap::new(),
+        imported_claims: HashMap::new(),
+        level,
     };
     elaborator.run(&syntax, level, loader, session);
+    for diagnostic in &mut elaborator.diagnostics {
+        if diagnostic.pos.line >= config_start {
+            diagnostic
+                .fields
+                .push(("source", ".len/config.toml (generated decl)".into()));
+        }
+    }
     sort(&mut elaborator.diagnostics);
     Checked {
         module: elaborator.module,
@@ -154,13 +189,17 @@ fn check_module(
 /// types and a relation imported `as` another name is still that relation.
 #[derive(Clone, Debug)]
 enum Entity {
-    Type,
+    Type(Option<Record>),
     /// A constant, with its type.
     Const(String),
     Relation(Relation),
-    /// A claim with its atom, if the body elaborated.
-    Claim(Option<Atom>),
-    Context,
+    Function(Function),
+    /// A claim; its proposition is held by the module that declares it.
+    Claim,
+    /// A rule; as for a claim, the declaring module holds its proposition.
+    Rule,
+    /// A named query. It names a question, not a value.
+    Query,
     Goal,
 }
 
@@ -216,11 +255,13 @@ impl Scope {
 impl Entity {
     fn kind(&self) -> &'static str {
         match self {
-            Entity::Type => "a type",
+            Entity::Type(_) => "a type",
             Entity::Const(_) => "a constant",
             Entity::Relation(_) => "a relation",
-            Entity::Claim(_) => "a claim",
-            Entity::Context => "a context",
+            Entity::Function(_) => "a function",
+            Entity::Claim => "a claim",
+            Entity::Rule => "a rule",
+            Entity::Query => "a query",
             Entity::Goal => "a goal",
         }
     }
@@ -237,9 +278,100 @@ struct Elaborator {
     imported_forms: Vec<Form>,
     /// The relations forms belong to, by identity.
     relations: HashMap<String, Relation>,
+    schemas: HashMap<String, Record>,
+    /// The propositions of imported claims, by identity.
+    imported_claims: HashMap<String, crate::core::Prop>,
+    level: Level,
 }
 
 impl Elaborator {
+    fn object_fields(
+        &mut self,
+        pos: Pos,
+        fields: &[(Name, crate::syntax::Value)],
+        schema: Option<&Record>,
+    ) -> Option<std::collections::BTreeMap<String, Value>> {
+        let Some(schema) = schema else {
+            self.error(
+                "LEN-OBJECT-001",
+                pos,
+                "typed contents require a record schema: declare fields on the type".to_string(),
+            );
+            return None;
+        };
+        let mut out = std::collections::BTreeMap::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut valid = true;
+        for (name, value) in fields {
+            if !seen.insert(name.text.clone()) {
+                self.error(
+                    "LEN-OBJECT-002",
+                    name.pos,
+                    format!("field `{}` is supplied twice", name.text),
+                );
+                valid = false;
+                continue;
+            }
+            let Some((_, expected)) = schema.fields.iter().find(|(field, _)| *field == name.text)
+            else {
+                self.error(
+                    "LEN-OBJECT-003",
+                    name.pos,
+                    format!("unknown field `{}`", name.text),
+                );
+                valid = false;
+                continue;
+            };
+            if let Some(value) = self.object_value(value, expected) {
+                out.insert(name.text.clone(), value);
+            } else {
+                valid = false;
+            }
+        }
+        for (field, _) in &schema.fields {
+            if !seen.contains(field) {
+                self.error("LEN-OBJECT-004", pos, format!("missing field `{field}`"));
+                valid = false;
+            }
+        }
+        valid.then_some(out)
+    }
+
+    fn object_value(&mut self, value: &crate::syntax::Value, expected: &Type) -> Option<Value> {
+        use crate::syntax::ValueKind;
+        match (&value.kind, expected) {
+            (ValueKind::Ref(name), _) => {
+                let token = Token {
+                    kind: TokenKind::Ident,
+                    text: name.text.clone(),
+                    pos: name.pos,
+                    offset: 0,
+                };
+                self.argument(&[token], expected, &[]).map(Value::Ref)
+            }
+            (ValueKind::String(text), Type::String) => Some(Value::String(text.clone())),
+            (ValueKind::Integer(number), Type::Integer) => Some(Value::Integer(*number)),
+            (ValueKind::Boolean(boolean), Type::Boolean) => Some(Value::Boolean(*boolean)),
+            (ValueKind::Record(fields), Type::Named(id)) => {
+                let schema = self.schema(id);
+                self.object_fields(value.pos, fields, schema.as_ref())
+                    .map(Value::Record)
+            }
+            _ => {
+                self.error(
+                    "LEN-OBJECT-005",
+                    value.pos,
+                    format!("value is incompatible with `{expected}`"),
+                );
+                None
+            }
+        }
+    }
+
+    fn schema(&self, id: &str) -> Option<Record> {
+        self.schemas.get(id).cloned()
+    }
+
     fn error(&mut self, rule: &'static str, pos: Pos, message: String) -> &mut Diagnostic {
         self.diagnostics.push(Diagnostic::error(rule, pos, message));
         self.diagnostics.last_mut().expect("just pushed")
@@ -336,15 +468,46 @@ impl Elaborator {
             }
         }
         for item in &syntax.items {
-            if let Item::Type { name, private } = item {
-                if self.bind(name, Entity::Type) {
+            if let Item::Type { name, private, .. } = item {
+                if self.bind(name, Entity::Type(None)) {
                     self.module.types.push((name.text.clone(), *private));
                 }
             }
         }
         for item in &syntax.items {
-            if let Item::Const { names, ty, private } = item {
-                self.constants(names, ty, *private);
+            if let Item::Type {
+                name,
+                fields: Some(fields),
+                private,
+            } = item
+            {
+                if !private {
+                    self.hidden_types(fields, "record", &name.text);
+                }
+                if let Some(fields) = self.params(fields) {
+                    let schema = Record { fields };
+                    if let Some(Entity::Type(held)) = self.scope.own.get_mut(&name.text) {
+                        *held = Some(schema.clone());
+                        self.schemas.insert(name.text.clone(), schema.clone());
+                        self.module.records.push((name.text.clone(), schema));
+                    }
+                }
+            }
+        }
+        let mut objects = Vec::new();
+        for item in &syntax.items {
+            match item {
+                Item::Const { names, ty, private } => self.constants(names, ty, *private),
+                Item::Object {
+                    name, ty, private, ..
+                } => {
+                    let before = self.module.constants.len();
+                    self.constants(std::slice::from_ref(name), ty, *private);
+                    if self.module.constants.len() > before {
+                        objects.push(name.pos);
+                    }
+                }
+                _ => {}
             }
         }
         for item in &syntax.items {
@@ -359,20 +522,135 @@ impl Elaborator {
             }
         }
         for item in &syntax.items {
+            if let Item::Fn {
+                name,
+                params,
+                result,
+                private,
+            } = item
+            {
+                self.function(name, params, result, *private);
+            }
+        }
+        for item in &syntax.items {
+            if let Item::Goal { name, .. } = item {
+                self.bind(name, Entity::Goal);
+            }
+        }
+        // Prebind identities independently of bodies. References (including
+        // cycles) are edges in the ontology, never evaluation or premises.
+        let mut claims = Vec::new();
+        for item in &syntax.items {
             match item {
-                Item::Fact { pos, atom } => self.fact(*pos, atom),
-                Item::Claim {
-                    name,
-                    params,
-                    atoms,
-                    private,
-                } => {
-                    self.claim(name, params, atoms, *private);
+                Item::Claim { name, .. } => {
+                    if self.bind(name, Entity::Claim) {
+                        claims.push(name.pos);
+                    }
                 }
+                Item::Rule { name, .. } => {
+                    if self.bind(name, Entity::Rule) {
+                        claims.push(name.pos);
+                    }
+                }
+                Item::Query {
+                    name: Some(name), ..
+                } if self.bind(name, Entity::Query) => claims.push(name.pos),
                 _ => {}
             }
         }
-        self.formal_level(syntax);
+        for item in &syntax.items {
+            match item {
+                Item::Fact { pos, atom } => {
+                    if let Some(atoms) = self.expression(atom, &[]) {
+                        for atom in atoms {
+                            self.register_fact(*pos, atom);
+                        }
+                    }
+                }
+                Item::Claim {
+                    name,
+                    params,
+                    body,
+                    private,
+                } if claims.contains(&name.pos) => self.claim(name, params, body, *private),
+                Item::Rule {
+                    name,
+                    params,
+                    body,
+                    private,
+                } if claims.contains(&name.pos) => self.rule(name, params, body, *private),
+                _ => {}
+            }
+        }
+        for item in &syntax.items {
+            if let Item::Query {
+                pos,
+                name,
+                params,
+                body,
+            } = item
+            {
+                if name.as_ref().is_none_or(|name| claims.contains(&name.pos)) {
+                    self.query(*pos, name.as_ref(), params, body);
+                }
+            }
+        }
+        self.unreadable_rules(syntax);
+        for item in &syntax.items {
+            if let Item::Object {
+                name, ty, fields, ..
+            } = item
+            {
+                if objects.contains(&name.pos) {
+                    if let Some((id, Entity::Type(schema))) = self.scope.lookup(&ty.text) {
+                        let id = id.to_string();
+                        let schema = schema.clone();
+                        if let Some(fields) = self.object_fields(name.pos, fields, schema.as_ref())
+                        {
+                            self.module.objects.push(Object {
+                                name: name.text.clone(),
+                                ty: id,
+                                fields,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        self.relational_level(syntax);
+        self.docs(syntax);
+    }
+
+    /// Attaches each `///` block to the declaration on the line below it.
+    fn docs(&mut self, syntax: &crate::syntax::Module) {
+        let mut names: Vec<&Name> = Vec::new();
+        for item in &syntax.items {
+            match item {
+                Item::Type { name, .. }
+                | Item::Object { name, .. }
+                | Item::Rel { name, .. }
+                | Item::Fn { name, .. }
+                | Item::Claim { name, .. }
+                | Item::Rule { name, .. }
+                | Item::Query {
+                    name: Some(name), ..
+                }
+                | Item::Goal { name, .. } => names.push(name),
+                Item::Const { names: all, .. } => names.extend(all),
+                Item::Import(_) | Item::Fact { .. } | Item::Query { name: None, .. } => {}
+            }
+        }
+        for name in names {
+            if let Some(doc) = syntax.docs.get(&name.pos.line) {
+                self.module.docs.insert(name.text.clone(), doc.clone());
+            }
+        }
+        if let Some(name) = &syntax.name {
+            if let Some(doc) = syntax.docs.get(&name.pos.line) {
+                // `module` is reserved, so it names no declaration.
+                self.module.docs.insert("module".into(), doc.clone());
+            }
+        }
     }
 
     fn import(
@@ -416,8 +694,25 @@ impl Elaborator {
             };
             let cuts = session.cuts;
             session.stack.push(path.clone());
-            let module = check_module(&source, &path, level, loader, session).module;
+            let imported = check_module(&source, &path, level, loader, session);
             session.stack.pop();
+            if let Some(error) = imported
+                .diagnostics
+                .iter()
+                .find(|d| d.severity == crate::core::Severity::Error)
+            {
+                self.error(
+                    "LEN-IMPORT-009",
+                    import.pos,
+                    format!(
+                        "module `{path}` failed checking: {} [{}]",
+                        error.message, error.rule
+                    ),
+                );
+                self.field("module", &path);
+                return;
+            }
+            let module = imported.module;
             if session.cuts == cuts {
                 session.read.insert(path.clone(), module.clone());
             }
@@ -447,7 +742,45 @@ impl Elaborator {
             );
         }
 
+        // A selected public record can contain a type imported by its
+        // defining module. Keep schemas reachable without binding their names
+        // in the caller's scope (imports still do not re-export names).
+        for (owner, loaded) in &session.read {
+            for (name, schema) in &loaded.records {
+                self.schemas.insert(
+                    identity(owner, name),
+                    Record {
+                        fields: schema
+                            .fields
+                            .iter()
+                            .map(|(name, ty)| (name.clone(), identity_of_type(owner, ty)))
+                            .collect(),
+                    },
+                );
+            }
+        }
+        if !self
+            .module
+            .dependencies
+            .iter()
+            .any(|m| m.path == imported.path)
+        {
+            self.module.dependencies.push(imported.clone());
+        }
+        for claim in imported.claims.iter().filter(|c| !c.private) {
+            if let Some(prop) = claim.proposition() {
+                self.imported_claims.insert(
+                    identity(&imported.path, &claim.name),
+                    prop.qualified(&imported.path),
+                );
+            }
+        }
         let exports = exports_of(&imported);
+        for (_, bound) in &exports {
+            if let Entity::Type(Some(schema)) = &bound.entity {
+                self.schemas.insert(bound.id.clone(), schema.clone());
+            }
+        }
         match &import.binds {
             // `import a.b` binds `b`: declarations are written `b.name`, and
             // the public forms of the module's relations are usable.
@@ -545,7 +878,11 @@ impl Elaborator {
     /// Registers a form of the module's own unless another of its forms has
     /// the same pattern.
     fn add_form(&mut self, form: Form, pos: Pos) -> bool {
-        if let Some(existing) = self.forms.iter().find(|f| f.shape() == form.shape()) {
+        if let Some(existing) = self
+            .forms
+            .iter()
+            .find(|f| f.shape() == form.shape() && f.scope_shape() == form.scope_shape())
+        {
             let (name, conflicts) = (form.qualified(), existing.qualified());
             let message = format!("form `{name}` has the same pattern as `{conflicts}`");
             self.error("LEN-FORM-002", pos, message);
@@ -573,6 +910,10 @@ impl Elaborator {
             match ty {
                 TypeRef::Named(name) => names.push(name),
                 TypeRef::Rel(args, _) => args.iter().for_each(|arg| leaves(arg, names)),
+                TypeRef::Fn(args, result, _) => {
+                    args.iter().for_each(|arg| leaves(arg, names));
+                    leaves(result, names);
+                }
             }
         }
         let mut names = Vec::new();
@@ -610,7 +951,7 @@ impl Elaborator {
 
     fn constants(&mut self, names: &[Name], ty: &Name, private: bool) {
         let id = match self.scope.lookup(&ty.text) {
-            Some((id, Entity::Type)) => Some(id.to_string()),
+            Some((id, Entity::Type(_))) => Some(id.to_string()),
             _ => None,
         };
         if id.is_none() && !self.unbound(ty) {
@@ -635,7 +976,18 @@ impl Elaborator {
     fn resolve_type(&mut self, ty: &TypeRef) -> Option<Type> {
         match ty {
             TypeRef::Named(name) => {
-                if let Some((id, Entity::Type)) = self.scope.lookup(&name.text) {
+                match name.text.as_str() {
+                    "ClaimRef" => return Some(Type::ClaimRef),
+                    "RuleRef" => return Some(Type::RuleRef),
+                    "TypeRef" => return Some(Type::TypeRef),
+                    "GoalRef" => return Some(Type::GoalRef),
+                    "RelationRef" => return Some(Type::RelationRef),
+                    "String" => return Some(Type::String),
+                    "Integer" => return Some(Type::Integer),
+                    "Boolean" => return Some(Type::Boolean),
+                    _ => {}
+                }
+                if let Some((id, Entity::Type(_))) = self.scope.lookup(&name.text) {
                     return Some(Type::Named(id.to_string()));
                 }
                 if !self.unbound(name) {
@@ -655,6 +1007,14 @@ impl Elaborator {
                     .into_iter()
                     .collect::<Option<Vec<_>>>()
                     .map(Type::Rel)
+            }
+            TypeRef::Fn(args, result, _) => {
+                let args = args
+                    .iter()
+                    .map(|a| self.resolve_type(a))
+                    .collect::<Option<Vec<_>>>();
+                let result = self.resolve_type(result);
+                Some(Type::Fn(args?, Box::new(result?)))
             }
         }
     }
@@ -705,6 +1065,30 @@ impl Elaborator {
         }
     }
 
+    fn function(&mut self, name: &Name, params: &[Param], result: &TypeRef, private: bool) {
+        if !private {
+            let mut signature = params.to_vec();
+            signature.push(Param {
+                name: name.clone(),
+                ty: result.clone(),
+            });
+            self.hidden_types(&signature, "function", &name.text);
+        }
+        let params = self.params(params);
+        let result = self.resolve_type(result);
+        if let (Some(params), Some(result)) = (params, result) {
+            let function = Function {
+                name: name.text.clone(),
+                params,
+                result,
+                private,
+            };
+            if self.bind(name, Entity::Function(function.clone())) {
+                self.module.functions.push(function);
+            }
+        }
+    }
+
     /// Reads a form's pattern. It must mention every parameter exactly once.
     fn form(&mut self, relation: &Relation, decl: &FormDecl) -> Option<Form> {
         let qualified = format!("{}.{}", relation.name, decl.name.text);
@@ -716,7 +1100,7 @@ impl Elaborator {
         }
         let mut pattern = Vec::new();
         let mut seen = vec![0usize; relation.params.len()];
-        for token in &decl.pattern {
+        for token in decl.pattern.iter().chain(decl.scope.iter().flatten()) {
             match relation
                 .params
                 .iter()
@@ -745,18 +1129,18 @@ impl Elaborator {
                 complete = false;
             }
         }
+        let header_len = decl.pattern.len();
+        let scope = decl.scope.as_ref().map(|_| pattern.split_off(header_len));
         complete.then(|| Form {
             relation: relation.name.clone(),
             name: decl.name.text.clone(),
             pattern,
+            scope,
             private: decl.private,
         })
     }
 
-    fn fact(&mut self, pos: Pos, tokens: &[Token]) {
-        let Some(atom) = self.atom(tokens, &[]) else {
-            return;
-        };
+    fn register_fact(&mut self, pos: Pos, atom: Atom) {
         if self.module.facts.contains(&atom) {
             let text = atom.to_string();
             self.error(
@@ -770,80 +1154,245 @@ impl Elaborator {
         self.module.facts.push(atom);
     }
 
-    fn claim(&mut self, name: &Name, params: &[Param], atoms: &[Vec<Token>], private: bool) {
+    /// What a claim and a rule share: typed parameters, one proposition, and
+    /// nothing public said about a private relation (LEN-0016). `rule` is
+    /// the diagnostic for a body that is not one proposition.
+    fn statement(
+        &mut self,
+        what: &'static str,
+        rule: &'static str,
+        name: &Name,
+        params: &[Param],
+        body: &[crate::syntax::Prop],
+        private: bool,
+    ) -> (Vec<(String, Type)>, Option<crate::core::Prop>) {
         if !private {
-            self.hidden_types(params, "claim", &name.text);
+            self.hidden_types(params, what, &name.text);
         }
         let params = self.params(params);
-        // A body of several atoms would need a meaning the ontology level
-        // does not have, so only the first is read.
-        if let Some(second) = atoms.get(1).and_then(|tokens| tokens.first()) {
-            let message = format!("the body of claim `{}` must be exactly one atom", name.text);
-            self.error("LEN-CLAIM-001", second.pos, message);
-            self.field("claim", &name.text);
-        }
-        if atoms.is_empty() {
-            let message = format!("the body of claim `{}` is empty", name.text);
-            self.error("LEN-CLAIM-002", name.pos, message);
-            self.field("claim", &name.text);
-        }
-        let atom = match (&params, atoms.first()) {
-            (Some(params), Some(tokens)) => self.atom(tokens, params),
-            _ => None,
-        };
-        // A public claim over a private relation says something an importer
-        // cannot write (LEN-0016).
-        let hidden = atom.as_ref().filter(|_| !private).and_then(|atom| {
-            let relation = self
-                .module
-                .relations
-                .iter()
-                .find(|r| r.name == atom.relation);
-            relation.filter(|r| r.private).map(|r| r.name.clone())
-        });
-        if let (Some(relation), Some(first)) = (hidden, atoms.first().and_then(|a| a.first())) {
+        if let Some(second) = body.get(1) {
             let message = format!(
-                "the public claim `{}` is about the private relation `{relation}`, which an \
-                 importer cannot name: mark the claim `private`, or make the relation public",
+                "the body of {what} `{}` is one proposition: join its parts with `and`",
                 name.text
             );
-            self.error("LEN-VIS-002", first.pos, message);
-            self.field("claim", &name.text);
+            self.error(rule, second.pos(), message);
+            self.field(what, &name.text);
+        }
+        let prop = match (&params, body.first()) {
+            (Some(params), Some(first)) if body.len() == 1 => {
+                self.proposition(first, params, false)
+            }
+            _ => None,
+        };
+        let hidden = prop.as_ref().filter(|_| !private).and_then(|prop| {
+            prop.relations().into_iter().find_map(|id| {
+                self.module
+                    .relations
+                    .iter()
+                    .find(|r| r.name == id && r.private)
+                    .map(|r| r.name.clone())
+            })
+        });
+        if let Some(relation) = hidden {
+            let pos = body
+                .first()
+                .map(crate::syntax::Prop::pos)
+                .unwrap_or(name.pos);
+            let message = format!(
+                "the public {what} `{}` is about the private relation `{relation}`, which an \
+                 importer cannot name: mark the {what} `private`, or make the relation public",
+                name.text
+            );
+            self.error("LEN-VIS-002", pos, message);
+            self.field(what, &name.text);
             self.field("relation", &relation);
         }
-        if self.bind(name, Entity::Claim(atom.clone())) {
-            self.module.claims.push(Claim {
-                name: name.text.clone(),
-                params: params.unwrap_or_default(),
-                atom,
-                private,
-            });
+        (params.unwrap_or_default(), prop)
+    }
+
+    fn claim(
+        &mut self,
+        name: &Name,
+        params: &[Param],
+        body: &[crate::syntax::Prop],
+        private: bool,
+    ) {
+        let (params, prop) = self.statement("claim", "LEN-CLAIM-001", name, params, body, private);
+        let atom = match &prop {
+            Some(crate::core::Prop::Atom(app)) => app.atom(),
+            _ => None,
+        };
+        let compound = body.first().is_some_and(|p| p.leaf().is_none());
+        if matches!(&prop, Some(crate::core::Prop::And(_))) && !compound {
+            // A scope in a claim spells several atoms.
+            let message = format!(
+                "the body of claim `{}` spells several atoms: join them with `and`",
+                name.text
+            );
+            self.error("LEN-CLAIM-001", name.pos, message);
+            self.field("claim", &name.text);
+        }
+        self.module.claims.push(Claim {
+            name: name.text.clone(),
+            params,
+            atom,
+            prop,
+            private,
+        });
+    }
+
+    /// A rule states an implication, under its parameters and its leading
+    /// universal quantifiers. Whether an engine can apply it is that
+    /// engine's question, asked when it is applied.
+    fn rule(&mut self, name: &Name, params: &[Param], body: &[crate::syntax::Prop], private: bool) {
+        let (params, prop) = self.statement("rule", "LEN-RULE-001", name, params, body, private);
+        if let (Some(prop), Some(first)) = (&prop, body.first()) {
+            // A quantified body of several parts is already reported where
+            // it is written; implications side by side are not one more
+            // mistake.
+            let stated = prop.under_universals().1;
+            let reported = matches!(stated, crate::core::Prop::And(parts)
+                if parts.iter().all(|p| matches!(p, crate::core::Prop::Implies(..))));
+            if !reported && !matches!(stated, crate::core::Prop::Implies(..)) {
+                let message = format!(
+                    "rule `{}` states an implication: write `premises implies conclusion`; a \
+                     sentence without premises is a fact",
+                    name.text
+                );
+                self.error("LEN-RULE-001", first.pos(), message);
+                self.field("rule", &name.text);
+            }
+            if prop.applies_function() && self.level == Level::OntologyOnly {
+                let message = "function application is L1; this run is ontology-only".to_string();
+                self.error("LEN-L0-001", first.pos(), message)
+                    .fields
+                    .push(("construct", "function application".into()));
+            }
+        }
+        self.module.rules.push(Rule {
+            name: name.text.clone(),
+            params,
+            prop,
+            private,
+        });
+    }
+
+    /// A query is a conjunction of atoms over names and its typed variables,
+    /// so that every answer is a tuple of names.
+    fn query(
+        &mut self,
+        pos: Pos,
+        name: Option<&Name>,
+        params: &[Param],
+        body: &[crate::syntax::Prop],
+    ) {
+        let shown = match name {
+            Some(name) => name.text.clone(),
+            None => {
+                let anonymous = self
+                    .module
+                    .queries
+                    .iter()
+                    .filter(|q| q.name.starts_with('?'))
+                    .count();
+                format!("?{}", anonymous + 1)
+            }
+        };
+        let params = self.params(params);
+        if let Some(second) = body.get(1) {
+            let message = "a query is one conjunction: join its atoms with `and`".to_string();
+            self.error("LEN-QUERY-001", second.pos(), message);
+            self.field("query", &shown);
+            return;
+        }
+        let (Some(params), Some(first)) = (params, body.first()) else {
+            return;
+        };
+        let Some(prop) = self.proposition(first, &params, false) else {
+            return;
+        };
+        let parts = match &prop {
+            crate::core::Prop::And(parts) => parts.clone(),
+            single => vec![single.clone()],
+        };
+        let atoms = parts
+            .iter()
+            .map(|part| match part {
+                crate::core::Prop::Atom(app) => app.atom(),
+                _ => None,
+            })
+            .collect::<Option<Vec<Atom>>>();
+        let Some(atoms) = atoms else {
+            let message = format!(
+                "a query is a conjunction of atoms over names and its variables, and this asks \
+                 `{prop}`: state it as a claim and request it with a goal"
+            );
+            self.error("LEN-QUERY-001", first.pos(), message);
+            self.field("query", &shown);
+            return;
+        };
+        self.module.queries.push(Query {
+            name: shown,
+            line: pos.line,
+            params,
+            atoms,
+        });
+    }
+
+    /// A query applies every rule in scope. One the native engine cannot
+    /// read is left out of the answers, which is said where the first query
+    /// stands.
+    fn unreadable_rules(&mut self, syntax: &crate::syntax::Module) {
+        let Some(pos) = syntax.items.iter().find_map(|item| match item {
+            Item::Query { pos, .. } => Some(*pos),
+            _ => None,
+        }) else {
+            return;
+        };
+        for (id, prop) in crate::core::resolution::rules_in_scope(&self.module) {
+            if let Err(reason) = crate::core::Clause::from_prop("rule", &id, &prop) {
+                let message = format!("{reason}; the queries of this module do not apply it");
+                self.diagnostics.push(
+                    Diagnostic::warning("LEN-QUERY-002", pos, message).with("rule", id.clone()),
+                );
+            }
         }
     }
 
     /// Elaborates the tokens of an atom to its canonical application.
-    fn atom(&mut self, tokens: &[Token], params: &[(String, Type)]) -> Option<Atom> {
+    fn application(
+        &mut self,
+        tokens: &[Token],
+        params: &[(String, Type)],
+    ) -> Option<crate::core::Application> {
         let first = tokens.first()?;
         let (relation, args) = match split_canonical(tokens) {
-            Some((name, args)) => {
+            Some((name, args)) if matches!(self.scope.get(&name), Some(Entity::Relation(_))) => {
                 let Some(Entity::Relation(relation)) = self.scope.get(&name).cloned() else {
-                    let written = Name {
-                        text: name.clone(),
-                        pos: first.pos,
-                    };
-                    if !self.unbound(&written) {
-                        self.error(
-                            "LEN-NAME-001",
-                            first.pos,
-                            format!("`{name}` is not a relation"),
-                        );
-                        self.field("name", &name);
-                    }
-                    return None;
+                    unreachable!()
                 };
                 (relation, args)
             }
-            None => self.formed(tokens)?,
+            Some((name, _))
+                if !self.forms.iter().chain(&self.imported_forms).any(|f| {
+                    f.scope.is_none() && relational::capture(&f.pattern, tokens).is_some()
+                }) =>
+            {
+                let written = Name {
+                    text: name.clone(),
+                    pos: first.pos,
+                };
+                if !self.unbound(&written) {
+                    self.error(
+                        "LEN-NAME-001",
+                        first.pos,
+                        format!("`{name}` is not a relation"),
+                    );
+                    self.field("name", &name);
+                }
+                return None;
+            }
+            _ => self.formed(tokens)?,
         };
         if args.len() != relation.params.len() {
             let message = format!(
@@ -856,17 +1405,26 @@ impl Elaborator {
             self.field("relation", &relation.name);
             return None;
         }
+        if args.iter().any(Vec::is_empty) {
+            self.error(
+                "LEN-ATOM-003",
+                first.pos,
+                "an atom argument is empty".to_string(),
+            );
+            self.field("relation", &relation.name);
+            return None;
+        }
         let mut complete = true;
-        let mut names = Vec::new();
+        let mut terms = Vec::new();
         for (arg, (_, expected)) in args.iter().zip(&relation.params) {
-            match self.argument(arg, expected, params) {
-                Some(name) => names.push(name),
+            match self.term(arg, expected, params) {
+                Some(term) => terms.push(term),
                 None => complete = false,
             }
         }
-        complete.then(|| Atom {
+        complete.then(|| crate::core::Application {
             relation: relation.name.clone(),
-            args: names,
+            args: terms,
         })
     }
 
@@ -894,7 +1452,8 @@ impl Elaborator {
             forms
                 .iter()
                 .filter(|form| {
-                    form.pattern.len() == units.len()
+                    form.scope.is_none()
+                        && form.pattern.len() == units.len()
                         && form.pattern.iter().zip(&units).all(|(piece, unit)| {
                             match (piece, &unit[..]) {
                                 (Piece::Param(_), [token]) => token.kind != TokenKind::Symbol,
@@ -976,13 +1535,17 @@ impl Elaborator {
             match resolved.map(|(id, entity)| (id.to_string(), entity.clone())) {
                 Some((id, Entity::Const(ty))) => (id, Type::Named(ty)),
                 Some((id, Entity::Relation(relation))) => (id, relation.signature()),
-                Some((_, other)) => {
-                    let message =
-                        format!("`{name}` is {}, not a constant or a relation", other.kind());
+                Some((id, Entity::Function(function))) => (id, function.signature()),
+                Some((id, Entity::Claim)) => (id, Type::ClaimRef),
+                Some((id, Entity::Rule)) => (id, Type::RuleRef),
+                Some((_, Entity::Query)) => {
+                    let message = format!("`{name}` is a query, which names a question");
                     self.error("LEN-NAME-001", first.pos, message);
                     self.field("name", &name);
                     return None;
                 }
+                Some((id, Entity::Type(_))) => (id, Type::TypeRef),
+                Some((id, Entity::Goal)) => (id, Type::GoalRef),
                 None => {
                     let written = Name {
                         text: name.clone(),
@@ -1000,7 +1563,8 @@ impl Elaborator {
                 }
             }
         };
-        if found != *expected {
+        if found != *expected && !(matches!(found, Type::Rel(_)) && *expected == Type::RelationRef)
+        {
             let message = format!("`{name}` is of type `{found}`, expected `{expected}`");
             self.error("LEN-TYPE-001", first.pos, message);
             self.field("name", &name);
@@ -1026,6 +1590,18 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
     match ty {
         Type::Named(name) => Type::Named(identity(path, name)),
         Type::Rel(args) => Type::Rel(args.iter().map(|a| identity_of_type(path, a)).collect()),
+        Type::Fn(args, result) => Type::Fn(
+            args.iter().map(|a| identity_of_type(path, a)).collect(),
+            Box::new(identity_of_type(path, result)),
+        ),
+        Type::ClaimRef
+        | Type::RuleRef
+        | Type::TypeRef
+        | Type::GoalRef
+        | Type::RelationRef
+        | Type::String
+        | Type::Integer
+        | Type::Boolean => ty.clone(),
     }
 }
 
@@ -1044,7 +1620,18 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
     };
     for (name, private) in &module.types {
         if !private {
-            offer(name, Entity::Type);
+            let schema = module
+                .records
+                .iter()
+                .find(|(id, _)| id == name)
+                .map(|(_, schema)| Record {
+                    fields: schema
+                        .fields
+                        .iter()
+                        .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
+                        .collect(),
+                });
+            offer(name, Entity::Type(schema));
         }
     }
     for (name, ty, private) in &module.constants {
@@ -1074,30 +1661,36 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
         };
         offer(&relation.name, Entity::Relation(exported));
     }
+    for function in module.functions.iter().filter(|f| !f.private) {
+        offer(
+            &function.name,
+            Entity::Function(Function {
+                name: identity(path, &function.name),
+                params: function
+                    .params
+                    .iter()
+                    .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
+                    .collect(),
+                result: identity_of_type(path, &function.result),
+                private: false,
+            }),
+        );
+    }
+    for request in &module.requests {
+        offer(&request.name, Entity::Goal);
+    }
     for claim in module.claims.iter().filter(|c| !c.private) {
-        // An argument that is a parameter of the claim is not a declaration.
-        let atom = claim.atom.as_ref().map(|atom| Atom {
-            relation: identity(path, &atom.relation),
-            args: atom
-                .args
-                .iter()
-                .map(|arg| {
-                    if claim.params.iter().any(|(name, _)| name == arg) {
-                        arg.clone()
-                    } else {
-                        identity(path, arg)
-                    }
-                })
-                .collect(),
-        });
-        offer(&claim.name, Entity::Claim(atom));
+        offer(&claim.name, Entity::Claim);
+    }
+    for rule in module.rules.iter().filter(|r| !r.private) {
+        offer(&rule.name, Entity::Rule);
     }
     exports
 }
 
 /// Splits `name(a, b)` into the name and its arguments, if the tokens have
 /// that shape. A dotted name (`m.member`) is one name.
-fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token>>)> {
+pub(super) fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token>>)> {
     let open = tokens
         .iter()
         .position(|t| t.text == "(" && t.kind == TokenKind::Symbol)?;
@@ -1163,7 +1756,7 @@ claim Membership {
 ";
 
     fn rules(source: &str) -> Vec<(&'static str, u32, u32)> {
-        check(source, "test", Level::OntologyOnly, &NoImports)
+        check(source, "test", Level::Formal, &NoImports)
             .diagnostics
             .iter()
             .map(|d| (d.rule, d.pos.line, d.pos.column))
@@ -1172,7 +1765,7 @@ claim Membership {
 
     #[test]
     fn the_baseline_checks_clean() {
-        let checked = check(BASELINE, "test", Level::OntologyOnly, &NoImports);
+        let checked = check(BASELINE, "test", Level::Formal, &NoImports);
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         assert_eq!(checked.module.facts[0].to_string(), "member(Alice, CERN)");
         let claim = checked.module.claims[0].atom.as_ref().expect("an atom");
@@ -1183,7 +1776,7 @@ claim Membership {
     fn every_spelling_is_the_same_atom() {
         let source =
             format!("{BASELINE}claim A {{ member(Bob, CERN) }}\nclaim B {{ CERN contains Bob }}\n");
-        let checked = check(&source, "test", Level::OntologyOnly, &NoImports);
+        let checked = check(&source, "test", Level::Formal, &NoImports);
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         let atoms: Vec<String> = checked
             .module
@@ -1230,14 +1823,150 @@ claim Membership {
             rules("type P\nrel r(x: P, y: P) {\n    form half: x only\n}\n"),
             [("LEN-FORM-001", 3, 5)]
         );
-        assert_eq!(rules("type prove\n"), [("LEN-NAME-003", 1, 6)]);
-        assert_eq!(rules("rule r(x) { a }\ntype P\n"), [("LEN-RULE-001", 1, 1)]);
+        assert!(rules("type prove\n").is_empty());
+        let ontology = |source: &str| -> Vec<(&'static str, u32, u32)> {
+            check(source, "test", Level::OntologyOnly, &NoImports)
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        assert_eq!(ontology("goal G { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+        assert_eq!(ontology("claim C { a }\ntype P\n"), [("LEN-L0-001", 1, 1)]);
+    }
+
+    const FAMILY: &str = "\
+type Person
+type City
+const Alice, Bob, Carol: Person
+const Minsk: City
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+rel lives(x: Person, c: City)
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+fact lives(Bob, Minsk)
+rule Direct { forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) } }
+rule Through(x: Person, z: Person) {
+    forall y: Person { parent(x, y) and ancestor(y, z) implies ancestor(x, z) }
+}
+";
+
+    #[test]
+    fn a_rule_is_an_ontology_declaration_that_states_an_implication() {
+        let checked = check(FAMILY, "test", Level::OntologyOnly, &NoImports);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        let stated: Vec<String> = checked
+            .module
+            .rules
+            .iter()
+            .map(|r| r.proposition().expect("a proposition").to_string())
+            .collect();
+        assert_eq!(
+            stated,
+            [
+                "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+                "forall x: Person, z: Person { forall y: Person { (parent(x, y) and \
+                 ancestor(y, z)) implies ancestor(x, z) } }",
+            ]
+        );
+        // A rule is not a claim: it is declared, never put up for judgment.
+        assert!(checked.module.claims.is_empty());
+
+        let rules = |extra: &str| -> Vec<(&'static str, u32, u32)> {
+            check(
+                &format!("{FAMILY}{extra}"),
+                "test",
+                Level::OntologyOnly,
+                &NoImports,
+            )
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule, d.pos.line, d.pos.column))
+            .collect()
+        };
+        assert_eq!(
+            rules("rule Bare { ancestor(Alice, Bob) }\n"),
+            [("LEN-RULE-001", 15, 13)]
+        );
+        assert_eq!(
+            rules("rule Two { parent(Alice, Bob) implies ancestor(Alice, Bob)\n lives(Bob, Minsk) }\n"),
+            [("LEN-RULE-001", 16, 2)]
+        );
+        assert_eq!(
+            rules("rule Typed { forall c: City { lives(Alice, c) implies parent(Alice, c) } }\n"),
+            [("LEN-TYPE-001", 15, 69)]
+        );
+        assert_eq!(
+            rules("rule Direct { parent(Alice, Bob) implies ancestor(Alice, Bob) }\n"),
+            [("LEN-NAME-002", 15, 6)]
+        );
+    }
+
+    #[test]
+    fn a_query_is_a_typed_conjunction_of_atoms() {
+        let source = format!(
+            "{FAMILY}query Descendants {{ ancestor(Alice, x: Person) }}\n\
+             ?- ancestor(Alice, Carol)\n?- ancestor(Alice, x: Person) and lives(x, c: City)\n"
+        );
+        let checked = check(&source, "test", Level::OntologyOnly, &NoImports);
+        assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
+        let names: Vec<&str> = checked
+            .module
+            .queries
+            .iter()
+            .map(|q| q.name.as_str())
+            .collect();
+        assert_eq!(names, ["Descendants", "?1", "?2"]);
+        assert_eq!(
+            checked.module.queries[2].proposition().to_string(),
+            "ancestor(Alice, x) and lives(x, c)"
+        );
+
+        let rules = |extra: &str| -> Vec<(&'static str, u32, u32)> {
+            check(
+                &format!("{FAMILY}{extra}"),
+                "test",
+                Level::OntologyOnly,
+                &NoImports,
+            )
+            .diagnostics
+            .iter()
+            .map(|d| (d.rule, d.pos.line, d.pos.column))
+            .collect()
+        };
+        assert_eq!(
+            rules("?- not ancestor(Alice, Bob)\n"),
+            [("LEN-QUERY-001", 15, 4)]
+        );
+        // A variable has the type its position in the relation requires, is
+        // typed once, and a bare name that is no constant is no variable.
+        assert_eq!(
+            rules("?- ancestor(Alice, c: City)\n"),
+            [("LEN-TYPE-001", 15, 20)]
+        );
+        assert_eq!(
+            rules("?- parent(x: Person, y: Person) and ancestor(y: Person, x)\n"),
+            [("LEN-NAME-002", 15, 46)]
+        );
+        assert_eq!(
+            rules("?- ancestor(Alice, somebody)\n"),
+            [("LEN-NAME-001", 15, 20)]
+        );
+        // A rule the native engine cannot read is named, and not applied.
+        assert_eq!(
+            rules(
+                "rule Open { forall x: Person { parent(x, x) implies not ancestor(x, x) } }\n\
+                 ?- ancestor(Alice, Bob)\n"
+            ),
+            [("LEN-QUERY-002", 16, 1)]
+        );
     }
 
     #[test]
     fn a_file_states_the_name_its_path_gives() {
         let rules = |source: &str| -> Vec<(&'static str, u32, u32)> {
-            check_file(source, "a.b", Level::OntologyOnly, &NoImports)
+            check_file(source, "a.b", Level::Formal, &NoImports)
                 .diagnostics
                 .iter()
                 .map(|d| (d.rule, d.pos.line, d.pos.column))
@@ -1246,7 +1975,7 @@ claim Membership {
         assert_eq!(rules("// a note\nmodule a.b\ntype P\n"), []);
         assert_eq!(rules("// a note\ntype P\n"), [("LEN-MODULE-001", 1, 1)]);
         assert_eq!(rules("module a.c\ntype P\n"), [("LEN-MODULE-002", 1, 8)]);
-        let missing = check_file("type P\n", "a.b", Level::OntologyOnly, &NoImports);
+        let missing = check_file("type P\n", "a.b", Level::Formal, &NoImports);
         assert_eq!(
             missing.diagnostics[0].fields,
             [("module", "a.b".to_string())]
@@ -1265,13 +1994,13 @@ claim Membership {
     fn an_import_brings_a_relation_with_its_forms() {
         let source = "from base import Person, Organization, member, Bob, CERN\n\
                       claim C { Bob belongs_to CERN }\n";
-        let checked = check(source, "test", Level::OntologyOnly, &One(BASELINE));
+        let checked = check(source, "test", Level::Formal, &One(BASELINE));
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         assert!(checked.module.relations.is_empty());
         let missing = check(
             "from base import Nothing\nfrom nowhere import X\n",
             "test",
-            Level::OntologyOnly,
+            Level::Formal,
             &One(BASELINE),
         );
         let seen: Vec<&str> = missing.diagnostics.iter().map(|d| d.rule).collect();
@@ -1312,7 +2041,7 @@ claim Friends { knows(Alice, Bob) }
     ];
 
     fn checked_as(path: &str, source: &str) -> Checked {
-        check(source, path, Level::OntologyOnly, &Many(LIBRARY))
+        check(source, path, Level::Formal, &Many(LIBRARY))
     }
 
     fn found(source: &str) -> Vec<(&'static str, u32, u32)> {
@@ -1567,7 +2296,7 @@ claim Friends { knows(Alice, Bob) }
     #[test]
     fn a_module_with_two_sources_is_reported_at_the_import_and_at_the_file() {
         let seen = |source: &str| -> Vec<(&'static str, u32, u32)> {
-            check_file(source, "a", Level::OntologyOnly, &Twice)
+            check_file(source, "a", Level::Formal, &Twice)
                 .diagnostics
                 .iter()
                 .map(|d| (d.rule, d.pos.line, d.pos.column))

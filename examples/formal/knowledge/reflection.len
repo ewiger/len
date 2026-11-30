@@ -1,0 +1,31 @@
+module formal.knowledge.reflection
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+const L0Model, InquiryModel, Combined: k.Theory
+const Review: k.Context
+const Formalization: k.Interpretation
+const L0Representation, AdapterRepresentation: k.Representation
+const Lowering: k.Transformation
+const DeclarationIdentity: k.Property
+const Checker: k.Method
+rel open_domain(t: TypeRef)
+rel records_links(r: Rel(ClaimRef, ClaimRef))
+
+// This uses the actual declared types, relations and claims, not duplicate
+// constants with suggestive names. A cyclic reference still evaluates nothing.
+claim ContextIsOpen { open_domain(k.Context) }
+claim DependencyInspectable { records_links(k.depends_on) }
+claim ConsistentCollection { k.consistent(Combined, Review) }
+claim FaithfulFormalization { k.faithful(Formalization, ConsistentCollection, Review) }
+claim IdentityPreserved { k.preserves(Lowering, DeclarationIdentity, Review) }
+claim MethodAdequate { q.adequate_for(Checker, IdentityPreserved, Review) }
+claim ReflectionEdge { k.depends_on(ReflectionEdge, IdentityPreserved) }
+fact k.contains(L0Model, ContextIsOpen)
+fact k.contains(L0Model, DependencyInspectable)
+fact k.contains(InquiryModel, FaithfulFormalization)
+fact k.merged(L0Model, InquiryModel, Combined)
+fact k.contains(Combined, ConsistentCollection)
+fact k.interprets(Formalization, ConsistentCollection, Review)
+fact k.transforms(Lowering, L0Representation, AdapterRepresentation)
+// merged does not compute membership closure; consistent does not run a prover.

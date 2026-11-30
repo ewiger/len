@@ -35,6 +35,8 @@ pub struct Stamp {
 pub struct ResultEntry {
     /// The obligation as written: `prove C in K`.
     pub obligation: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolver: Option<String>,
     pub context: String,
     pub backend: String,
     pub version: String,
@@ -66,9 +68,15 @@ pub struct Conclusion {
 /// Everything recorded about one claim.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Record {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<String>,
+    // Kept for reading historical claim records without changing their digest.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub claim: String,
     pub module: String,
-    pub atom: String,
+    /// The requested proposition. Historical records call it `atom`.
+    #[serde(alias = "atom")]
+    pub proposition: String,
     #[serde(default)]
     pub results: Vec<ResultEntry>,
     #[serde(default)]
@@ -83,7 +91,10 @@ const HEADER: &str = "\
 impl Record {
     /// The name of the resource this record is.
     pub fn resource(&self) -> String {
-        resource(&self.module, &self.claim)
+        self.goal
+            .as_ref()
+            .map(|goal| format!("goal/{}.{goal}", self.module))
+            .unwrap_or_else(|| resource(&self.module, &self.claim))
     }
 
     /// The content LEN writes, the stamp excluded.
@@ -126,12 +137,21 @@ pub fn resource(module: &str, claim: &str) -> String {
 /// Where the record of a claim is kept, relative to the vault, under the
 /// target's root: `len/claims/ontology/genealogy/C.record.yaml`.
 pub fn record_path(root: &str, module: &str, claim: &str) -> String {
+    subject_path(root, module, claim, "claims")
+}
+
+pub fn goal_record_path(root: &str, module: &str, goal: &str) -> String {
+    subject_path(root, module, goal, "goals")
+}
+
+fn subject_path(root: &str, module: &str, claim: &str, kind: &str) -> String {
     let mut path = String::new();
     for segment in root.split('/').filter(|s| !s.is_empty()) {
         path.push_str(segment);
         path.push('/');
     }
-    path.push_str("claims/");
+    path.push_str(kind);
+    path.push('/');
     for segment in module.split('.').filter(|s| !s.is_empty()) {
         path.push_str(segment);
         path.push('/');
@@ -305,10 +325,12 @@ mod tests {
     fn record() -> Record {
         let proof = digest::sha256(b"proof");
         Record {
+            goal: None,
             claim: "AliceAncestorOfCarol".into(),
             module: "formal.contexts".into(),
-            atom: "ancestor(Alice, Carol)".into(),
+            proposition: "ancestor(Alice, Carol)".into(),
             results: vec![ResultEntry {
+                resolver: None,
                 obligation: "prove AliceAncestorOfCarol in Family".into(),
                 context: "Family".into(),
                 backend: "horn".into(),

@@ -1,0 +1,10 @@
+// A query is a conjunction of atoms. A negation is a proposition to state
+// as a claim and request with a goal.
+
+module reject.query_not_atoms
+
+type Person
+const Alice, Bob: Person
+rel ancestor(x: Person, y: Person)
+
+?- not ancestor(Alice, Bob)

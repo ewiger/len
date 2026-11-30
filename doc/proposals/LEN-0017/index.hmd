@@ -1,0 +1,126 @@
+# LEN-0017: Relational L1: forms, typed rules and configured goals
+
+**Status**: implemented in part
+**Created**: 2026-11-30
+**Depends on**: [[LEN-0003]], [[LEN-0013]], [[LEN-0016]]
+**Supersedes in part**: [[LEN-0002]], [[LEN-0003]], [[LEN-0005]], [[LEN-0006]], [[LEN-0012]], [[LEN-0013]]
+**Superseded in part by**: [[LEN-0018]]
+
+> [[LEN-0018]] removes `r.program`, `r.query` and the `method` field of a
+> resolver: native code lives in extensions, and a resolver names a
+> `r.Backend`. It keeps `rule`, `RuleRef` and `r.uses_rule`, moves `rule` to
+> the ontology level, and gives a rule the compound proposition grammar in
+> place of the premise list below. A resolver may also take a claim as a
+> premise with `r.assumes`. Forms, scopes, goals and records below are
+> unchanged.
+
+## Decision
+
+**L0 defines the vocabulary. L1 supplies universal mechanisms over it.**
+This is [golden principle 0](../../models/design/design-principles.hmd).
+
+The current source replaces the specialized L1 surface grammar with typed
+`rule` and relational `goal` declarations, and extends `form` with shared
+argument scopes. Contexts, methods, evidence, interpretations and native
+representations are ordinary typed objects. The earlier grammar is a breaking
+change: it is rejected, rather than retained as unchecked source.
+
+The motivating experiments are [part 1](../../notes/knowledge-ontology/simple-l1.part1.md)
+and [part 2](../../notes/knowledge-ontology/simple-l1.part2.md). Their examples
+are candidates; the implemented contract and remaining limits are recorded in
+[the experiment assessment](../../notes/knowledge-ontology/relational-l1.md).
+
+## Grammar implemented
+
+```text
+relation    := rel Name '(' typed-parameters ')' [ '{' form* '}' ]
+form        := [private] form Name ':' pattern [ '{' row-pattern '}' ]
+rule        := [private] rule Name [ '(' typed-parameters ')' ]
+               '{' expression* implies expression '}'
+goal        := goal Name '{' request+ '}'
+request     := expression | ground-claim-name
+expression  := relation-application | formed-application
+             | scope-header '{' expression+ '}'
+```
+
+Rows and expressions are separated by newlines or `and`. Parenthesized
+applications may span lines. `and` combines premises or requested outcomes;
+`implies` separates a rule's premises from its single conclusion. They are
+reserved composition words. There is no implicit variable inference.
+
+A form MUST mention every parameter exactly once across its header and row
+pattern. Its header can bind any subset of argument positions. Each row
+supplies the remaining arguments and expands to one canonical atom. Matching
+is structural and precedes type checking. Type differences do not disambiguate
+a form. Local forms take precedence over imported forms; multiple matching
+forms at the winning scope are errors. Canonical relation calls retain their
+meaning even when a form could match their spelling.
+
+Forms remain available in ontology-only mode because they change notation,
+not assertion or execution. `rule` and `goal` are gated by that mode.
+
+A `fact` asserts its applications, a `claim` names one application without
+asserting it, and a `goal` requests the establishment of every application in
+its body. A scope alone asserts nothing. Claims retain the single-atom L0
+contract. A named claim used as a request MUST be ground. Schematic claim
+instances can instead be requested by applying their relation explicitly.
+
+Rules have explicit typed parameters. Every declared variable MUST occur in a
+premise, and the conclusion MUST be one atom. Rules are positive,
+function-free Horn clauses. A ground rule with no premises is an explicitly
+selected axiom. Declaring a rule does not install it into every resolver.
+
+`RuleRef`, `GoalRef` and `RelationRef` name declarations. They supply identities,
+not truth or executable effects. Existing `ClaimRef`, `TypeRef`, structural
+relation/function signatures and object schemas continue to work.
+
+## Resolution and records
+
+The bundled [std.resolution](../../../lib/std/resolution.len) module declares
+the runtime contract. A `Resolver` refers to a `std.knowledge.Method` and a
+`std.knowledge.Context`. The method refers to an `Adapter` with a name and an
+operation string. These objects can be supplied inline or through TOML.
+
+| Relation | Runtime interpretation |
+| --- | --- |
+| `handles(resolver, relation)` | Default routing for a relation |
+| `resolves_with(request, resolver)` | Explicit routing for a goal |
+| `premises(resolver, relation)` | Select asserted facts of this relation |
+| `uses_rule(resolver, clause)` | Select a checked rule by identity |
+| `program(resolver, representation)` | Supply native program text |
+| `query(request, representation)` | Explicitly supply a native query for the request |
+
+Explicit routing takes precedence. Otherwise exactly one resolver must handle
+all the goal's relations. Missing or ambiguous routing, unavailable object
+contents and unsupported operations are reported as not runnable. Checking
+an ontology does not require an installed backend. `plan` validates execution
+inputs without running the evaluator; `apply` executes the admitted runs.
+
+The installed adapter is `horn`, operation `derive`. It combines selected
+facts, typed clauses and any selected native Horn programs. A direct request
+is ground relational conjunction. A native query replaces the direct query
+and must be one ground Horn atom. Selecting a representation is an explicit
+interpretation supplied by the author; it is not a proof of faithfulness.
+
+A satisfied run establishes derivability under those inputs. An unsatisfied
+run records failure to derive, not falsity. No implicit `conclude` operation
+promotes either outcome to an ontology assertion or truth value.
+
+Results are recorded under `goal/<module>.<name>` at
+`<target-root>/goals/<module-path>/<name>.record.yaml`. Records name the goal
+and retain the requested atoms, resolver, backend/version, input digest,
+outcome and artifact. Inputs include consumed resolver configuration, selected
+premises, rule bodies/types, query and native representations. Unselected
+facts do not enter a run. Existing artifact storage, drift detection,
+deleted-record handling and disposable cache behavior continue to apply.
+Historical claim records remain readable and are not rewritten as goal records.
+
+## Open experiments
+
+Composite forms, nested binding macros, existential or output-bearing goals,
+negation, general quantification, goal dependency scheduling, external resource
+loading, Lean/Rust/HQL adapters and automatic typed judgment construction are
+not implemented. They must demonstrate concrete semantics and preserve the
+assertion/intention distinction before extending the grammar or runtime.
+`decl` may carry implementation guidance as ordinary typed data; no intrinsic
+hint language is introduced.

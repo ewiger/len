@@ -1,0 +1,30 @@
+/// How goals are resolved: which engine attempts them, which premises it
+/// is given, and which extensions implement the vocabulary it reads.
+module std.resolution
+import std.knowledge as k
+
+/// A reasoning engine built into `len`: `horn` derives ground atoms from
+/// selected facts and Horn-shaped rules; `lean` checks a proof of the
+/// translated proposition.
+type Backend { name: String }
+/// A package that implements declarations of LEN modules natively. Its
+/// name is a key of `[extensions]` in `.len/config.toml`, which is the only
+/// place an extension is allowed to load from.
+type Extension { name: String }
+/// One configured way of attempting goals.
+type Resolver { backend: Backend context: k.Context }
+
+/// Default routing: the resolver attempts goals over this relation.
+rel handles(resolver: Resolver, relation: RelationRef)
+/// Explicit routing for one goal; it takes precedence over `handles`.
+rel resolves_with(request: GoalRef, resolver: Resolver)
+/// The asserted facts of this relation are premises of the resolver.
+rel premises(resolver: Resolver, relation: RelationRef)
+/// The resolver applies this rule. Declaring a rule applies it nowhere;
+/// only a resolver that selects it does.
+rel uses_rule(resolver: Resolver, applied: RuleRef)
+/// The proposition of this claim is a premise of the resolver. Naming a
+/// claim never asserts it; only the resolver assumes it.
+rel assumes(resolver: Resolver, premise: ClaimRef)
+/// The resolver reads the extension's native implementations.
+rel uses(resolver: Resolver, extension: Extension)

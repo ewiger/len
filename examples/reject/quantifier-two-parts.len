@@ -1,0 +1,11 @@
+// A quantified body is one proposition: its parts are joined with `and`.
+module reject.quantifier_two_parts
+type T
+rel p(x: T)
+rel q(x: T)
+claim Both {
+    forall x: T {
+        p(x)
+        q(x)
+    }
+}

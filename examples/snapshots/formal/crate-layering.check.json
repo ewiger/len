@@ -2,140 +2,82 @@
   "diagnostics": [],
   "elaborated": {
     "claims": {
-      "CoreIndependentOfCli": "independent_of(Core, Cli)",
-      "NoDependencyCycle": "acyclic(depends_on)"
+      "CliReachesSyntax": "reaches(Cli, Syntax)",
+      "CoreIndependentOfCli": "not reaches(Core, Cli)",
+      "NoDependencyCycle": "forall c: Crate { not reaches(c, c) }"
     },
     "constants": {
       "Cli": "Crate",
       "Core": "Crate",
       "Elaborator": "Crate",
-      "Syntax": "Crate"
+      "Horn": "std.resolution.Backend",
+      "Layers": "std.resolution.Resolver",
+      "Syntax": "Crate",
+      "Workspace": "std.knowledge.Context"
     },
-    "contexts": [
-      {
-        "assume": [],
-        "facts": [
-          "depends_on(*, *)"
-        ],
-        "fields": {},
-        "logic": "horn",
-        "name": "Workspace",
-        "semantics": "least_fixed_point",
-        "truth": "boolean",
-        "use": [
-          "Crate",
-          "depends_on",
-          "reaches"
-        ]
-      },
-      {
-        "assume": [
-          {
-            "column": 9,
-            "line": 85,
-            "text": "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }"
-          }
-        ],
-        "facts": [
-          "depends_on(*, *)"
-        ],
-        "fields": {},
-        "logic": "fol",
-        "name": "OpenWorkspace",
-        "semantics": null,
-        "truth": "boolean",
-        "use": [
-          "Crate",
-          "depends_on",
-          "reaches"
-        ]
-      }
-    ],
-    "definitions": [
-      {
-        "body": {
-          "column": 5,
-          "line": 57,
-          "text": "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)."
-        },
-        "context": "Workspace",
-        "parameters": [],
-        "symbol": "reaches"
-      }
-    ],
     "facts": [
       "depends_on(Core, Syntax)",
       "depends_on(Elaborator, Syntax)",
       "depends_on(Elaborator, Core)",
       "depends_on(Cli, Syntax)",
       "depends_on(Cli, Core)",
-      "depends_on(Cli, Elaborator)"
-    ],
-    "formals": [
-      {
-        "body": {
-          "column": 5,
-          "line": 66,
-          "text": ":- reaches(Core, Cli)."
-        },
-        "claim": "CoreIndependentOfCli",
-        "context": "Workspace"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 70,
-          "text": ":- reaches(a, a)."
-        },
-        "claim": "NoDependencyCycle",
-        "context": "Workspace"
-      },
-      {
-        "body": {
-          "column": 5,
-          "line": 93,
-          "text": "not reaches(Core, Cli)"
-        },
-        "claim": "CoreIndependentOfCli",
-        "context": "OpenWorkspace"
-      }
+      "depends_on(Cli, Elaborator)",
+      "std.resolution.premises(Layers, depends_on)",
+      "std.resolution.uses_rule(Layers, Direct)",
+      "std.resolution.uses_rule(Layers, Through)",
+      "std.resolution.handles(Layers, reaches)"
     ],
     "goals": [
       {
-        "constraints": [],
-        "goals": [],
-        "name": "LayeringHolds",
-        "needs": [],
-        "obligations": [
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Workspace",
-            "label": null,
-            "target": "CoreIndependentOfCli",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "Workspace",
-            "label": null,
-            "target": "NoDependencyCycle",
-            "verb": "prove"
-          },
-          {
-            "checked": true,
-            "clauses": {},
-            "constraints": [],
-            "context": "OpenWorkspace",
-            "label": null,
-            "target": "CoreIndependentOfCli",
-            "verb": "prove"
+        "claim": "CliReachesSyntax",
+        "name": "Reachable",
+        "proposition": "reaches(Cli, Syntax)"
+      },
+      {
+        "claim": "CoreIndependentOfCli",
+        "name": "Independent",
+        "proposition": "not reaches(Core, Cli)"
+      },
+      {
+        "claim": "NoDependencyCycle",
+        "name": "Acyclic",
+        "proposition": "forall c: Crate { not reaches(c, c) }"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Horn",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
           }
-        ],
-        "path": "LayeringHolds"
+        }
+      },
+      {
+        "name": "Workspace",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Declared crate dependencies"
+          }
+        }
+      },
+      {
+        "name": "Layers",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "Workspace"
+          }
+        }
       }
     ],
     "relations": [
@@ -146,20 +88,15 @@
       {
         "forms": {},
         "relation": "reaches(a: Crate, b: Crate)"
-      },
-      {
-        "forms": {},
-        "relation": "independent_of(a: Crate, b: Crate)"
-      },
-      {
-        "forms": {},
-        "relation": "acyclic(r: Rel(Crate, Crate))"
       }
     ],
+    "rules": {
+      "Direct": "forall a: Crate, b: Crate { depends_on(a, b) implies reaches(a, b) }",
+      "Through": "forall a: Crate, b: Crate, c: Crate { (depends_on(a, b) and reaches(b, c)) implies reaches(a, c) }"
+    },
     "types": [
       "Crate"
-    ],
-    "unchecked": []
+    ]
   },
   "module": "formal.crate_layering",
   "path": "formal/crate-layering.len",

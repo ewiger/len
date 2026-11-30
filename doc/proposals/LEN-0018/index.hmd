@@ -1,0 +1,377 @@
+# LEN-0018: Extensions, compound propositions, rules and queries
+
+**Status**: implemented in part
+**Created**: 2026-11-30
+**Source**: [the extension discussion of the relational L1 experiment](../../notes/knowledge-ontology/relational-l1.md)
+**Depends on**: [[LEN-0013]], [[LEN-0016]], [[LEN-0017]]
+**Supersedes in part**: [[LEN-0017]]
+
+## Abstract
+
+LEN has eight ontology keywords (`type`, `rel`, `fn`, `const`, `decl`,
+`fact`, `rule`, `query`), three L1 keywords (`form`, `claim`, `goal`) and the
+module keywords (`module`, `import`, `private`). A fact is given, a rule is a
+declared inference principle, a claim is a proposition put up for judgment,
+and a goal asks for one to be resolved. These are four identities, and LEN
+keeps them apart even where two of them share a formal representation. The
+body of a rule or a claim is a compound proposition: atoms composed with
+`not`, `and`, `or`, `implies`, `forall` and `exists`, whose arguments may
+apply functions. A query asks the facts and rules in scope at L0, with no
+resolver; at L1 a resolver selects the rules it applies. Native
+implementations live in extensions. An
+extension is a directory whose `extension.toml` names its backend and its
+native sources, and binds each declaration it implements to a native symbol.
+A project allows an extension by listing it under `[extensions]` in
+`.len/config.toml`, and the ontology selects it for a resolver with
+`std.resolution.uses`. The `lean` backend translates a goal's proposition
+into a Lean theorem through those bindings and has Lean check a proof that
+the extension supplies. `len extensions` shows each binding and the coverage
+of each module.
+
+## Motivation
+
+The relational L1 experiment moved native code out of the grammar, but into
+strings: `k.Representation` objects carried Horn programs, Lean terms and
+Rust signatures, and `r.program` and `r.query` handed them to a backend. The
+foreign syntax was still in LEN source, now unchecked. Each claim needed its
+own native text, and nothing connected the native symbols to the LEN
+declarations they were meant to implement.
+
+The missing piece was a binding from declaration identities to native
+symbols. With one, LEN can translate any proposition over the bound
+vocabulary, including claims the implementation has never seen. **Extensions
+implement the vocabulary. LEN composes the vocabulary into propositions.
+Goals submit the propositions to a reasoning system.**
+
+## Goals
+
+- Every L1 keyword that an L0 concept can express is removed. This removes
+  syntax, never an ontological distinction: `fact`, `rule`, `claim` and
+  `goal` stay four declarations.
+- L0 can ask questions: a query applies the rules in scope without any L1
+  machinery.
+- A module stays independent of its implementation: reading it tells you
+  what is declared, not how it is computed.
+- Selecting an implementation is explicit, reproducible and safe: nothing
+  loads unless the project allows it and the ontology selects it.
+- A claim the extension has never seen can be translated and checked, as
+  long as every symbol in it is bound.
+
+## Non-goals
+
+- Deciding arbitrary propositions. Lean checks proofs; it does not find them.
+- Establishing that an extension's definitions are faithful to the ontology.
+  A proof establishes the proposition under those definitions.
+- A Rust backend. Its loading follows HQL's packages (see Open questions).
+
+## Specification
+
+### Keywords
+
+The language has these declaration keywords, and no others.
+
+- L0 MUST be written with `type`, `rel`, `fn`, `const`, `decl`, `fact`,
+  `rule` and `query`. `?-` is the anonymous spelling of `query`. L1 adds
+  `form`, `claim` and `goal`. `module`, `import` (with `from`, `as` and
+  `except`) and `private` organise modules.
+- A claim is formal reasoning: it is a proposition somebody puts up for
+  judgment. In an ontology-only run `claim` and `goal` are `LEN-L0-001`.
+- `internal` remains reserved for visibility within a package, as in HQL,
+  and marks nothing yet.
+- `and`, `or`, `not`, `implies`, `forall` and `exists` are reserved words of
+  propositions. They are expression syntax, not declarations.
+- Every keyword in the table below MUST NOT start a declaration. A word in
+  the table is an ordinary name: a library MAY declare a relation or a form
+  with it.
+
+| Removed | Replacement |
+| --- | --- |
+| `formal`, `define`, `implement`, `interpret` | module signatures, extension bindings and ontological relations |
+| `context`, `method`, `evidence`, `model`, `policy` | the types `k.Context`, `k.Method`, `q.Evidence`, `k.Model` and a `decl` of them |
+| `prove`, `disprove`, `evaluate` | a `goal` resolved through a backend and its extensions |
+| `justify`, `conclude`, `needs`, `assume` | judgment, dependency and premise relations; `r.assumes` for premises |
+| `card` | the HyperMarkDown ontology |
+
+The following MUST NOT become keywords: `theory`, `witness`, `judgment`,
+`binding`, `extension`, `interface`, `trait`, `transformation`, `report`.
+They are types, relations or infrastructure. If a concept can be expressed
+in the L0 ontology, it does not become an L1 keyword because it is
+important. The reverse also holds: a distinction of the ontology is not
+removed because another declaration can state the same formula.
+
+### Facts, rules, claims and goals
+
+| Keyword | Says | Epistemic role | Level |
+| --- | --- | --- | --- |
+| `fact` | a proposition is asserted | given knowledge | L0 |
+| `rule` | an inference principle is declared | derivation of knowledge | L0 |
+| `claim` | a proposition is put up for judgment | proposed knowledge | L1 |
+| `goal` | a proposition is submitted for resolution | sought knowledge | L1 |
+
+Three things are separate, and LEN MUST NOT merge them.
+
+- **Ontological identity** is the keyword. `rule R { p implies q }` and
+  `claim C { p implies q }` are two declarations of two kinds. A reference
+  to the first has type `RuleRef`, and to the second `ClaimRef`; neither is
+  accepted where the other is expected.
+- **Formal representation** is the proposition. A rule and a claim MAY
+  state the same formula. That a rule can be written as a universally
+  quantified implication does not make every such implication a rule.
+- **Operational resolution** is what an engine does with it. Declaring a
+  rule MUST NOT apply it and MUST NOT assert that it is sound. A query
+  applies the rules in scope. A resolver applies the rules it selects with
+  `uses_rule`, and MAY also take a claim as a premise with `assumes`.
+  Resolvers stay free to choose rules, logics and backends.
+
+### Propositions
+
+A rule and a claim each name one compound proposition.
+
+```text
+rule       := [private] rule Name [ '(' typed-parameters ')' ] '{' prop '}'
+claim      := [private] claim Name [ '(' typed-parameters ')' ] '{' prop '}'
+goal       := goal Name '{' prop+ '}'
+query      := query Name '{' pattern '}' | '?-' pattern
+pattern    := expression ( and expression )*
+prop       := disjunction [ implies prop ]
+disjunction := conjunction ( or conjunction )*
+conjunction := unary ( and unary )*
+unary      := not unary | '(' prop ')' | quantified | expression
+quantified := ( forall | exists ) binders '{' prop '}'
+binders    := names ':' Type ( ',' names ':' Type )*
+term       := name | function '(' term ( ',' term )* ')'
+```
+
+- `not` binds tightest, then `and`, then `or`. `implies` is weakest and
+  right-associative. A connective MAY begin a continuation line.
+- A claim's body MUST be one proposition. Two propositions written without a
+  connective are an error (`LEN-CLAIM-001`), because a claim names a single
+  question.
+- A rule's body MUST be one proposition, and under its parameters and its
+  leading universal quantifiers it MUST be an implication (`LEN-RULE-001`).
+  A sentence without premises is a fact.
+- A goal's propositions are conjoined. Inside a goal, the bare name of a
+  claim stands for the claim's proposition, so `goal G { not C }` requests
+  the negation of `C`. A goal MUST NOT request a rule or a query
+  (`LEN-GOAL-013`): neither is put up for judgment.
+- A rule or a claim with parameters names its universal closure:
+  `claim C(x: T) { p(x) }` is `forall x: T { p(x) }`.
+- Every variable MUST be bound by a parameter or a quantifier. A function
+  application MUST match the function's arity, and its result type MUST be
+  the parameter type it fills (`LEN-TYPE-001`).
+- A fact MUST apply a relation to names. A function application in a fact is
+  `LEN-SPEC-001`, because asserting it would need equality over terms, which
+  LEN does not yet have.
+- In an ontology-only run, a rule's proposition is read and typed, with its
+  connectives and quantifiers: a rule is an implication by nature. A
+  function application in it is `LEN-L0-001`.
+- `///` lines directly above a declaration are its documentation, as in HQL.
+  The block above `module` documents the module.
+
+### Queries
+
+A query asks a question of the ontology at L0.
+
+```len
+?- ancestor(Alice, Carol)
+?- ancestor(Alice, who: Person) and lives_in(who, where: City)
+query Descendants { ancestor(Alice, who: Person) }
+```
+
+This is the query [[LEN-0004]] drafted, with two changes: the shorthand is
+`?-`, and atoms are joined by `and`, which rules already use at L0, where
+[[LEN-0004]] used a comma. Its `show` and `as` lines belong to rendering a
+card and are not part of this proposal.
+
+- A query's pattern MUST be a conjunction of atoms over names and the
+  query's variables. Any other proposition is `LEN-QUERY-001`: it is stated
+  as a claim and requested with a goal.
+- A variable MUST be written with its type where it first occurs,
+  `who: Person`, and bare after that. A second type on the same variable is
+  `LEN-NAME-002`. A bare name that is not a constant in scope is
+  `LEN-NAME-001`, so a misspelt constant never becomes a variable. The type
+  MUST agree with the parameter the variable fills (`LEN-TYPE-001`), so an
+  answer only ever holds names of that type.
+- A query MUST be answered from every fact and every rule the module can
+  see: its own, and the facts and public rules of the modules it imports,
+  directly or not. No resolver takes part. Selecting among rules is L1.
+- A rule in scope that the native engine cannot read, because it is not a
+  function-free Horn clause whose every variable occurs in a premise, is
+  not applied. `LEN-QUERY-002` warns of it where the first query stands.
+- A query without variables holds or is not derived, printed as `yes` and
+  `not derived`. Not derived is never a refutation. A query with variables
+  answers every tuple of names derived, and prints `no answers` when there
+  is none.
+- `len check` answers the queries of a module that checks, in an
+  ontology-only run as well. Each answer is printed with its line, and the
+  envelope carries `queries`, each with `name`, `query`, `holds` and
+  `answers`. An anonymous query is named `?1`, `?2`, in the order written.
+- A query is answered, not judged. It leaves no request, no run, no record
+  and no evidence, and nothing can refer to it.
+
+### Resolution
+
+Resolvers are ordinary objects of `std.resolution`.
+
+| Declaration | Meaning |
+| --- | --- |
+| `type Backend { name: String }` | an engine built into `len`: `horn` or `lean` |
+| `type Extension { name: String }` | a package the project allows under that name |
+| `type Resolver { backend: Backend context: k.Context }` | one configured way of attempting goals |
+| `handles(resolver, relation)` | default routing over every relation of the goal |
+| `resolves_with(goal, resolver)` | explicit routing; wins over `handles` |
+| `premises(resolver, relation)` | the asserted facts of the relation are premises |
+| `uses_rule(resolver, rule)` | the resolver applies the rule |
+| `assumes(resolver, claim)` | the claim's proposition is a premise |
+| `uses(resolver, extension)` | the resolver reads the extension |
+
+- Declaring a rule MUST NOT make a resolver apply it. Only `uses_rule` does,
+  and only for that resolver. `uses_rule` takes a `RuleRef`.
+- Declaring a claim MUST NOT make it a premise. Only `assumes` does, and only
+  for that resolver. `assumes` takes a `ClaimRef`.
+- `horn` reads a selected rule or an assumed claim only if it has the form
+  `forall xs { p1 and ... and pn implies q }` (a claim may also be a ground
+  atom) and every variable occurs in a premise. Otherwise the run is not
+  runnable.
+- `lean` passes every selected fact, selected rule and assumed claim to the
+  theorem as a hypothesis, named `factN`, `rule_Name` and `premise_Name`.
+- The digest of a run covers the proposition, the premises, the consumed
+  objects, each extension's version, sources and bindings, and the proof.
+  Editing any of them lists the run again.
+
+### Extensions
+
+An extension implements module declarations in the language of its backend.
+
+```toml
+[extension]
+name = "intervals"
+version = "0.1.0"
+backend = "lean"
+description = "Closed intervals of natural numbers"
+sources = ["Intervals.lean"]
+tactic = "simp_all"          # optional: tried when no proof is given
+
+[modules."mathematics.interval".types]
+Interval = "Intervals.Interval"
+[modules."mathematics.interval".functions]
+lower = "Intervals.Interval.lower"
+[modules."mathematics.interval".relations]
+contains = "Intervals.contains"
+[modules."mathematics.interval".constants]
+
+[proofs]
+"mathematics.interval.SubsetPreservesMembership" = { file = "proofs/Subset.lean" }
+"mathematics.investigation.OverlapRefuted" = "intro h\n..."
+```
+
+- An extension MUST load only when `.len/config.toml` lists it under
+  `[extensions]` as `name = { path = "..." }`, and its manifest's `name`
+  MUST equal that key. Selecting an extension in the ontology alone loads
+  nothing; the plan reports it as not configured. This keeps an arbitrary
+  `fact` from causing native code to run.
+- An extension's backend MUST equal the backend of the resolver that uses
+  it.
+- A binding maps a declaration's own name, under its module, to a native
+  symbol. A binding that names no public declaration of its kind is an
+  error reported by `len extensions`.
+- Paths in a manifest MUST stay inside the extension's directory.
+- A proof is keyed by the identity of the goal or of the claim the goal
+  requests. A claim-level proof answers every goal that requests the claim.
+- Claims MUST NOT be implemented by an extension. They are translated.
+
+### The `lean` backend
+
+A goal becomes a Lean theorem, and Lean checks a proof of it.
+
+| LEN | Lean |
+| --- | --- |
+| a bound type, constant, function or relation | its native symbol |
+| `r(a, b)`, `f(a)` | `R a b`, `F a` |
+| `not`, `and`, `or`, `implies` | `¬`, `∧`, `∨`, `→` |
+| `forall x: T { p }`, `exists x: T { p }` | `∀ (x : T), p`, `∃ (x : T), p` |
+| `Integer`, `Boolean`, `String` | `Int`, `Bool`, `String` |
+
+- An unbound symbol MUST make the goal not runnable, naming the symbol.
+- The run compiles the extension's sources in order in a fresh directory.
+  It then checks `theorem G (hypotheses) : proposition := by <proof>` in the
+  namespace `LenGoal`, followed by `#print axioms`.
+- A proof Lean accepts, with no `sorryAx` among its axioms, is
+  **satisfied**. The summary names the axioms used. A proof Lean rejects is
+  **unsatisfied**: a result, never a refutation. A refutation is a proof of
+  the negation, requested as `goal { not C }`.
+- If no proof is supplied, or the proof uses `sorry`, the run checks the
+  statement and is **inconclusive**: not a result, listed again by the next
+  plan. A statement Lean rejects is a failed execution.
+- The artifact is the generated Lean file, with the version of Lean and its
+  report. `lean` is found on `PATH` or at `LEN_LEAN`, and its absence makes
+  the goal not runnable.
+
+### The `horn` backend
+
+An extension for `horn` carries Horn programs. It binds relations and
+constants to the predicates and constants of those programs, and every atom
+is renamed through the bindings. This hides a definition in a relation the
+backend implements, where the ontology declares no rule for it.
+
+### Introspection
+
+`len extensions` lists each allowed extension: its backend, sources and
+proofs, and for each module it binds, every public declaration with its
+native symbol or as unbound, and its documentation. `--envelope json` gives
+the same as data. An extension that does not load, or that binds a
+declaration its module lacks, makes the command exit 1.
+
+## Alternatives considered
+
+- **Annotations on declarations** (`@bind("Intervals.contains")`). Rejected:
+  they couple the ontology to one implementation and make several
+  implementations of one module awkward.
+- **Documentation as configuration.** Rejected: documentation must not
+  secretly control execution. `///` documents; it selects nothing.
+- **A separate composition file.** Not needed yet. A composition is an
+  ordinary LEN module that imports the vocabulary and declares the backend,
+  context, extension and resolver as objects. A separate format can come
+  when investigations show a need for one.
+- **`#` and `##` comments.** Rejected for `//` and `///`, which LEN already
+  uses and HQL uses for the same purpose.
+- **Removing `rule`**, and writing a rule as a claim that a resolver assumes.
+  An earlier draft of this proposal did so, on the argument that a rule is a
+  universally quantified implication, which a claim already states.
+  Rejected: that conflates logical equivalence with ontological identity.
+  By the same argument a fact is a claim too. With `rule` removed, nothing
+  in a module said which sentences govern inference; the distinction lived
+  only in resolver configuration, and the engine inferred it from the shape
+  of a claim at run time. Whether a resolver applies a rule is a property of
+  the resolver. What the sentence is belongs to the declaration.
+- **Claims at L0.** Rejected: a claim is subject to judgment, which is
+  formal reasoning. The ontology level states what is given and how to
+  derive, and asks with queries.
+- **A resolver for queries.** Rejected for L0: a query would then need the
+  objects and relations of `std.resolution`, which is the machinery L0 is
+  meant to do without.
+
+## Open questions
+
+- **What a rule is, formally.** A rule may be an implication of the object
+  language, an inference rule of the metalogic, or either through different
+  formal representations. They are not the same thing. Today a rule's
+  representation is one proposition, which `horn` reads as a clause and
+  `lean` as a hypothesis. A second representation would be another form of
+  the same declaration, which is why the identity is kept apart from it.
+- **Queries beyond Horn.** A query applies only the rules the native engine
+  reads. Whether a query may name another engine is open.
+
+- **Rust.** A Rust extension would be a cdylib package loaded as HQL loads
+  its packages (HQL-0057): one entry symbol, a version and layout header,
+  and one operation per bound function or relation. It needs value terms
+  beyond named constants before a function can compute anything.
+- **Several realizations of one module.** Two resolvers can use two
+  extensions for one module today. Whether their results can be compared or
+  combined needs a judgment vocabulary.
+- **Results as knowledge.** A satisfied run is a record. Turning it into
+  `q.Judgment` objects and witnesses is still open.
+- **Package discovery and versions.** Extensions are local directories.
+  Registries, version requirements and a lock follow HQL's packages.
+- **Equality and literals.** Function applications cannot be asserted as
+  facts until LEN has term equality.

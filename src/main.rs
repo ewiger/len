@@ -4,12 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use len::core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
+use len::core::{Diagnostic, Level, Module, Severity};
 use len::elaborator::check_file;
 
 mod cli;
 
-use cli::{apply, context, modules, plan};
+use cli::{apply, context, extensions, modules, plan};
 
 use modules::{module_path, FileLoader};
 use serde_json::{json, Map, Value};
@@ -76,6 +76,8 @@ enum Command {
     Init,
     /// Show the project, vault, level and targets in force.
     Context,
+    /// List the extensions the project allows and what each binds.
+    Extensions,
 }
 
 impl Command {
@@ -90,6 +92,7 @@ impl Command {
             Command::Import { .. } => "import",
             Command::Init => "init",
             Command::Context => "context",
+            Command::Extensions => "extensions",
         }
     }
 }
@@ -116,6 +119,7 @@ fn main() -> ExitCode {
     match &cli.command {
         Command::Check { paths } => run_check(paths, level, json),
         Command::Context => context::run(level, json),
+        Command::Extensions => extensions::run(json),
         // These exist only to do what an ontology-only run forbids.
         Command::Plan { .. } | Command::Apply { .. } | Command::Import { .. }
             if level == Level::OntologyOnly =>
@@ -169,7 +173,17 @@ fn takes_a_value(option: &str) -> bool {
 
 fn is_command(word: &str) -> bool {
     [
-        "check", "lint", "render", "fmt", "plan", "apply", "import", "init", "context", "help",
+        "check",
+        "lint",
+        "render",
+        "fmt",
+        "plan",
+        "apply",
+        "import",
+        "init",
+        "context",
+        "extensions",
+        "help",
     ]
     .contains(&word)
 }
@@ -258,11 +272,18 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
             .any(|d| d.severity == Severity::Error);
         failed |= errors;
         let shown = file.display().to_string().replace('\\', "/");
+        // Queries are asked of a module that checked.
+        let answered = if errors {
+            Vec::new()
+        } else {
+            len::horn::answer(&checked.module)
+        };
         if json {
             reports.push(report(
                 &shown,
                 &checked.module,
                 &checked.diagnostics,
+                &answered,
                 errors,
             ));
         } else {
@@ -271,6 +292,27 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
                     "{shown}:{}:{}: {}[{}]: {}",
                     d.pos.line, d.pos.column, d.severity, d.rule, d.message
                 );
+            }
+            for query in &answered {
+                let said = |answer: &str| {
+                    println!("{shown}:{}: {}: {answer}", query.line, query.question);
+                };
+                if query.variables.is_empty() {
+                    said(if query.holds() { "yes" } else { "not derived" });
+                } else if !query.holds() {
+                    said("no answers");
+                }
+                for row in &query.answers {
+                    let bound: Vec<String> = query
+                        .variables
+                        .iter()
+                        .zip(row)
+                        .map(|(variable, value)| format!("{variable} = {value}"))
+                        .collect();
+                    if !bound.is_empty() {
+                        said(&bound.join(", "));
+                    }
+                }
             }
         }
     }
@@ -292,7 +334,13 @@ fn run_check(paths: &[PathBuf], level: Level, json: bool) -> ExitCode {
 }
 
 /// One file's part of the envelope: its diagnostics and what it declares.
-fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool) -> Value {
+fn report(
+    path: &str,
+    module: &Module,
+    diagnostics: &[Diagnostic],
+    answered: &[len::horn::Answered],
+    errors: bool,
+) -> Value {
     let diagnostics: Vec<Value> = diagnostics
         .iter()
         .map(|d| {
@@ -329,64 +377,11 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
         .claims
         .iter()
         .map(|claim| {
-            let atom = claim.atom.as_ref().map(ToString::to_string);
-            (claim.name.clone(), json!(atom))
+            let prop = claim.proposition().as_ref().map(ToString::to_string);
+            (claim.name.clone(), json!(prop))
         })
         .collect();
-    let contexts: Vec<Value> = module
-        .contexts
-        .iter()
-        .map(|context| {
-            let mut entry = Map::new();
-            entry.insert("name".into(), json!(context.name));
-            if let Some((field, language)) = &context.language {
-                // `foundation` is another spelling of `logic`.
-                let field = if field == "code" { "code" } else { "logic" };
-                entry.insert(field.into(), json!(language));
-            }
-            entry.insert("truth".into(), json!(context.truth));
-            entry.insert("semantics".into(), json!(context.semantics));
-            entry.insert("use".into(), json!(context.uses));
-            let mut facts: Vec<String> = context.facts.iter().map(ToString::to_string).collect();
-            if context.all_facts {
-                facts.insert(0, "all".into());
-            }
-            entry.insert("facts".into(), json!(facts));
-            let assume: Vec<Value> = context.assumptions.iter().map(text).collect();
-            entry.insert("assume".into(), json!(assume));
-            let fields: Map<String, Value> = context
-                .fields
-                .iter()
-                .map(|(key, value)| (key.clone(), json!(value)))
-                .collect();
-            entry.insert("fields".into(), Value::Object(fields));
-            Value::Object(entry)
-        })
-        .collect();
-    let definitions: Vec<Value> = module
-        .definitions
-        .iter()
-        .map(|definition| {
-            json!({
-                "symbol": definition.symbol,
-                "parameters": definition.params,
-                "context": definition.context,
-                "body": body(&definition.body),
-            })
-        })
-        .collect();
-    let formals: Vec<Value> = module
-        .formals
-        .iter()
-        .map(|formal| {
-            json!({
-                "claim": formal.claim,
-                "context": formal.context,
-                "body": body(&formal.body),
-            })
-        })
-        .collect();
-    json!({
+    let mut result = json!({
         "path": path,
         "module": module.path,
         "status": if errors { "error" } else { "ok" },
@@ -397,71 +392,72 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
             "relations": relations,
             "facts": module.facts.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "claims": claims,
-            "contexts": contexts,
-            "definitions": definitions,
-            "formals": formals,
-            "goals": module.goals.iter().map(goal).collect::<Vec<_>>(),
-            "unchecked": module.unchecked,
+            "goals": module.requests.iter().map(|r| json!({ "name": r.name, "claim": r.claim,
+                "proposition": r.prop.to_string() })).collect::<Vec<_>>(),
         },
-    })
-}
-
-/// Source text kept as written, with where it starts.
-fn text(verbatim: &Verbatim) -> Value {
-    json!({
-        "line": verbatim.pos.line,
-        "column": verbatim.pos.column,
-        "text": verbatim.text,
-    })
-}
-
-/// The body of a `define` or a `formal`: its text, or the artifact it names.
-fn body(body: &Body) -> Value {
-    match body {
-        Body::Text(verbatim) => text(verbatim),
-        Body::External(artifact) => json!({
-            "line": artifact.pos.line,
-            "column": artifact.pos.column,
-            "from": artifact.text,
-        }),
-    }
-}
-
-fn constraints(constraints: &[(String, String)]) -> Vec<Value> {
-    constraints
-        .iter()
-        .map(|(key, value)| json!({ "key": key, "value": value }))
-        .collect()
-}
-
-/// A goal with its obligations, the goals it holds and the goals it needs.
-fn goal(goal: &Goal) -> Value {
-    let obligations: Vec<Value> = goal
-        .obligations
-        .iter()
-        .map(|obligation| {
-            let clauses: Map<String, Value> = obligation
-                .clauses
-                .iter()
-                .map(|(word, names)| (word.clone(), json!(names)))
-                .collect();
-            json!({
-                "verb": obligation.verb,
-                "label": obligation.label,
-                "target": obligation.target,
-                "context": obligation.context,
-                "clauses": clauses,
-                "constraints": constraints(&obligation.constraints),
-                "checked": obligation.checked,
+    });
+    if !module.rules.is_empty() {
+        let rules: Map<String, Value> = module
+            .rules
+            .iter()
+            .map(|rule| {
+                let prop = rule.proposition().as_ref().map(ToString::to_string);
+                (rule.name.clone(), json!(prop))
             })
-        })
-        .collect();
-    json!({
-        "name": goal.name,
-        "path": goal.path,
-        "needs": goal.needs,
-        "constraints": constraints(&goal.constraints),
-        "obligations": obligations,
-        "goals": goal.goals.iter().map(self::goal).collect::<Vec<_>>(),
-    })
+            .collect();
+        result["elaborated"]["rules"] = Value::Object(rules);
+    }
+    if !answered.is_empty() {
+        result["queries"] = json!(answered
+            .iter()
+            .map(|query| {
+                let answers: Vec<Map<String, Value>> = query
+                    .answers
+                    .iter()
+                    .map(|row| {
+                        query
+                            .variables
+                            .iter()
+                            .zip(row)
+                            .map(|(variable, value)| (variable.clone(), json!(value)))
+                            .collect()
+                    })
+                    .collect();
+                json!({ "name": query.name, "line": query.line, "query": query.question,
+                    "holds": query.holds(), "answers": answers })
+            })
+            .collect::<Vec<_>>());
+    }
+    if !module.functions.is_empty() {
+        result["elaborated"]["functions"] = json!(module
+            .functions
+            .iter()
+            .map(|function| {
+                json!({ "name": function.name, "signature": function.signature().to_string() })
+            })
+            .collect::<Vec<_>>());
+    }
+    if !module.docs.is_empty() {
+        result["elaborated"]["docs"] = json!(module.docs);
+    }
+    if !module.objects.is_empty() {
+        result["elaborated"]["objects"] = json!(module
+            .objects
+            .iter()
+            .map(|object| {
+                json!({ "name": object.name, "type": object.ty, "value": object.fields })
+            })
+            .collect::<Vec<_>>());
+    }
+    if !module.records.is_empty() {
+        result["elaborated"]["records"] = json!(module
+            .records
+            .iter()
+            .map(|(name, schema)| {
+                json!({ "name": name, "fields": schema.fields.iter().map(|(name, ty)|
+                (name.clone(), ty.to_string())).collect::<std::collections::BTreeMap<_, _>>() })
+            })
+            .collect::<Vec<_>>());
+    }
+    result
 }

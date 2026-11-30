@@ -1,0 +1,90 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Intervals": "std.resolution.Extension",
+      "Lean": "std.resolution.Backend",
+      "Mathematical": "std.knowledge.Context",
+      "Proofs": "std.resolution.Resolver"
+    },
+    "docs": {
+      "OverlapRefuted": "A proof of the negation, not a failure to prove the claim, refutes it.",
+      "module": "Which implementation answers which question about intervals. The\nvocabulary stays in `mathematics.interval`; this module composes it with\na backend, a context and an extension the project allows to load."
+    },
+    "facts": [
+      "std.resolution.uses(Proofs, Intervals)",
+      "std.resolution.handles(Proofs, mathematics.interval.contains)",
+      "std.resolution.handles(Proofs, mathematics.interval.subset)",
+      "std.resolution.handles(Proofs, mathematics.interval.less_equal)"
+    ],
+    "goals": [
+      {
+        "claim": "mathematics.interval.SubsetPreservesMembership",
+        "name": "MembershipProof",
+        "proposition": "forall a: mathematics.interval.Interval, b: mathematics.interval.Interval, x: mathematics.interval.Number { (mathematics.interval.subset(a, b) and mathematics.interval.contains(a, x)) implies mathematics.interval.contains(b, x) }"
+      },
+      {
+        "claim": null,
+        "name": "OverlapRefuted",
+        "proposition": "not forall a: mathematics.interval.Interval, b: mathematics.interval.Interval { exists x: mathematics.interval.Number { mathematics.interval.contains(a, x) and mathematics.interval.contains(b, x) } }"
+      },
+      {
+        "claim": "mathematics.interval.BoundsOrdered",
+        "name": "Bounds",
+        "proposition": "forall i: mathematics.interval.Interval, x: mathematics.interval.Number { mathematics.interval.contains(i, x) implies mathematics.interval.less_equal(mathematics.interval.lower(i), mathematics.interval.upper(i)) }"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Lean",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "lean"
+          }
+        }
+      },
+      {
+        "name": "Mathematical",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Intervals of natural numbers, as Lean defines them"
+          }
+        }
+      },
+      {
+        "name": "Intervals",
+        "type": "std.resolution.Extension",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "intervals"
+          }
+        }
+      },
+      {
+        "name": "Proofs",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Lean"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "Mathematical"
+          }
+        }
+      }
+    ],
+    "relations": [],
+    "types": []
+  },
+  "module": "mathematics.investigation",
+  "path": "mathematics/investigation.len",
+  "status": "ok"
+}

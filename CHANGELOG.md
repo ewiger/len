@@ -9,6 +9,57 @@ The language is in active development.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-30
+
+A breaking release: the relational grammar replaces the specialized L1
+grammar of 0.1. The ontology level declares facts and rules and answers
+queries; the formal level states claims and requests goals; native code
+lives in extensions. Programs written for 0.1 need rewriting.
+
+### Added
+
+- **Extensions** (LEN-0018). An `extension.toml` binds the declarations of
+  LEN modules to native symbols and carries native sources and proofs. A
+  project allows an extension under `[extensions]` in `.len/config.toml`;
+  the ontology selects it for a resolver with `std.resolution.uses`.
+- **The `lean` backend.** A goal's proposition is translated into a Lean
+  theorem through the bindings. Lean checks the extension's proof, and the
+  axioms it uses are recorded. A rejected proof is unsatisfied, and `sorry`
+  is inconclusive.
+- **Compound claims at L1:** `not`, `and`, `or`, `implies`, `forall`,
+  `exists`, and function application in arguments. A goal can request a
+  claim's negation.
+- **Queries at the ontology level.** `query Name { ... }` and its anonymous
+  spelling `?-` ask a conjunction of atoms of the facts and rules in scope,
+  with no resolver and no goal. `len check` answers them, also in an
+  ontology-only run, and the envelope carries `queries`.
+- **`len extensions`** lists each allowed extension and what it binds,
+  module by module, with coverage and documentation.
+- **Doc comments:** `///` above a declaration documents it, as in HQL.
+
+### Changed
+
+- **`rule` is an ontology-level declaration with its own identity.** Its
+  body is one compound proposition, an implication under its parameters and
+  leading `forall`s (`LEN-RULE-001` otherwise). Declaring a rule applies it
+  nowhere: a resolver selects it with `r.uses_rule`, which takes a
+  `RuleRef`. `r.assumes` takes a claim as a premise, as a `ClaimRef`, and
+  neither reference is accepted for the other.
+- **`claim` is a formal-level keyword.** In an ontology-only run a `claim`
+  is `LEN-L0-001`, as a `goal` is.
+- **The run digest header is `len-run 4`,** so results recorded earlier are
+  listed to run again.
+- **`examples/ontology/knowledge` moved to `examples/formal/knowledge`,**
+  because those modules declare claims. They are `formal.knowledge.*`.
+- **Resolvers name a backend:** `r.Resolver { backend: r.Backend context }`
+  replaces the `method` field. `r.program` and `r.query` are removed; native
+  code lives in extensions.
+- Records state the requested `proposition`. Historical records with `atom`
+  still read.
+- **The LEN Book is rewritten for the relational grammar.** It teaches L0 and
+  L1 beside Prolog and Datalog, proves and refutes interval claims in Lean,
+  and presents the knowledge vocabulary. Every program in it was run.
+
 ## [0.1.1] — 2026-11-30
 
 A patch release: LEN is one crate, the stated Rust version is one LEN builds
@@ -56,6 +107,7 @@ nothing done by hand.
   libraries are published as `len-syntax`, `len-core`, `len-elaborator`,
   `len-horn`, `len-state` and `len-sync`.
 
-[Unreleased]: https://github.com/ewiger/len/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ewiger/len/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ewiger/len/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ewiger/len/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ewiger/len/releases/tag/v0.1.0

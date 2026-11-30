@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-013
+      line: 15
+      column: 15
+      name: Direct

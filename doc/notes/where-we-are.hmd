@@ -185,6 +185,12 @@ Found by an audit of the proposals, the examples and the checker on
 | Other nouns | `evidence` `method` `model` `policy` `card` and their fields | delimited, not read |
 | Used in examples, in no proposal | `implement`, `witnessed`, the context fields `code` `toolchain` `crates` `surface`, the logics `type_theory` `real_analysis` `statistics` | unknown; issue 0016 is to decide them |
 
+2026-11-30, after the audit: [[LEN-0018]] changed three rows of this table.
+`rule` is an ontology-level declaration that a resolver selects with
+`r.uses_rule`. `query` and `?-` are read, and `len check` answers them.
+`claim` is a formal-level keyword. The relational grammar of [[LEN-0017]]
+replaced the context, goal and verb rows.
+
 Eighteen of the twenty-two verbs of work are reserved words with nothing
 behind them. The slice above gave behaviour to `prove` and `conclude` only.
 

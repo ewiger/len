@@ -13,14 +13,10 @@
       "AliceIsAParent": "family.parents.parent(family.parents.Alice, family.parents.Bob)"
     },
     "constants": {},
-    "contexts": [],
-    "definitions": [],
     "facts": [],
-    "formals": [],
     "goals": [],
     "relations": [],
-    "types": [],
-    "unchecked": []
+    "types": []
   },
   "module": "family",
   "path": "modules/lib/family/mod.len",

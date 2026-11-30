@@ -14,7 +14,7 @@ len --version
 ```
 
 ```text
-len 0.1.1
+len 0.2.0
 ```
 
 There is no ready-made binary yet. To build the latest source instead:

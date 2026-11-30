@@ -1,0 +1,36 @@
+module formal.knowledge.inline
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+const RustCompiler: k.Adapter
+const Formula: k.Representation
+const ProofFile, CasesFile: k.Artifact
+rel reviewable(ctx: k.Context)
+claim ContextReview { reviewable(Classical) }
+claim EvidenceRelevance { q.supports(Cases, ContextReview, Classical) }
+claim WitnessAccepted { q.establishes(Proof, Meaning, Classical) }
+fact k.artifact_resource(ProofFile, ProofSource)
+fact k.artifact_resource(CasesFile, CasesSource)
+
+// Inline configuration: exactly the same schemas and contents as configured.len.
+decl Classical: k.Context { description: "classical review" }
+decl ProofSource: k.Resource { uri: "fixtures/Sort.lean" format: "lean" }
+decl CasesSource: k.Resource { uri: "fixtures/sort-cases.csv" format: "csv" }
+decl Meaning: k.Interpretation {
+    subject: ContextReview
+    context: Classical
+    representation: Formula
+}
+decl Proof: q.Witness { artifact: ProofFile interpretation: Meaning }
+decl Cases: q.Evidence { artifact: CasesFile }
+decl Build: k.Method { adapter: RustCompiler operation: "build" }
+decl Bindings: k.BindingMap { context: Classical resource: ProofSource }
+
+// Ordinary domain records work too; this is not a context-only construct.
+type Toolchain { name: String release: String }
+type Environment { toolchain: Toolchain reproducible: Boolean retries: Integer }
+decl Execution: Environment {
+    toolchain: { name: "rustc" release: "1.98.1" }
+    reproducible: false
+    retries: 2
+}

@@ -1,0 +1,117 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "CasesSupportCorrectness": "std.knowledge.inquiry.supports(Cases, SortCorrect, Computational)",
+      "ConstructiveFaithful": "std.knowledge.faithful(ConstructiveExistence, SortExists, Constructive)",
+      "ConstructiveImpliesExistence": "std.knowledge.entails(ProofChecks, SortExists, TranslationReview)",
+      "ExtractionPreservesComputation": "std.knowledge.preserves(Extraction, ComputationalBehavior, TranslationReview)",
+      "ExtractionPreservesSorting": "std.knowledge.preserves(Extraction, SortingGuarantee, TranslationReview)",
+      "ImplementationConforms": "std.knowledge.conforms(RustArtifact, SortingSpec, Computational)",
+      "OneCaseSorts": "sorts(Shuffled, Ordered)",
+      "ProofChecks": "std.knowledge.inquiry.establishes(ConstructiveWitness, ConstructiveExistence, Constructive)",
+      "SortCorrect": "realizes(sort, sorts)",
+      "SortExists": "total(sorts)",
+      "SpecificationAdequate": "std.knowledge.answers(ClassicalFormula, IntendedOrdering, TranslationReview)"
+    },
+    "constants": {
+      "Build": "std.knowledge.Method",
+      "BuildAccepted": "std.knowledge.inquiry.Status",
+      "CasePassed": "std.knowledge.inquiry.Status",
+      "Cases": "std.knowledge.inquiry.Evidence",
+      "CheckProof": "std.knowledge.Method",
+      "Classical": "std.knowledge.Context",
+      "ClassicalExistence": "std.knowledge.Interpretation",
+      "ClassicalFormula": "std.knowledge.Representation",
+      "Compiles": "std.knowledge.inquiry.Judgment",
+      "Computational": "std.knowledge.Context",
+      "ComputationalBehavior": "std.knowledge.Property",
+      "Constructive": "std.knowledge.Context",
+      "ConstructiveExistence": "std.knowledge.Interpretation",
+      "ConstructiveWitness": "std.knowledge.inquiry.Witness",
+      "DependentPair": "std.knowledge.Representation",
+      "DependentTypes": "std.knowledge.Logic",
+      "Extraction": "std.knowledge.Transformation",
+      "FOL": "std.knowledge.Logic",
+      "IntendedOrdering": "std.knowledge.Question",
+      "LeanChecker": "std.knowledge.Adapter",
+      "OneRun": "std.knowledge.inquiry.Judgment",
+      "Ordered": "Seq",
+      "ProofArtifact": "std.knowledge.Artifact",
+      "RunCases": "std.knowledge.Method",
+      "RustArtifact": "std.knowledge.Artifact",
+      "RustCompiler": "std.knowledge.Adapter",
+      "RustInterface": "std.knowledge.Representation",
+      "RustLanguage": "std.knowledge.Language",
+      "Shuffled": "Seq",
+      "Sorting": "std.knowledge.Theory",
+      "SortingGuarantee": "std.knowledge.Property",
+      "SortingSpec": "std.knowledge.Specification",
+      "TranslationReview": "std.knowledge.Context",
+      "Unresolved": "std.knowledge.inquiry.Status"
+    },
+    "facts": [
+      "std.knowledge.contains(Sorting, SortExists)",
+      "std.knowledge.contains(Sorting, SortCorrect)",
+      "std.knowledge.contains(Sorting, OneCaseSorts)",
+      "std.knowledge.uses_logic(Classical, FOL)",
+      "std.knowledge.uses_logic(Constructive, DependentTypes)",
+      "std.knowledge.uses_language(Computational, RustLanguage)",
+      "std.knowledge.interprets(ClassicalExistence, SortExists, Classical)",
+      "std.knowledge.interprets(ConstructiveExistence, SortExists, Constructive)",
+      "std.knowledge.represented_by(ClassicalExistence, ClassicalFormula)",
+      "std.knowledge.represented_by(ConstructiveExistence, DependentPair)",
+      "std.knowledge.inquiry.candidate_for(ConstructiveWitness, ConstructiveExistence)",
+      "std.knowledge.inquiry.witness_artifact(ConstructiveWitness, ProofArtifact)",
+      "std.knowledge.implemented_by(Build, RustCompiler)",
+      "std.knowledge.implemented_by(CheckProof, LeanChecker)",
+      "std.knowledge.accepts(Build, std.knowledge.Artifact)",
+      "std.knowledge.produces(Build, std.knowledge.inquiry.Judgment)",
+      "std.knowledge.transforms(Extraction, DependentPair, RustInterface)",
+      "std.knowledge.depends_on(ConstructiveImpliesExistence, ConstructiveFaithful)",
+      "std.knowledge.depends_on(ConstructiveImpliesExistence, ProofChecks)",
+      "std.knowledge.inquiry.concerns(Compiles, ImplementationConforms)",
+      "std.knowledge.inquiry.produced_by(Compiles, Build)",
+      "std.knowledge.inquiry.made_in(Compiles, Computational)",
+      "std.knowledge.inquiry.has_status(Compiles, BuildAccepted)",
+      "std.knowledge.inquiry.concerns(OneRun, OneCaseSorts)",
+      "std.knowledge.inquiry.produced_by(OneRun, RunCases)",
+      "std.knowledge.inquiry.has_status(OneRun, CasePassed)"
+    ],
+    "functions": [
+      {
+        "name": "sort",
+        "signature": "Fn(Seq) -> Seq"
+      }
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "sorted(s: Seq)"
+      },
+      {
+        "forms": {},
+        "relation": "permutation(a: Seq, b: Seq)"
+      },
+      {
+        "forms": {},
+        "relation": "sorts(input: Seq, output: Seq)"
+      },
+      {
+        "forms": {},
+        "relation": "total(r: Rel(Seq, Seq))"
+      },
+      {
+        "forms": {},
+        "relation": "realizes(f: Fn(Seq) -> Seq, r: Rel(Seq, Seq))"
+      }
+    ],
+    "types": [
+      "Seq"
+    ]
+  },
+  "module": "formal.knowledge.sorting",
+  "path": "formal/knowledge/sorting.len",
+  "status": "ok"
+}

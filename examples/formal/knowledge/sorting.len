@@ -1,0 +1,74 @@
+// Every claim below is an open investigation, not a theorem checked by LEN.
+module formal.knowledge.sorting
+import std.knowledge as k
+import std.knowledge.inquiry as q
+
+type Seq
+const Shuffled, Ordered: Seq
+rel sorted(s: Seq)
+rel permutation(a: Seq, b: Seq)
+rel sorts(input: Seq, output: Seq)
+fn sort(input: Seq) -> Seq
+rel total(r: Rel(Seq, Seq))
+rel realizes(f: Fn(Seq) -> Seq, r: Rel(Seq, Seq))
+
+claim SortExists { total(sorts) }
+claim SortCorrect { realizes(sort, sorts) }
+claim OneCaseSorts { sorts(Shuffled, Ordered) }
+
+const Classical, Constructive, Computational, TranslationReview: k.Context
+const FOL, DependentTypes: k.Logic
+const RustLanguage: k.Language
+const ClassicalExistence, ConstructiveExistence: k.Interpretation
+const ClassicalFormula, DependentPair, RustInterface: k.Representation
+const ConstructiveWitness: q.Witness
+const ProofArtifact, RustArtifact: k.Artifact
+const Cases: q.Evidence
+const Build, RunCases, CheckProof: k.Method
+const RustCompiler, LeanChecker: k.Adapter
+const Sorting: k.Theory
+const Extraction: k.Transformation
+const ComputationalBehavior, SortingGuarantee: k.Property
+const SortingSpec: k.Specification
+const Compiles, OneRun: q.Judgment
+const BuildAccepted, CasePassed, Unresolved: q.Status
+const IntendedOrdering: k.Question
+
+fact k.contains(Sorting, SortExists)
+fact k.contains(Sorting, SortCorrect)
+fact k.contains(Sorting, OneCaseSorts)
+fact k.uses_logic(Classical, FOL)
+fact k.uses_logic(Constructive, DependentTypes)
+fact k.uses_language(Computational, RustLanguage)
+fact k.interprets(ClassicalExistence, SortExists, Classical)
+fact k.interprets(ConstructiveExistence, SortExists, Constructive)
+fact k.represented_by(ClassicalExistence, ClassicalFormula)
+fact k.represented_by(ConstructiveExistence, DependentPair)
+fact q.candidate_for(ConstructiveWitness, ConstructiveExistence)
+fact q.witness_artifact(ConstructiveWitness, ProofArtifact)
+fact k.implemented_by(Build, RustCompiler)
+fact k.implemented_by(CheckProof, LeanChecker)
+fact k.accepts(Build, k.Artifact)
+fact k.produces(Build, q.Judgment)
+fact k.transforms(Extraction, DependentPair, RustInterface)
+
+// The Rust interface is a representation of an interface, not a formal
+// interpretation of SortExists. A build result cannot prove SortCorrect.
+claim ImplementationConforms { k.conforms(RustArtifact, SortingSpec, Computational) }
+claim ConstructiveFaithful { k.faithful(ConstructiveExistence, SortExists, Constructive) }
+claim ProofChecks { q.establishes(ConstructiveWitness, ConstructiveExistence, Constructive) }
+claim ConstructiveImpliesExistence { k.entails(ProofChecks, SortExists, TranslationReview) }
+claim ExtractionPreservesComputation { k.preserves(Extraction, ComputationalBehavior, TranslationReview) }
+claim ExtractionPreservesSorting { k.preserves(Extraction, SortingGuarantee, TranslationReview) }
+claim CasesSupportCorrectness { q.supports(Cases, SortCorrect, Computational) }
+claim SpecificationAdequate { k.answers(ClassicalFormula, IntendedOrdering, TranslationReview) }
+fact k.depends_on(ConstructiveImpliesExistence, ConstructiveFaithful)
+fact k.depends_on(ConstructiveImpliesExistence, ProofChecks)
+// These statuses are authored sample records; no compiler or test is run.
+fact q.concerns(Compiles, ImplementationConforms)
+fact q.produced_by(Compiles, Build)
+fact q.made_in(Compiles, Computational)
+fact q.has_status(Compiles, BuildAccepted)
+fact q.concerns(OneRun, OneCaseSorts)
+fact q.produced_by(OneRun, RunCases)
+fact q.has_status(OneRun, CasePassed)

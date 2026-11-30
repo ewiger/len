@@ -48,6 +48,8 @@ pub struct Project {
     /// The directory that holds `.len/`.
     pub dir: PathBuf,
     targets: Vec<Target>,
+    /// The extensions `[extensions]` allows to load.
+    pub extensions: len::extension::Configured,
 }
 
 impl Project {
@@ -65,6 +67,8 @@ impl Project {
         };
         let table: toml::Table = text
             .parse()
+            .map_err(|error| format!("{}: {error}", config.display()))?;
+        let extensions = len::extension::Configured::from_toml(&dir, &text)
             .map_err(|error| format!("{}: {error}", config.display()))?;
         let mut targets = Vec::new();
         if let Some(declared) = table.get("target") {
@@ -84,7 +88,11 @@ impl Project {
                 root: ROOT.to_string(),
             });
         }
-        Ok(Project { dir, targets })
+        Ok(Project {
+            dir,
+            targets,
+            extensions,
+        })
     }
 
     /// The target a command names, or the only one there is.

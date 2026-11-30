@@ -1,0 +1,45 @@
+module formal.knowledge.conflict
+import std.knowledge as k
+import std.knowledge.inquiry as q
+import std.knowledge.truth as t
+
+const OpenWorld, ClosedDataset, Review: k.Context
+const BooleanDomain, InformationStates: t.TruthDomain
+const True, False, Neither, Both: t.TruthValue
+const Export: t.TruthMapping
+const RestrictedFragment: k.Theory
+const OldEvidence, NewEvidence: q.Evidence
+const Positive, Negative, Pending: q.Judgment
+const EmpiricalSupport, RefutedOnDataset, Unresolved: q.Status
+const Spec: k.Specification
+const Candidate: k.Artifact
+const OpenInterpretation, DatasetInterpretation: k.Interpretation
+
+claim GeneralValidity { k.conforms(Candidate, Spec, OpenWorld) }
+claim DatasetValidity { k.conforms(Candidate, Spec, ClosedDataset) }
+claim DomainAlignment { k.equivalent(GeneralValidity, DatasetValidity, Review) }
+claim MappingPreservesInformation { t.preserves_information(Export, DomainAlignment) }
+fact k.interprets(OpenInterpretation, GeneralValidity, OpenWorld)
+fact k.interprets(DatasetInterpretation, DatasetValidity, ClosedDataset)
+fact t.truth_domain(OpenWorld, InformationStates)
+fact t.truth_domain(ClosedDataset, BooleanDomain)
+fact t.belongs(True, BooleanDomain)
+fact t.belongs(False, BooleanDomain)
+fact t.belongs(Neither, InformationStates)
+fact t.belongs(Both, InformationStates)
+fact t.mapping_source(Export, OpenWorld)
+fact t.mapping_target(Export, ClosedDataset)
+fact t.mapping_fragment(Export, RestrictedFragment)
+fact k.contains(RestrictedFragment, DatasetValidity)
+// No map from Neither/Both to False: absence and conflict are not falsity.
+fact q.supports(OldEvidence, GeneralValidity, OpenWorld)
+fact q.opposes(NewEvidence, GeneralValidity, OpenWorld)
+fact q.concerns(Positive, GeneralValidity)
+fact q.has_status(Positive, EmpiricalSupport)
+fact q.concerns(Negative, DatasetValidity)
+fact q.has_status(Negative, RefutedOnDataset)
+fact q.concerns(Pending, DomainAlignment)
+fact q.has_status(Pending, Unresolved)
+fact q.supersedes(Negative, Positive)
+// Even opposing evidence is not, by itself, a theorem of contradiction.
+claim PossibleConflict { k.contradicts(GeneralValidity, DatasetValidity, Review) }

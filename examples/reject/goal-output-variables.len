@@ -1,0 +1,4 @@
+module reject.goal_output_variables
+type T
+rel p(x:T)
+goal G(x:T) { p(x) }

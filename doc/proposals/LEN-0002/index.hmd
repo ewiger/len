@@ -1,6 +1,7 @@
 # LEN-0002: Two levels, one executable: the ontology level and the formal level
 
 **Status**: implemented in part
+**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
 **Created**: 2026-11-29
 **Source**: [architecture and language levels](../../notes/len-design/01-architecture.md);
 design discussion of 2026-11-29 on running `len` ontology-only
@@ -83,9 +84,11 @@ flowchart TB
 - L1 MUST NOT reinterpret an L0 `fact` or `claim` implicitly. A claim acquires
   formal meaning only through an explicit `formal` declaration in a named
   context ([[LEN-0005]]).
-- Whether `rule` belongs to L0, and what it means, is open ([[LEN-0003]]).
-  Until it is decided, `rule` is a reserved keyword at both levels and is
-  reported as not yet specified, so that either decision breaks no program.
+- [[LEN-0018]] settles where the declarations stand. `rule` and `query` are
+  L0: a rule is a declared inference principle, and a query applies the
+  rules in scope. `claim` is L1 with `goal`: a claim is a proposition put up
+  for judgment, which is formal reasoning. The table above lists `claim` at
+  L0 as this proposal first drew it.
 
 ### The executable
 
@@ -175,10 +178,13 @@ error.
 - Does `len check` at the formal level resolve contexts and formal blocks only
   syntactically, or does it invoke an object-language frontend (which may be a
   backend) to check them?
-- Is `rule` an L0 construct ([[LEN-0003]])?
+- Is `rule` an L0 construct ([[LEN-0003]])? Closed by [[LEN-0018]]: yes. A
+  rule is declared at L0 with its own identity, and a resolver applies it
+  only when it selects it.
 
 ## Changelog
 
 - 2026-11-29: drafted
+- 2026-11-30: `rule` and `query` are L0 and `claim` is L1, following [[LEN-0018]]
 - 2026-11-30: `len run` and `len state` removed, following [[LEN-0013]]
 - 2026-11-30: implemented in part: the level gate: `--ontology-only` and `LEN-L0-001`

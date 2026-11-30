@@ -1,64 +1,67 @@
 # 1. The language
 
-This chapter describes the language. Each section says at its head whether
-it describes what is built or what is designed.
+This chapter describes the language as built. Every program in it was
+checked, and where a program is planned or applied, the output shown is what
+`len` printed.
 
-A LEN program says three kinds of thing, and the language is built to keep
-them apart.
+A LEN program takes three positions on what it states, and the language
+keeps them apart.
 
-| It says | With | Mood |
+| It says | With | The proposition is |
 | --- | --- | --- |
-| what exists and what is asserted | `type` `const` `rel` `fact` `claim` | it is so |
-| what that means | `context` `define` `formal` `assume` | complete when checked |
-| what is wanted | `goal` and its verbs: `prove`, `conclude` and others | desired, and has not happened |
+| what exists and what is asserted | `type` `const` `rel` `fn` `fact` | given: it is so |
+| what is put forward | `claim` | proposed: open until something settles it |
+| what is wanted | `goal` | sought: requested, and has not happened |
 
-The first is the **ontology level**. It is vocabulary and sentences, and it
-mentions no logic and no programming language. The other two are the **formal
-level**.
+Two more words take no position at all.
 
-## Code versus logic
-
-A claim has no meaning until a **context** gives it one. A context names a
-language, and everything written `in` the context is written in that
-language.
-
-That language may be a logic. In a Horn context a claim is a ground atom,
-and it is proved by deriving it from clauses and facts. In first-order logic
-it is a sentence.
-
-The language may also be a programming language. There the same claim is a
-signature or a test, and what speaks for it is a program that builds and a
-test that passes.
-
-So code and logic are not two systems in LEN. They are two kinds of context,
-and one claim may be stated in both. What differs is what a result is worth:
-
-| | A logic | A programming language |
+| It does | With | So it is |
 | --- | --- | --- |
-| A claim is stated as | a sentence | a signature, or a test |
-| A symbol gets its meaning from | `define`, as clauses or a formula | `define`, as declarations of the language |
-| What settles a claim | a proof | a build and a run |
-| Truth values | true, false | true, false, both, neither |
-| One instance | proved | a passing test speaks for it |
-| The general claim | proved | supported by evidence, never proved |
+| says how more follows from what is given | `rule` | an inference principle: applied, or not |
+| asks what follows | `?-` | answered, and not kept |
 
-That two contexts say the same thing about a claim is never assumed. It is a
-claim of its own.
+A rule is something else than a fact, a claim or a goal. Those three are
+about a proposition: it is given, it is proposed, it is sought. A rule is
+about the step from one proposition to another. It is neither true nor open
+nor wanted, and the only question about it is who applies it. A query
+applies every rule in scope. A resolver applies the rules it selects.
 
-Contexts in a logic are built in part: Horn contexts are read and proved.
-Contexts in a programming language are designed and not built.
+A Prolog program has facts and rules that are in force, and a query at the
+prompt. LEN has those, and `len check` answers the query. What LEN adds is
+the claim and the goal. A claim is a sentence with a name and nothing more:
+it is in the file and not in force. It becomes a premise only where a
+resolver says it assumes it, and it becomes a result only when a goal asks
+and a backend answers. A rule and a claim may be written with the very same
+formula. They are still two declarations, because a rule is for deriving
+with and a claim is for judging, and the keyword says which.
+
+## Two levels
+
+The first four sections stay at **L0**, the ontology level: vocabulary,
+facts, the rules that derive more from them, and queries. `len check
+--ontology-only` accepts exactly this level and answers its queries, so a
+knowledge base can be kept at it for as long as it only needs to say things
+and ask what follows.
+
+The last two are **L1**, the formal level: claims, goals, and the resolvers
+that attempt them. The proposal that defines the keywords counts `form` with
+L1 as well, though an ontology-only check accepts a form. L1 adds no new
+kind of thing to talk about. It puts up for judgment what L0 can only state
+or derive, chooses who judges and from what, and keeps the result.
 
 ## The sections
 
-- [[a-first-ontology|A first ontology]]: types, constants, a relation, a fact
-  and a claim, and what `len check` does with them. Built.
-
-These are planned, in this order:
-
-- Relations and their forms.
-- Modules: splitting an ontology over files.
-- Contexts: a logic, its truth values, the names it may use and its premises.
-- Giving meaning: `define`, `formal` and `assume`.
-- Goals: work that is wanted, and how `len plan` and `len apply` do it.
-- A context in a programming language: signatures, tests and `implement`.
-- Truth belongs to the context: two values for a proof, four for evidence.
+- [[a-first-ontology|A first ontology]]. Types, constants, a relation, a
+  fact and a query. What the checker does that Prolog leaves to you.
+- [[relations-functions-and-forms|Relations, functions and forms]]. Writing
+  a relation the way it is said, a table of facts in one block, and why a
+  function is not a relation.
+- [[modules|Modules]]. One ontology over many files: `import`, `from`,
+  `private` and module roots.
+- [[rules-and-queries|Rules and queries]]. Horn clauses written as
+  quantified implications, why a rule is not a claim, and what `?-` answers.
+- [[goals-and-resolvers|Goals and resolvers]]. Claims, the goal that asks
+  for one, who answers it, `len plan` and `len apply`, the record, and the
+  stale result.
+- [[what-horn-cannot-say|What Horn cannot say]]. Negation. Why "not derived"
+  is not "false", and what LEN does instead of the closed world.

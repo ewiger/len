@@ -1,6 +1,7 @@
 # LEN-0003: The ontology level: types, constants, relations, forms, facts and claims
 
 **Status**: implemented in part
+**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
 **Created**: 2026-11-29
 **Source**: [ontological language](../../notes/len-design/02-l0-ontology.md)
 **Depends on**: [[LEN-0002]]
@@ -254,7 +255,14 @@ Two rules belong to this level and stay here:
 
 ### Rules
 
-The rule question stays open, and `rule` is not part of L0 until it closes.
+[[LEN-0018]] closes the rule question: `rule` is an L0 declaration with its
+own identity, whose body is one proposition that states an implication,
+`rule Grandparent { forall x, y, z: Person { parent_of(x, y) and
+parent_of(y, z) implies grandparent_of(x, z) } }`. Declaring it applies it
+nowhere: a query applies the rules in scope, and a resolver the rules it
+selects. [[LEN-0018]] also moves `claim` to L1, so the claim rules of this
+proposal hold from L1 on. The text below records the question as it was
+posed.
 
 ```len
 rule grandparent(x, y, z: Person) {
@@ -312,7 +320,11 @@ none of the three is selected by default.
   claims with the same canonical atom told apart from one claim?
 - Are there literals at L0 (strings, numbers, dates), and of which types? The
   first implementation has none, and reports one as not yet specified.
-- Is `rule` an L0 construct, and with which of the three semantics?
+- Is `rule` an L0 construct, and with which of the three semantics? Closed by
+  [[LEN-0018]]: yes. It is declared at L0 and interpreted by what applies
+  it, which is closest to the second candidate: the native engine reads it
+  as a Horn clause for a query, and a resolver's backend reads it its own
+  way.
 - [[LEN-0004]] adds a query (`? member(x: Person, o: Organization)`) whose
   pattern is atoms with typed variables, joined by commas as in Datalog. Is
   the query grammar specified here, since a `.len` file and a cell are one
@@ -330,3 +342,4 @@ none of the three is selected by default.
 - 2026-11-29: open question added on the query of [[LEN-0004]]
 - 2026-11-30: implemented in part: `len check` for the seven ontology-level declarations
 - 2026-11-30: the module rules moved to [[LEN-0016]]
+- 2026-11-30: `rule` and `query` are L0 declarations and `claim` is L1, following [[LEN-0018]]
