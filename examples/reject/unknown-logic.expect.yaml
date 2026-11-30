@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-CONTEXT-001
+      line: 10
+      column: 12
+      context: Genealogy
+      logic: modal

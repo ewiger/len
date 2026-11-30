@@ -1,0 +1,9 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-FORMAL-006
+      line: 16
+      column: 8
+      context: Genealogy
+      logic: fol
+      symbol: transitive

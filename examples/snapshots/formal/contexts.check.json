@@ -9,9 +9,142 @@
       "Bob": "Person",
       "Carol": "Person"
     },
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "horn",
+        "name": "Bare",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Person",
+          "parent",
+          "ancestor"
+        ]
+      },
+      {
+        "assume": [],
+        "facts": [
+          "parent(*, *)"
+        ],
+        "fields": {},
+        "logic": "horn",
+        "name": "Family",
+        "semantics": "least_fixed_point",
+        "truth": "boolean",
+        "use": [
+          "Person",
+          "parent",
+          "ancestor"
+        ]
+      },
+      {
+        "assume": [
+          {
+            "column": 9,
+            "line": 80,
+            "text": "forall x, y: Person { parent(x, y) implies ancestor(x, y) }\n        forall x, y, z: Person {\n            (parent(x, y) and ancestor(y, z)) implies ancestor(x, z)\n        }"
+          }
+        ],
+        "facts": [
+          "parent(*, *)"
+        ],
+        "fields": {},
+        "logic": "fol",
+        "name": "FamilyFol",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Person",
+          "parent",
+          "ancestor"
+        ]
+      }
+    ],
+    "definitions": [
+      {
+        "body": {
+          "column": 5,
+          "line": 60,
+          "text": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
+        },
+        "context": "Family",
+        "parameters": [],
+        "symbol": "ancestor"
+      }
+    ],
     "facts": [
       "parent(Alice, Bob)",
       "parent(Bob, Carol)"
+    ],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 43,
+          "text": "ancestor(Alice, Carol)."
+        },
+        "claim": "AliceAncestorOfCarol",
+        "context": "Bare"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 65,
+          "text": "ancestor(Alice, Carol)."
+        },
+        "claim": "AliceAncestorOfCarol",
+        "context": "Family"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 88,
+          "text": "ancestor(Alice, Carol)"
+        },
+        "claim": "AliceAncestorOfCarol",
+        "context": "FamilyFol"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "AncestryOfCarol",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Family",
+            "label": null,
+            "target": "AliceAncestorOfCarol",
+            "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "FamilyFol",
+            "label": null,
+            "target": "AliceAncestorOfCarol",
+            "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Bare",
+            "label": null,
+            "target": "AliceAncestorOfCarol",
+            "verb": "prove"
+          }
+        ],
+        "path": "AncestryOfCarol"
+      }
     ],
     "relations": [
       {
@@ -26,16 +159,7 @@
     "types": [
       "Person"
     ],
-    "unchecked": [
-      "context",
-      "formal",
-      "context",
-      "define",
-      "formal",
-      "context",
-      "formal",
-      "goal"
-    ]
+    "unchecked": []
   },
   "module": "formal.contexts",
   "path": "formal/contexts.len",

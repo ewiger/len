@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use len_core::{Diagnostic, Level, Module, Severity};
+use len_core::{Body, Diagnostic, Goal, Level, Module, Severity, Verbatim};
 use len_elaborator::{check, Loader};
 use serde_json::{json, Map, Value};
 
@@ -320,6 +320,59 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
             (claim.name.clone(), json!(atom))
         })
         .collect();
+    let contexts: Vec<Value> = module
+        .contexts
+        .iter()
+        .map(|context| {
+            let mut entry = Map::new();
+            entry.insert("name".into(), json!(context.name));
+            if let Some((field, language)) = &context.language {
+                // `foundation` is another spelling of `logic`.
+                let field = if field == "code" { "code" } else { "logic" };
+                entry.insert(field.into(), json!(language));
+            }
+            entry.insert("truth".into(), json!(context.truth));
+            entry.insert("semantics".into(), json!(context.semantics));
+            entry.insert("use".into(), json!(context.uses));
+            let mut facts: Vec<String> = context.facts.iter().map(ToString::to_string).collect();
+            if context.all_facts {
+                facts.insert(0, "all".into());
+            }
+            entry.insert("facts".into(), json!(facts));
+            let assume: Vec<Value> = context.assumptions.iter().map(text).collect();
+            entry.insert("assume".into(), json!(assume));
+            let fields: Map<String, Value> = context
+                .fields
+                .iter()
+                .map(|(key, value)| (key.clone(), json!(value)))
+                .collect();
+            entry.insert("fields".into(), Value::Object(fields));
+            Value::Object(entry)
+        })
+        .collect();
+    let definitions: Vec<Value> = module
+        .definitions
+        .iter()
+        .map(|definition| {
+            json!({
+                "symbol": definition.symbol,
+                "parameters": definition.params,
+                "context": definition.context,
+                "body": body(&definition.body),
+            })
+        })
+        .collect();
+    let formals: Vec<Value> = module
+        .formals
+        .iter()
+        .map(|formal| {
+            json!({
+                "claim": formal.claim,
+                "context": formal.context,
+                "body": body(&formal.body),
+            })
+        })
+        .collect();
     json!({
         "path": path,
         "module": module.path,
@@ -331,7 +384,71 @@ fn report(path: &str, module: &Module, diagnostics: &[Diagnostic], errors: bool)
             "relations": relations,
             "facts": module.facts.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "claims": claims,
+            "contexts": contexts,
+            "definitions": definitions,
+            "formals": formals,
+            "goals": module.goals.iter().map(goal).collect::<Vec<_>>(),
             "unchecked": module.unchecked,
         },
+    })
+}
+
+/// Source text kept as written, with where it starts.
+fn text(verbatim: &Verbatim) -> Value {
+    json!({
+        "line": verbatim.pos.line,
+        "column": verbatim.pos.column,
+        "text": verbatim.text,
+    })
+}
+
+/// The body of a `define` or a `formal`: its text, or the artifact it names.
+fn body(body: &Body) -> Value {
+    match body {
+        Body::Text(verbatim) => text(verbatim),
+        Body::External(artifact) => json!({
+            "line": artifact.pos.line,
+            "column": artifact.pos.column,
+            "from": artifact.text,
+        }),
+    }
+}
+
+fn constraints(constraints: &[(String, String)]) -> Vec<Value> {
+    constraints
+        .iter()
+        .map(|(key, value)| json!({ "key": key, "value": value }))
+        .collect()
+}
+
+/// A goal with its obligations, the goals it holds and the goals it needs.
+fn goal(goal: &Goal) -> Value {
+    let obligations: Vec<Value> = goal
+        .obligations
+        .iter()
+        .map(|obligation| {
+            let clauses: Map<String, Value> = obligation
+                .clauses
+                .iter()
+                .map(|(word, names)| (word.clone(), json!(names)))
+                .collect();
+            json!({
+                "verb": obligation.verb,
+                "label": obligation.label,
+                "target": obligation.target,
+                "context": obligation.context,
+                "clauses": clauses,
+                "constraints": constraints(&obligation.constraints),
+                "checked": obligation.checked,
+            })
+        })
+        .collect();
+    json!({
+        "name": goal.name,
+        "path": goal.path,
+        "needs": goal.needs,
+        "constraints": constraints(&goal.constraints),
+        "obligations": obligations,
+        "goals": goal.goals.iter().map(self::goal).collect::<Vec<_>>(),
     })
 }

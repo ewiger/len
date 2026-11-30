@@ -1,0 +1,17 @@
+// A claim is proved in a context only where a formal says what it means
+// there (LEN-0005, LEN-0006).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+}
+
+goal AncestryProved {
+    prove Ancestry in Genealogy
+}

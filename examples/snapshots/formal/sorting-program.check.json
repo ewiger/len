@@ -9,7 +9,310 @@
       "Ordered": "Seq",
       "Shuffled": "Seq"
     },
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "fol",
+        "name": "Spec",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Seq",
+          "sorted",
+          "permutation",
+          "sorts"
+        ]
+      },
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "type_theory",
+        "name": "Types",
+        "semantics": null,
+        "truth": "witnessed",
+        "use": [
+          "Seq",
+          "sorted",
+          "permutation",
+          "sorts"
+        ]
+      },
+      {
+        "assume": [],
+        "code": "rust",
+        "facts": [],
+        "fields": {
+          "crates": "std",
+          "toolchain": "\"1.98\""
+        },
+        "name": "Impl",
+        "semantics": null,
+        "truth": "witnessed",
+        "use": [
+          "Seq",
+          "sorts",
+          "Shuffled",
+          "Ordered"
+        ]
+      },
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "belnap",
+        "name": "SortReview",
+        "semantics": null,
+        "truth": "four_valued",
+        "use": [
+          "Seq",
+          "sorts"
+        ]
+      }
+    ],
+    "definitions": [
+      {
+        "body": {
+          "column": 5,
+          "line": 50,
+          "text": "forall i, o: Seq {\n        sorts(i, o) iff (sorted(o) and permutation(i, o))\n    }"
+        },
+        "context": "Spec",
+        "parameters": [],
+        "symbol": "sorts"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 74,
+          "text": "sorts i o := sorted o and permutation i o"
+        },
+        "context": "Types",
+        "parameters": [],
+        "symbol": "sorts"
+      },
+      {
+        "body": {
+          "column": 27,
+          "line": 103,
+          "text": "[3, 1, 2]"
+        },
+        "context": "Impl",
+        "parameters": [],
+        "symbol": "Shuffled"
+      },
+      {
+        "body": {
+          "column": 26,
+          "line": 104,
+          "text": "[1, 2, 3]"
+        },
+        "context": "Impl",
+        "parameters": [],
+        "symbol": "Ordered"
+      }
+    ],
     "facts": [],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 56,
+          "text": "forall i: Seq { exists o: Seq { sorts(i, o) } }"
+        },
+        "claim": "SortExists",
+        "context": "Spec"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 78,
+          "text": "(i : Seq) -> Sigma (o : Seq), sorts i o"
+        },
+        "claim": "SortExists",
+        "context": "Types"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 98,
+          "text": "fn sort(input: &[i32]) -> Vec<i32>;"
+        },
+        "claim": "SortExists",
+        "context": "Impl"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 107,
+          "text": "assert_eq!(sort(&Shuffled), Ordered);"
+        },
+        "claim": "OneCaseSorts",
+        "context": "Impl"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "SortWritten",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": false,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "source",
+                "value": "\"../fixtures/sort.rs\""
+              }
+            ],
+            "context": "Impl",
+            "label": "P",
+            "target": "SortExists",
+            "verb": "implement"
+          }
+        ],
+        "path": "SortWritten"
+      },
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "SortBuilt",
+        "needs": [
+          "SortWritten"
+        ],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "method",
+                "value": "Build"
+              },
+              {
+                "key": "using",
+                "value": "P"
+              }
+            ],
+            "context": "Impl",
+            "label": null,
+            "target": "B",
+            "verb": "evaluate"
+          }
+        ],
+        "path": "SortBuilt"
+      },
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "SortRuns",
+        "needs": [
+          "SortBuilt"
+        ],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "method",
+                "value": "RunCases"
+              },
+              {
+                "key": "using",
+                "value": "B, SortCases"
+              }
+            ],
+            "context": "Impl",
+            "label": null,
+            "target": "R",
+            "verb": "evaluate"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "using",
+                "value": "R"
+              }
+            ],
+            "context": "Impl",
+            "label": null,
+            "target": "OneCaseSorts",
+            "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {
+              "for": [
+                "SortExists"
+              ]
+            },
+            "constraints": [
+              {
+                "key": "using",
+                "value": "R"
+              },
+              {
+                "key": "reason",
+                "value": "\"Every recorded case came back sorted, with the same elements.\""
+              }
+            ],
+            "context": null,
+            "label": null,
+            "target": "J",
+            "verb": "justify"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "using",
+                "value": "J"
+              }
+            ],
+            "context": "SortReview",
+            "label": null,
+            "target": "SortExists",
+            "verb": "conclude"
+          }
+        ],
+        "path": "SortRuns"
+      },
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "SortProved",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "backend",
+                "value": "lean"
+              },
+              {
+                "key": "source",
+                "value": "\"../fixtures/Sort.lean\""
+              }
+            ],
+            "context": "Types",
+            "label": null,
+            "target": "SortExists",
+            "verb": "prove"
+          }
+        ],
+        "path": "SortProved"
+      }
+    ],
     "relations": [
       {
         "forms": {},
@@ -32,25 +335,10 @@
       "Seq"
     ],
     "unchecked": [
-      "context",
-      "define",
-      "formal",
-      "context",
-      "define",
-      "formal",
-      "context",
-      "formal",
-      "define",
-      "define",
-      "formal",
       "method",
       "method",
       "evidence",
-      "context",
-      "goal",
-      "goal",
-      "goal",
-      "goal"
+      "implement"
     ]
   },
   "module": "formal.sorting_program",

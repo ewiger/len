@@ -1,0 +1,17 @@
+// A name a context does not use is not in its signature, so it cannot be
+// defined there (LEN-0005).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: horn
+    use Person, parent
+}
+
+define ancestor in Genealogy {
+    ancestor(x, y) :- parent(x, y).
+}

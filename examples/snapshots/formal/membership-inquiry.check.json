@@ -3,7 +3,105 @@
   "elaborated": {
     "claims": {},
     "constants": {},
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "belnap",
+        "name": "MembershipReview",
+        "semantics": null,
+        "truth": "four_valued",
+        "use": [
+          "Person",
+          "Organization",
+          "member",
+          "terminated_membership"
+        ]
+      }
+    ],
+    "definitions": [],
     "facts": [],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 34,
+          "text": "member(Bob, CERN) and not terminated_membership(Bob, CERN)"
+        },
+        "claim": "Membership",
+        "context": "MembershipReview"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "MembershipSettled",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {
+              "for": [
+                "Membership"
+              ]
+            },
+            "constraints": [
+              {
+                "key": "using",
+                "value": "Register"
+              },
+              {
+                "key": "reason",
+                "value": "\"Bob appears in the personnel register.\""
+              }
+            ],
+            "context": null,
+            "label": null,
+            "target": "J1",
+            "verb": "justify"
+          },
+          {
+            "checked": true,
+            "clauses": {
+              "against": [
+                "Membership"
+              ]
+            },
+            "constraints": [
+              {
+                "key": "using",
+                "value": "Termination"
+              },
+              {
+                "key": "reason",
+                "value": "\"The termination record may contradict current membership.\""
+              }
+            ],
+            "context": null,
+            "label": null,
+            "target": "J2",
+            "verb": "justify"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "using",
+                "value": "J1, J2"
+              }
+            ],
+            "context": "MembershipReview",
+            "label": null,
+            "target": "Membership",
+            "verb": "conclude"
+          }
+        ],
+        "path": "MembershipSettled"
+      }
+    ],
     "relations": [
       {
         "forms": {},
@@ -13,10 +111,7 @@
     "types": [],
     "unchecked": [
       "evidence",
-      "evidence",
-      "context",
-      "formal",
-      "goal"
+      "evidence"
     ]
   },
   "module": "formal.membership_inquiry",

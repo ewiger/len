@@ -1,0 +1,63 @@
+# 0022 — A parity table says where LEN stands on each idea of Tau
+
+Status: backlog
+Proposals: [[LEN-0005]], [[LEN-0006]], [[LEN-0012]]
+Related: `doc/models/research/tau.hmd`
+
+The research on Tau ([[tau]]) compares LEN with Ohad Asor's monograph on
+Boolean algebras in prose, and ends in questions. It does not say, idea by
+idea, whether LEN has an equivalent, differs on purpose, or has nothing. This
+issue produces that account.
+
+Tau is a reference for comparison only. LEN does not adopt the language,
+implements none of its methods, and makes no commercial use of it. Parity here
+means knowing where LEN stands. It does not mean matching Tau, and no row of
+the table may propose a Tau context, frontend or backend.
+
+## Expected
+
+A parity table in [[tau]], with one row for each idea below and one standing
+for each row.
+
+| Standing | Meaning |
+| --- | --- |
+| has it | LEN has an equivalent, in a proposal or an example that the row names |
+| differs by design | LEN answers the same need another way, and the row says which and why |
+| absent, wanted | LEN has nothing, and a proposal's open question now asks for it |
+| absent, not wanted | LEN has nothing, and the row says why it stays that way |
+| undecided | not yet settled; none may remain when this issue is done |
+
+The ideas to place, as the card describes them:
+
+| Idea of Tau | Where the card describes it | LEN proposal to compare against |
+| --- | --- | --- |
+| sentences of a logic form a Boolean algebra, ordered by entailment | "The building blocks" | [[LEN-0005]] |
+| a sentence of one logic is a value in another | "NSO: a logic that speaks of its own sentences" | [[LEN-0005]] |
+| a language states claims about its own sentences | the same | [[LEN-0012]] |
+| sentences are identified up to logical equivalence | "Three places where the two designs disagree" | [[LEN-0007]] |
+| a language is built from base logics | "The Tau language" | [[LEN-0005]] |
+| every question the language can ask is decidable | "Why atomless is the easy case" | [[LEN-0006]] |
+| a result is a bare decision, with no proof term and no countermodel | "GSSOTC: a specification is a set of programs" | [[LEN-0006]] |
+| a specification is run as it stands, and no program is written | the same | [[programs-as-proofs]] |
+| one specification refines another, decidably | the same | [[LEN-0005]] |
+| behaviour over time is stated over input and output streams | the same | [[LEN-0006]] |
+| a revision is computed from the old statement and the new | "Pointwise revision" | [[LEN-0012]], [[LEN-0008]] |
+| a running specification replaces itself from its own output | the same | [[LEN-0008]] |
+| truth is two-valued, by complement | "Three places where the two designs disagree" | [[LEN-0005]] |
+| one specification covers many clients and their messages | "The Tau language" | none yet |
+
+## Done when
+
+- [ ] [[tau]] has the parity table, with every idea above as a row and no row
+  `undecided`.
+- [ ] Every `has it` row names the proposal rule or the example that backs it.
+- [ ] Every `differs by design` and `absent, not wanted` row gives its reason
+  in a sentence.
+- [ ] Every `absent, wanted` row is an open question of the proposal it names,
+  added in the same change.
+- [ ] Each question under "Questions the comparison raises for LEN" in [[tau]]
+  is answered there, or moved to a proposal with a reason.
+- [ ] The chapters of the monograph the card read only in part, and the
+  appendix it did not read, are either read and placed in the table or listed
+  in the card as outside the comparison.
+- [ ] No row proposes adopting the Tau language or implementing its methods.

@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-010
+      line: 19
+      column: 5
+      goal: AncestryProved
+      verb: prove

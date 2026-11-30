@@ -1,0 +1,16 @@
+// A formal gives a claim its meaning in a declared context (LEN-0005).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+}
+
+formal Ancestry in Kinship {
+    ancestor(Alice, Carol)
+}

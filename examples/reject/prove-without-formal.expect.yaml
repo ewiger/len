@@ -1,0 +1,9 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-004
+      line: 16
+      column: 5
+      claim: Ancestry
+      context: Genealogy
+      goal: AncestryProved

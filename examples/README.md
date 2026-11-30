@@ -25,9 +25,13 @@ The formal examples, in reading order:
 A snapshot is the JSON document `len check --envelope json` prints, without its
 message text. The harness keeps them under `snapshots/`, and a change to one is
 reviewed as a diff; `LEN_BLESS=1 cargo test --test examples` rewrites them.
-`len check` reads the ontology level in full. Formal-level constructs are
-delimited and not read yet, so a snapshot lists them as `unchecked`, and the
-cards under `hmd/` are not read at all. Nothing here runs a backend.
+`len check` reads the ontology level in full. Of the formal level it reads and
+checks contexts, `define`, `formal`, `assume` and goal blocks; a body written
+in a context's logic is kept as source text, because no frontend exists yet.
+The other formal nouns (`evidence`, `method`, `model`, `policy`, `card`) are
+delimited and not read, and an obligation whose verb is not reserved, such as
+`implement`, is kept and not checked: a snapshot lists both as `unchecked`.
+The cards under `hmd/` are not read at all. Nothing here runs a backend.
 
 The fixtures come from the [design notes](../doc/notes/len-design/07-inquiry-cycles.md).
 Names such as Alice, Bob and CERN are fictional.

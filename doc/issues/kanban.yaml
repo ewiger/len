@@ -17,7 +17,7 @@ board:
     { name: "doing", description: "Issues that are currently being worked on." },
     { name: "done", description: "Issues that have been completed." }
   ]
-  last_id: 21 # to be incremented when adding a new issue card
+  last_id: 23 # to be incremented when adding a new issue card
   items:
     backlog:
       - id: "0005"
@@ -68,7 +68,13 @@ board:
       - id: "0021"
         title: "A Tauto backend checks proofs, and builds and runs the program they are about"
         file: 0021-a-tauto-backend.hmd
+      - id: "0022"
+        title: "A parity table says where LEN stands on each idea of Tau"
+        file: 0022-parity-with-tau-ideas.hmd
     todo:
+      - id: "0023"
+        title: "Modules as in HQL: roots, `mod.len`, what `import` binds, ambiguity, cycles, visibility"
+        file: 0023-modules-as-in-hql.hmd
       - id: "0004"
         title: "Settle the ontology level: constants, facts, claim instances, rules"
         file: 0004-settle-the-ontology-level.hmd

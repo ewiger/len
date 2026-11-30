@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-007
+      line: 26
+      column: 11
+      goal: AncestryReviewed
+      needs: AncestryProved

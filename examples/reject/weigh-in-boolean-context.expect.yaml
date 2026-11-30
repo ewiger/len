@@ -1,0 +1,9 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-005
+      line: 20
+      column: 26
+      context: Genealogy
+      goal: AncestrySettled
+      verb: conclude

@@ -1,6 +1,9 @@
 //! Modules, imports, name resolution, form matching and type checks of the
-//! ontology level (LEN-0003). This crate reads no files: the caller supplies
+//! ontology level (LEN-0003), and the checks of contexts, meanings and goals
+//! of the formal level. This crate reads no files: the caller supplies
 //! imported modules through [`Loader`].
+
+mod formal;
 
 use std::collections::HashMap;
 
@@ -66,7 +69,10 @@ enum Entity {
     Type,
     Const(String),
     Relation(Relation),
-    Claim,
+    /// A claim with its atom, if the body elaborated.
+    Claim(Option<Atom>),
+    Context,
+    Goal,
 }
 
 impl Entity {
@@ -75,7 +81,9 @@ impl Entity {
             Entity::Type => "a type",
             Entity::Const(_) => "a constant",
             Entity::Relation(_) => "a relation",
-            Entity::Claim => "a claim",
+            Entity::Claim(_) => "a claim",
+            Entity::Context => "a context",
+            Entity::Goal => "a goal",
         }
     }
 }
@@ -161,10 +169,10 @@ impl Elaborator {
                 } => {
                     self.claim(name, params, atoms, *private);
                 }
-                Item::Formal { keyword, .. } => self.module.unchecked.push(keyword.clone()),
                 _ => {}
             }
         }
+        self.formal_level(syntax);
     }
 
     fn import(
@@ -431,7 +439,7 @@ impl Elaborator {
             (Some(params), Some(tokens)) => self.atom(tokens, params),
             _ => None,
         };
-        if self.bind(name, Entity::Claim) {
+        if self.bind(name, Entity::Claim(atom.clone())) {
             self.module.claims.push(Claim {
                 name: name.text.clone(),
                 params: params.unwrap_or_default(),
@@ -612,7 +620,7 @@ fn exports_of(module: &Module) -> Vec<(String, Entity)> {
         exports.push((relation.name.clone(), Entity::Relation(relation.clone())));
     }
     for claim in module.claims.iter().filter(|c| !c.private) {
-        exports.push((claim.name.clone(), Entity::Claim));
+        exports.push((claim.name.clone(), Entity::Claim(claim.atom.clone())));
     }
     exports
 }

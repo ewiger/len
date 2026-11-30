@@ -1,0 +1,18 @@
+// A definition with a schematic parameter needs a logic that admits one;
+// first-order logic does not (LEN-0005).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+rel transitive(r: Rel(Person, Person))
+
+context Genealogy {
+    logic: fol
+    use Person, ancestor, transitive
+}
+
+define transitive(r) in Genealogy {
+    forall x, y, z: Person { (r(x, y) and r(y, z)) implies r(x, z) }
+}

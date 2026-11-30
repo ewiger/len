@@ -5,7 +5,112 @@
       "AncestryTransitivity": "transitive(ancestor)"
     },
     "constants": {},
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "fol",
+        "name": "Genealogy",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Person",
+          "parent",
+          "ancestor"
+        ]
+      },
+      {
+        "assume": [],
+        "facts": [],
+        "fields": {},
+        "logic": "horn",
+        "name": "GenealogyFixedPoint",
+        "semantics": "least_fixed_point",
+        "truth": "boolean",
+        "use": [
+          "Person",
+          "parent",
+          "ancestor"
+        ]
+      }
+    ],
+    "definitions": [
+      {
+        "body": {
+          "column": 5,
+          "line": 52,
+          "text": "ancestor(x, y) :- parent(x, y).\n    ancestor(x, z) :- parent(x, y), ancestor(y, z)."
+        },
+        "context": "GenealogyFixedPoint",
+        "parameters": [],
+        "symbol": "ancestor"
+      }
+    ],
     "facts": [],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 29,
+          "text": "forall x, y, z: Person {\n        (ancestor(x, y) and ancestor(y, z))\n        implies ancestor(x, z)\n    }"
+        },
+        "claim": "AncestryTransitivity",
+        "context": "Genealogy"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 57,
+          "text": "ancestor(x, z) :- ancestor(x, y), ancestor(y, z)."
+        },
+        "claim": "AncestryTransitivity",
+        "context": "GenealogyFixedPoint"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "TransitivityInFirstOrderLogic",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Genealogy",
+            "label": null,
+            "target": "AncestryTransitivity",
+            "verb": "prove"
+          }
+        ],
+        "path": "TransitivityInFirstOrderLogic"
+      },
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "TransitivityOfTheClosure",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [
+              {
+                "key": "backend",
+                "value": "lean"
+              }
+            ],
+            "context": "GenealogyFixedPoint",
+            "label": null,
+            "target": "AncestryTransitivity",
+            "verb": "prove"
+          }
+        ],
+        "path": "TransitivityOfTheClosure"
+      }
+    ],
     "relations": [
       {
         "forms": {},
@@ -23,15 +128,7 @@
     "types": [
       "Person"
     ],
-    "unchecked": [
-      "context",
-      "formal",
-      "goal",
-      "context",
-      "define",
-      "formal",
-      "goal"
-    ]
+    "unchecked": []
   },
   "module": "formal.ancestry",
   "path": "formal/ancestry.len",

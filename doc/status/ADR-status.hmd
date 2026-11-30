@@ -50,7 +50,7 @@ cards
 | [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | implemented in part | partially   |
 | [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | partially   |
 | [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | no          |
-| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | drafted             | no          |
+| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | partially   |
 | [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | partially   |
 | [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted             | no          |
 | [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted             | no          |
@@ -61,4 +61,5 @@ cards
 | [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted             | no          |
 | [[LEN-0014]] | The command-line interface                                                                            | implemented in part | partially   |
 | [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | no          |
+| [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | partially   |
 <!-- /hql:output -->

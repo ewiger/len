@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-GOAL-002
+      line: 19
+      column: 11
+      claim: Descent
+      goal: DescentProved

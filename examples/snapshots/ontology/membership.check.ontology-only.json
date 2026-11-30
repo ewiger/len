@@ -9,9 +9,13 @@
       "Bob": "Person",
       "CERN": "Organization"
     },
+    "contexts": [],
+    "definitions": [],
     "facts": [
       "member(Alice, CERN)"
     ],
+    "formals": [],
+    "goals": [],
     "relations": [
       {
         "forms": {

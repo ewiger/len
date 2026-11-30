@@ -1,0 +1,19 @@
+// A goal block holds work that is desired. Declarations and verbs of meaning
+// stay outside it (LEN-0006).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+}
+
+goal AncestryProved {
+    formal Ancestry in Genealogy {
+        ancestor(Alice, Carol)
+    }
+}

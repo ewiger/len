@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/len-syntax", "crates/len-core", "crates/len-elaborator", "crates/len-cli"]
+members = ["crates/len-syntax", "crates/len-core", "crates/len-elaborator", "crates/len-horn", "crates/len-cli"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,0 +1,14 @@
+// A conclusion is drawn in a named context: its outcome is one of that
+// context's truth values (LEN-0012).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+goal AncestrySettled {
+    conclude Ancestry {
+        using J1, J2
+    }
+}

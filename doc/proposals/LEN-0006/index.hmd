@@ -426,3 +426,4 @@ Automated resolution is bounded and authorised.
 - 2026-11-30: a goal may hold other goals and may depend on other goals with
   `needs`; cycles are an error
 - 2026-11-30: implemented in part: the reserved keywords, and the rule that a verb of work is written only inside a `goal` block (`LEN-GOAL-001`); goal blocks are delimited, not read
+- 2026-11-30: goal blocks are read: obligations, held goals and `needs` are parsed and name-checked (`LEN-GOAL-002` to `012`); no obligation is run

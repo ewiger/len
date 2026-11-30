@@ -11,6 +11,58 @@
       "Elaborator": "Crate",
       "Syntax": "Crate"
     },
+    "contexts": [
+      {
+        "assume": [],
+        "facts": [
+          "depends_on(*, *)"
+        ],
+        "fields": {},
+        "logic": "horn",
+        "name": "Workspace",
+        "semantics": "least_fixed_point",
+        "truth": "boolean",
+        "use": [
+          "Crate",
+          "depends_on",
+          "reaches"
+        ]
+      },
+      {
+        "assume": [
+          {
+            "column": 9,
+            "line": 82,
+            "text": "forall a, b: Crate { depends_on(a, b) implies reaches(a, b) }\n        forall a, b, c: Crate {\n            (depends_on(a, b) and reaches(b, c)) implies reaches(a, c)\n        }"
+          }
+        ],
+        "facts": [
+          "depends_on(*, *)"
+        ],
+        "fields": {},
+        "logic": "fol",
+        "name": "OpenWorkspace",
+        "semantics": null,
+        "truth": "boolean",
+        "use": [
+          "Crate",
+          "depends_on",
+          "reaches"
+        ]
+      }
+    ],
+    "definitions": [
+      {
+        "body": {
+          "column": 5,
+          "line": 54,
+          "text": "reaches(a, b) :- depends_on(a, b).\n    reaches(a, c) :- depends_on(a, b), reaches(b, c)."
+        },
+        "context": "Workspace",
+        "parameters": [],
+        "symbol": "reaches"
+      }
+    ],
     "facts": [
       "depends_on(Core, Syntax)",
       "depends_on(Elaborator, Syntax)",
@@ -18,6 +70,73 @@
       "depends_on(Cli, Syntax)",
       "depends_on(Cli, Core)",
       "depends_on(Cli, Elaborator)"
+    ],
+    "formals": [
+      {
+        "body": {
+          "column": 5,
+          "line": 63,
+          "text": ":- reaches(Core, Cli)."
+        },
+        "claim": "CoreIndependentOfCli",
+        "context": "Workspace"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 67,
+          "text": ":- reaches(a, a)."
+        },
+        "claim": "NoDependencyCycle",
+        "context": "Workspace"
+      },
+      {
+        "body": {
+          "column": 5,
+          "line": 90,
+          "text": "not reaches(Core, Cli)"
+        },
+        "claim": "CoreIndependentOfCli",
+        "context": "OpenWorkspace"
+      }
+    ],
+    "goals": [
+      {
+        "constraints": [],
+        "goals": [],
+        "name": "LayeringHolds",
+        "needs": [],
+        "obligations": [
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Workspace",
+            "label": null,
+            "target": "CoreIndependentOfCli",
+            "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "Workspace",
+            "label": null,
+            "target": "NoDependencyCycle",
+            "verb": "prove"
+          },
+          {
+            "checked": true,
+            "clauses": {},
+            "constraints": [],
+            "context": "OpenWorkspace",
+            "label": null,
+            "target": "CoreIndependentOfCli",
+            "verb": "prove"
+          }
+        ],
+        "path": "LayeringHolds"
+      }
     ],
     "relations": [
       {
@@ -40,15 +159,7 @@
     "types": [
       "Crate"
     ],
-    "unchecked": [
-      "context",
-      "define",
-      "formal",
-      "formal",
-      "context",
-      "formal",
-      "goal"
-    ]
+    "unchecked": []
   },
   "module": "formal.crate_layering",
   "path": "formal/crate-layering.len",

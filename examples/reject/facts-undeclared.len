@@ -1,0 +1,14 @@
+// A selection of facts names a relation and constants that are declared
+// (LEN-0005).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+    facts: parent(*, Dave)
+}

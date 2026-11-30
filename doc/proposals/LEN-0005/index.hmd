@@ -1,6 +1,6 @@
 # LEN-0005: Formal contexts and embedded object languages
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-11-29
 **Source**: [formal contexts and representations](../../notes/len-design/03-formal-contexts.md)
 **Depends on**: [[LEN-0003]]
@@ -272,3 +272,4 @@ different types. A context's logic decides what its results are.
 - 2026-11-30: open question added on the meaning of a `formal` body in a `horn` context
 - 2026-11-30: a context declares its truth values with `truth`; `boolean` for
   `fol` and `horn`, `four_valued` for a context that weighs evidence
+- 2026-11-30: implemented in part: `context`, `define`, `formal` and `assume` are parsed and name-checked (`LEN-CONTEXT-001` to `007`, `LEN-FORMAL-001` to `006`); bodies are kept as written and read by no frontend yet

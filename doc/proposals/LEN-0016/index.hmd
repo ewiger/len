@@ -1,0 +1,327 @@
+# LEN-0016: Modules: files and cards under a module root, imports and visibility, as in HQL
+
+**Status**: implemented in part
+**Created**: 2026-11-30
+**Source**: design discussion of 2026-11-30: modules are the last strongly
+missing part of the language, and are adopted from HQL nearly one to one. The
+HQL sources are its book chapter "Modules" and its proposal on the import
+mechanism (HQL-0060).
+**Depends on**: [[LEN-0003]], [[LEN-0004]]
+
+## Abstract
+
+A LEN module is a file of declarations with a name. A `.len` file under a
+**module root** is a module, named by its path under the root; `mod.len` in a
+folder is the module named by the folder. The `len#eval` cells of a card are
+one module, named by the card's path in the vault. No module states its own
+name: LEN has no `module` line. `import m` binds the module's name and
+`from m import a` binds the names it lists, with `as`, `*` and `except`, as in
+HQL. Every declaration is public unless marked `private`. A name resolves
+through the module's own declarations first and its own imports second; two
+imports of one name are ambiguous where the name is used. Imports form no
+cycle. This record replaces the module rules of [[LEN-0003]] and extends those
+of [[LEN-0004]].
+
+## Motivation
+
+[[LEN-0003]] gives modules seven lines and says "as in HQL". That left out
+everything a second file needs: where a module is looked for, what `mod.len`
+is, what `import m` binds, what happens when two imports collide, what
+`private` may mark, and whether an import cycle is an error. The checker
+answers each of these today in whatever way was shortest to write.
+
+A vault that holds HQL and LEN side by side should have one way to import.
+A person who knows that `lib/club/reading.hql` is `club.reading` should not
+have to learn a second rule for `.len` files.
+
+## Goals
+
+- One rule for the name of a module, for `.len` files and for cards.
+- The import statements of HQL, with the same meaning.
+- Name resolution that does not depend on the order of anything.
+- A module's public declarations are its contract; the rest can change freely.
+
+## Non-goals
+
+- Packages, extensions and installing code. LEN has no native code to ship.
+- Receiver modules and type selectors (`module m for T`, `String.*`). LEN has
+  no functions and no receivers.
+- A prelude. LEN has no standard library to import.
+- Doc strings.
+
+## Specification
+
+Where a rule is HQL's, it says so. The differences are collected under
+[what LEN does not take from HQL](#what-len-does-not-take-from-hql).
+
+### A module is a file under a module root
+
+A module is one source of declarations and one scope.
+
+- A `.len` file under a **module root** MUST be a module. Its name is its path
+  under the root, without the extension and with `/` read as `.`:
+  `ontology/genealogy.len` is `ontology.genealogy`. This is HQL's rule.
+- A file named `mod.len` MUST be the module named by its folder:
+  `ontology/mod.len` is `ontology`. This is HQL's `mod.hql`.
+- `ontology.len` and `ontology/mod.len` under one root are an error, reported
+  at both, because they are one name.
+- A module found under two roots MUST be an error. This is HQL's rule, and it
+  keeps the order of the roots from deciding anything.
+- `-` in a path segment MUST be read as `_`, as [[LEN-0004]] already says for
+  cards. A segment that is still not an identifier is an error at the file.
+- Module names form a tree, and the tree is not a dependency: `ontology` and
+  `ontology.genealogy` see nothing of each other unless one imports the other.
+
+### Module roots
+
+The roots say where a module is looked for.
+
+- The project root, the directory that holds `.len/`, MUST be a module root.
+- A vault MUST be a module root, so that a card has a module name
+  ([[LEN-0004]]).
+- `.len/config.toml` MAY name more roots, relative to the project root:
+
+  ```toml
+  [modules]
+  roots = ["lib"]
+  ```
+
+- `--modules <dir>` on the command line MAY add a root for one run.
+- Roots that apply outside any project come from `~/.len/modules/`, from
+  `[modules] roots` in `~/.len/config.toml`, and from `$LEN_PATH`. These are
+  HQL's three, with `len` for `hql`.
+- `len context` MUST list the roots in force ([[LEN-0014]]).
+- A file outside every root is a module named by its file name alone. It can
+  import, and nothing can import it. This lets `len check one-file.len` work
+  with no project.
+
+### No module states its name
+
+A LEN source has no `module` line.
+
+- A module's name MUST come from its path and from nothing else.
+- `module` MUST be a reserved word, so that a later decision to add the line
+  breaks no program.
+
+HQL requires `module a.b` as the first line of every module file and checks it
+against the path, to catch a file that was moved or copied. LEN leaves the
+line out: a card cannot sensibly open with one, and one rule for files and
+cards is worth more than the check. A moved file is still caught, at the first
+import that no longer finds it.
+
+### A card is a module
+
+The LEN source in a card is that card's module.
+
+- The `len#eval` cells of one card MUST form one module ([[LEN-0004]]). The
+  module is named by the card's path under the vault root.
+- A card's module is imported, and imports, exactly as a `.len` module is. An
+  importer cannot tell which of the two it imported.
+- A card with no `len#eval` cell is an empty module, and importing it is not
+  an error.
+- A `.len` file and a card with one module name are an error, reported at
+  both ([[LEN-0004]]).
+- HyperMarkdown's frontmatter `import` binds card names for links. It MUST NOT
+  bind LEN names ([[LEN-0004]]).
+
+### `import` binds the module's name
+
+`import` makes a module visible in the module that writes it. This is HQL's
+statement.
+
+```len
+import ontology.genealogy
+import ontology.membership as m
+
+fact genealogy.parent(Alice, Bob)
+claim BobIsMember { m.member(Bob, CERN) }
+```
+
+- `import a.b` MUST bind the last segment, `b`, as the module's name. Every
+  public declaration of the module is then written `b.name`.
+- `import a.b as c` MUST bind `c` and not `b`.
+- `import` MUST NOT bind the declarations' own names. A bare `parent` after
+  `import ontology.genealogy` is an error, and the diagnostic names both
+  spellings: `genealogy.parent`, or `from ontology.genealogy import parent`.
+- Two imports MUST NOT bind one module name to two modules. The error is at
+  the second import and says to use `as`.
+- `import` MUST make every public form of the module's relations usable, since
+  a form has no qualified spelling: after `import ontology.membership`,
+  `Bob belongs_to CERN` parses. A form is to LEN what a receiver is to HQL,
+  and HQL's `import` reaches every receiver of the module.
+
+### `from` binds the names it lists
+
+`from` binds declarations under their own names. This is HQL's statement.
+
+```len
+from ontology.membership import member, Organization
+from ontology.genealogy import parent as parent_of
+from ontology.places import * except (Atlantis, Lemuria)
+```
+
+- `from m import a, b` MUST bind `a` and `b` and nothing else. It MUST NOT
+  bind the module's name; a module that wants both writes both statements.
+- `from m import a as b` MUST bind `b` and not `a`. The declaration keeps its
+  identity: `b` is the same relation under another name.
+- `from m import *` MUST bind every public declaration of `m`. `except` leaves
+  names out, one or several in parentheses.
+- A name that `m` does not declare, or declares `private`, MUST be an error at
+  the name in the import.
+- Importing a relation MUST bring its public forms with it ([[LEN-0003]]).
+  Importing it `as` another name does not rename its forms.
+- A name of any kind may be imported: a type, a constant, a relation, a claim,
+  and a formal-level declaration such as a context, a method or a goal.
+
+### Imports come first, and are per module
+
+- Imports MUST come before every declaration of the module. In a card, they
+  come before every declaration of the cell they are in, and bind for the
+  whole card. This is HQL's rule, relaxed for cells because a card's cells are
+  not in a meaningful order ([[LEN-0004]]).
+- A module's imports are its own. A module that imports `m` does not see what
+  `m` imports. This is HQL's rule.
+
+### How a name resolves
+
+A name in a module resolves the same way wherever it is written. These are
+HQL's rules.
+
+```mermaid#show
+flowchart TD
+    N[a name in a module] --> O{declared by<br/>this module?}
+    O -->|yes| U[the module's own declaration]
+    O -->|no| I{how many imports<br/>bind it?}
+    I -->|one| D[the imported declaration]
+    I -->|none| C{a card of<br/>that name?}
+    C -->|yes, in a card| K[the card as a constant]
+    C -->|no| E1[error: not declared]
+    I -->|two or more| E2[error: ambiguous]
+```
+
+- A declaration the module writes itself MUST win over an imported one of the
+  same name. The imported one stays reachable through its module's name. So
+  adding a declaration to a module never changes what an importer's existing
+  names mean.
+- A name bound by two imports to two different declarations is **ambiguous**.
+  The error MUST be reported where the name is used, not at the imports, and
+  MUST name both declarations. Binding one declaration twice is not an error.
+- The order of imports and of declarations MUST NOT decide anything.
+- A module is a closure: its names resolve through its own declarations and
+  its own imports. It never sees the module that imports it.
+- In a card, a name bound by no declaration and no import is looked up as a
+  card name, as [[LEN-0004]] says. That step comes last.
+
+### Imports form no cycle
+
+- Imports MUST NOT form a cycle. The import that closes one is an error, and
+  the diagnostic names every module in the cycle. This is HQL's rule.
+- A child MAY import its parent. A parent that imports its child gets a
+  warning, as in HQL.
+
+### Visibility
+
+A module's **contract** is its public declarations. These are HQL's rules.
+
+- A declaration MUST be public unless it is marked `private`.
+- `private` MAY mark every named declaration: `type`, `const`, `rel`, `form`,
+  `claim`, and the formal-level nouns. A private declaration is reached by no
+  importer, qualified or not.
+- A public declaration MUST NOT mention a private type in its signature: an
+  importer would hold something it cannot name. A public relation over a
+  private type, and a public constant of one, are errors.
+- A public claim MUST NOT have a private relation as its atom, for the same
+  reason.
+- `private` on an `import` MUST be an error. An import is already private to
+  its module.
+- `internal` MUST be a reserved word, as it is in HQL, for visibility across
+  one package.
+
+### What LEN does not take from HQL
+
+| HQL | LEN | Why |
+| --- | --- | --- |
+| `module a.b` opens every module file | no `module` line; the word is reserved | a card cannot open with one |
+| a program is a unit that nothing imports, and `private` is refused in it | every source is a module; a card may be imported and may hold `private` | LEN has no programs |
+| `module m for T`, type selectors, patterns | none | LEN has no receivers |
+| receivers reached by `import` | forms reached by `import` | the same idea, for notation |
+| the prelude, `[modules] import` | none | nothing to import by default |
+| packages, extensions, libraries | none | no native code |
+| `.hql/`, `~/.hql/`, `$HQL_PATH` | `.len/`, `~/.len/`, `$LEN_PATH` | |
+
+## Alternatives considered
+
+- **Keep the `module` line.** One to one with HQL, and it catches a moved
+  file. Rejected: it gives files and cards two rules, and the path already
+  says the name.
+- **`import m` binds the full path, `ontology.genealogy.parent`.**
+  [[LEN-0003]] as drafted can be read this way. Rejected: HQL binds the last
+  segment, and atoms written with full paths are unreadable.
+- **A conflict between two imports is an error at the import.** Simpler to
+  implement. Rejected: `from a import *` and `from b import *` would then fail
+  on a name the module never uses.
+- **One module per vault folder.** Rejected in [[LEN-0004]]: a folder's cards
+  would share names nobody chose to share.
+- **Transitive imports** (re-export). Rejected: a module's contract would then
+  depend on what it happens to import.
+
+## Reference Implementation
+
+Imports exist today: `import m`, `from m import a, b` and `as` are parsed, a
+missing module, a missing name and a private name are reported
+(LEN-IMPORT-001, LEN-IMPORT-002, LEN-IMPORT-003), and a module exports only
+what it declares. The rest is to build.
+
+- `len-syntax`: `*`, `except (…)`; `module` and `internal` reserved; an import
+  after a declaration is an error; `private` before `import` and before `fact`
+  is reported, where today it is dropped without a word.
+- `len-elaborator`: `import a.b` binds `b`; own names win; ambiguity at the
+  use; forms reached through `import`; the two signature rules of visibility;
+  cycle detection across the loader.
+- `len-cli`: module roots from the project, the configuration, `--modules` and
+  `$LEN_PATH`, replacing the search of ancestor folders; `mod.len`; a module
+  under two roots; `len context` lists the roots.
+- Cards as modules wait for the card reader ([[LEN-0004]], issue 0005).
+
+## Test Plan
+
+Accepted, under `examples/modules/`: a root with `mod.len` and a child module;
+`import`, `import … as`, `from … import`, `from … import * except`; a form
+used through `import`; a module's own name winning over an imported one; a
+child importing its parent.
+
+Rejected, each with one diagnostic, under `examples/reject/`:
+
+| Example | Rule |
+| --- | --- |
+| a bare name after `import m` | the name is declared in `m`, imported qualified |
+| two imports under one module name | use `as` |
+| a name two `from` imports bind, used | ambiguous, naming both |
+| `from m import` of a private name | `m` declares no public such name |
+| an import cycle of two modules | the cycle, naming both |
+| `a.len` beside `a/mod.len` | one name, two files |
+| a module under two roots | two roots |
+| a public relation over a private type | a private type in a public signature |
+| an import after a declaration | imports come first |
+| `private import m` | an import is already private |
+
+## Open Questions
+
+- Is `people/index.hmd`, the folder note of a folder of cards, the module
+  `people`, as `mod.len` is? The folder note is HyperMarkdown's own `mod`.
+- Facts have no names. Which facts of an imported module does a context's
+  `facts:` selection reach: those whose relation was imported, or none until
+  the module is named in the selection? May a fact be `private`?
+- May `private` mark a `define` or a `formal`, which name a claim and a
+  context but have no name of their own?
+- Does a nested goal have a module-qualified name an importer can write
+  (`m.Outer.Inner`), or is only the outer goal importable?
+- Should `len check` warn about an import that binds nothing the module uses?
+  That is a lint ([[LEN-0015]]).
+- Is the missing `module` line right, or should a `.len` file be allowed to
+  carry one as an optional check?
+
+## Changelog
+
+- 2026-11-30: drafted. Replaces "Modules, imports and visibility" in
+  [[LEN-0003]].

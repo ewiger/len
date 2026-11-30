@@ -1,0 +1,16 @@
+// A definition gives meaning to a declared symbol (LEN-0005).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+}
+
+define descendant in Genealogy {
+    forall x, y: Person { descendant(x, y) iff ancestor(y, x) }
+}

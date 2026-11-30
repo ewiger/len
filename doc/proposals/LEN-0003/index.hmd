@@ -242,18 +242,15 @@ claim MembershipOf(p: Person, o: Organization) {
 
 ### Modules, imports and visibility
 
-L0 modules follow the module model of HQL, so that one vault has one way to
-import.
+[[LEN-0016]] holds the rules: what a module is, where it is looked for, what
+`import` and `from` bind, how a name resolves and what `private` marks. They
+follow the module model of HQL, so that one vault has one way to import.
 
-- A `.len` file is a module. Its path is its position under the module root:
-  `ontology/genealogy.len` is `ontology.genealogy`.
-- `import m`, `from m import a, b`, `as` and `except` bind names as in HQL's
-  import mechanism (HQL-0060): `import m` binds the qualified names `m.a`,
-  and `from m import a` binds the bare name `a`.
+Two rules belong to this level and stay here:
+
 - Importing a relation MUST bring its public forms with it, so that
   `from m import member` makes `Bob belongs_to CERN` parse.
-- Declarations are public by default; `private` restricts one to its module.
-- A card's `len#eval` cells form one module ([[LEN-0004]]).
+- A declaration's identity is its module path and its name.
 
 ### Rules
 
@@ -332,3 +329,4 @@ none of the three is selected by default.
 - 2026-11-29: `individual` renamed to `const`, and the term to constant
 - 2026-11-29: open question added on the query of [[LEN-0004]]
 - 2026-11-30: implemented in part: `len check` for the seven ontology-level declarations
+- 2026-11-30: the module rules moved to [[LEN-0016]]

@@ -1,0 +1,13 @@
+// A context selects facts only of the relations it uses (LEN-0005).
+
+type Person
+const Alice, Carol: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+claim Ancestry { ancestor(Alice, Carol) }
+
+context Genealogy {
+    logic: fol
+    use Person, ancestor
+    facts: parent(*, *)
+}
