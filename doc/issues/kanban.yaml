@@ -17,7 +17,7 @@ board:
     { name: "doing", description: "Issues that are currently being worked on." },
     { name: "done", description: "Issues that have been completed." }
   ]
-  last_id: 23 # to be incremented when adding a new issue card
+  last_id: 24 # to be incremented when adding a new issue card
   items:
     backlog:
       - id: "0005"
@@ -71,6 +71,9 @@ board:
       - id: "0022"
         title: "A parity table says where LEN stands on each idea of Tau"
         file: 0022-parity-with-tau-ideas.hmd
+      - id: "0024"
+        title: "A Haskell backend builds a program and runs its tests as evidence"
+        file: 0024-a-haskell-backend.hmd
     todo:
       - id: "0023"
         title: "Modules as in HQL: roots, `mod.len`, what `import` binds, ambiguity, cycles, visibility"

@@ -1,0 +1,295 @@
+# `interpret` versus `define`
+
+Status: analysis written on 2026-11-30, from the design discussion on code
+contexts. The recommendation is not confirmed, and nothing here is
+implemented. It feeds the proposal that the issue on programs as results asks
+for ([[0016-propose-programs-as-results]]).
+
+Reopened on the same day by [[interpret-a-signature]], which gives a second
+reason for `interpret` to return: without a head LEN reads, LEN cannot say
+which function stands for which relation. The recommendation below is kept as
+written until the proposal decides between the two cards.
+
+A code context has to say which type of its programming language stands for a
+LEN type. The discussion proposed a new word for this, `interpret`, with one
+condition: if `define` can already say it, `define` stays and `interpret` is
+dropped. This card works that condition out.
+
+## The result in short
+
+- `define` is expressive enough today. The sorting example was rewritten with
+  `define` alone, and the result builds and passes as Rust.
+- The reason is one existing rule: LEN does not read a body written in a
+  programming language. Whatever the keyword, LEN sees a symbol, a context and
+  text it hands to the toolchain. A second keyword over the same three things
+  says nothing the first does not.
+- `interpret` earns its place only when LEN itself has to write code that
+  mentions an interpreted symbol. Then LEN needs facts it can read without
+  reading the body, and `define` has nowhere to put them.
+- Recommendation: keep `define`, add three rules for code contexts, and do not
+  add `interpret`. Revisit when the Rust backend has to turn the rows of an
+  evidence source into tests ([[0018-a-rust-backend]]).
+
+## What was decided before this card
+
+These come from the discussion of 2026-11-30 and are the ground the analysis
+stands on.
+
+| Decision | Consequence here |
+| --- | --- |
+| In a general-purpose language, a test states what is to be checked | a `formal` in a code context is a test or a signature |
+| A code context is `four_valued`: a passing test is evidence for, a failing test is evidence against | nothing in a code context is proved; a `define` there is never a premise of a proof |
+| `witnessed` is kept for languages where the type is the statement and every function terminates | Rust and Haskell are general-purpose, so `witnessed` does not apply to them |
+| `interpret`, if it exists, applies only in code contexts | `define` keeps its meaning in logic contexts and type contexts whatever is decided |
+| `implement` asks for a program; the program is an artifact and the tests are the evidence about it | the declarations of a `define` and the program end up in one build |
+
+## What `define` does today
+
+[[LEN-0005]] specifies `define s in K { … }` as giving the symbol `s` its
+meaning in the context `K`. The checker enforces four things, and none of them
+depends on what the body says:
+
+- `K` is a context;
+- `s` is a type, a constant or a relation;
+- `K` lists `s` under `use`;
+- a schematic parameter is admitted by the logic of `K`.
+
+The body is kept as written. In a logic context a frontend will read it. In a
+code context nothing in LEN reads it: the research card on programs as proofs
+says the frontend for a code context only delimits bodies and hands them to
+the toolchain ([[programs-as-proofs]]).
+
+The examples already use `define` in a code context, in two shapes:
+
+```len
+// An expression: the value of a constant.
+define Shuffled in Impl { [3, 1, 2] }
+
+// Declarations: four types of the program.
+define State in Impl {
+    pub struct Placed;
+    pub struct Paid;
+    pub struct Shipped;
+    pub struct Order<State> { id: u64, state: State }
+}
+```
+
+## What `interpret` was meant to add
+
+As sketched in the discussion, and not confirmed in its syntax:
+
+```len
+interpret Seq in Impl {
+    pub type Seq = Vec<i32>;
+}
+```
+
+The block holds the declaration of the type in the context's language. Two
+uses were named: to **adopt** a type the language already has, and to
+**declare** a new one. The same LEN type then has one interpretation in each
+context, which is the answer to how `Seq` as `List Int` and `Seq` as
+`Vec<i32>` are known to be the same thing: they interpret one ontology type.
+
+## Where a code context differs from a logic context
+
+The word `interpret` is not arbitrary. In a logic context a `define` extends a
+theory, and a claim is derived from it. In a code context the declarations
+build one structure: a set of values for each type, a value for each constant,
+a function for each relation. A test then evaluates a statement in that
+structure. Logicians call the second thing an interpretation.
+
+The difference is real, and it shows in six places.
+
+| | Logic context | Code context |
+| --- | --- | --- |
+| The name | the LEN name is the name in the body | the language has its own names and naming rules |
+| The kind | a type stays a sort, a constant stays a term | a constant may become a type, a relation a function |
+| A symbol with no `define` | allowed: it is left uninterpreted | cannot appear in a body: the build fails |
+| What the body is for | premises a proof may use | part of the program that is built and run |
+| How it can be wrong | inconsistent or not well defined | unfaithful: `Vec<i32>` holds only some sequences |
+| Values | never leave the logic | arrive from data and are reported back |
+
+None of these, by itself, needs a new keyword. Each is a rule that depends on
+the kind of the context, and LEN-0005 already lets rules depend on the
+context's language.
+
+## The experiment: the sorting example with `define` only
+
+The code context of `examples/formal/sorting-program.len`, rewritten on the
+decisions above. Every body is a sequence of Rust declarations.
+
+```len
+context Impl {
+    code: rust
+    truth: four_valued
+    toolchain: "1.98"
+    crates: std
+    use Seq, sorted, permutation, sorts, Shuffled, Ordered
+}
+
+define Seq in Impl {
+    pub type Seq = Vec<i32>;
+}
+
+define Shuffled in Impl { pub const Shuffled: [i32; 3] = [3, 1, 2]; }
+define Ordered in Impl { pub const Ordered: [i32; 3] = [1, 2, 3]; }
+
+define sorted in Impl {
+    pub fn sorted(s: &[i32]) -> bool { s.windows(2).all(|w| w[0] <= w[1]) }
+}
+
+define permutation in Impl {
+    pub fn permutation(a: &[i32], b: &[i32]) -> bool {
+        let (mut a, mut b) = (a.to_vec(), b.to_vec());
+        a.sort(); b.sort(); a == b
+    }
+}
+
+define sorts in Impl {
+    pub fn sorts(input: &[i32], output: &[i32]) -> bool {
+        sorted(output) && permutation(input, output)
+    }
+}
+
+formal OneCaseSorts in Impl {
+    assert!(sorts(&Shuffled, &sort(&Shuffled)));
+}
+```
+
+The six bodies, the `sort` function of `examples/fixtures/sort.rs` and the
+assertion wrapped as a test were put in one file by hand and built with
+`rustc --test` on 2026-11-30. The build succeeded and the test passed. No
+adapter did this; the file was assembled by hand in the order shown.
+
+### What the experiment showed
+
+- **`define` carried everything.** Adopting a type (`Seq` as an alias of
+  `Vec<i32>`) and declaring one are both declarations, so they are one case.
+  "Adopt" and "declare" need no separate words.
+- **The body must be declarations, not an expression.** `{ [3, 1, 2] }`, as
+  the example has it today, cannot be placed in a Rust file without LEN
+  knowing the type and wrapping it. One shape has to be chosen, and
+  declarations are the shape that needs no knowledge in LEN.
+- **Names clash with the language's conventions.** The compiler warned twice
+  that a constant named `Shuffled` should be `SHUFFLED`. LEN constants are
+  capitalised; Rust constants are upper case and Rust functions are lower
+  case. A language that enforces its convention would reject the build.
+- **The signature never mentions the LEN type.** The program takes `&[i32]`
+  and the alias `Seq` is `Vec<i32>`. `Seq` is tied to the program only where
+  the author chooses to write `Seq`.
+- **A relation becomes a test oracle.** `sorts` as a function is what lets a
+  test state the claim in the ontology's own words. The function is trusted
+  code: if it is wrong, the tests check the wrong thing.
+
+### The second example
+
+`examples/formal/order-states.len` uses one `define` of `State` to declare
+four Rust types. The LEN constants `Placed`, `Paid` and `Shipped` become
+types, and `State` becomes a type parameter. `define` accepts this, and for
+the same reason as above: the body is not read. What is lost is visible only
+to a reader: the block is named after `State` and also gives meaning to three
+constants that no line of LEN connects to it.
+
+## What `define` cannot say
+
+With a body LEN does not read, three facts stay inside the body:
+
+1. the name the symbol has in the language;
+2. the kind of thing it became: a type, a value, a function;
+3. how a value read from data becomes a value of the type, and how a computed
+   value is written back.
+
+As long as an author writes every line of code, LEN needs none of them. A
+result is tied to a `formal` by the formal's name, and the test body is the
+author's.
+
+LEN needs them at the moment it writes code itself. Two cases are in sight:
+
+- **One test for each row of an evidence source.** `sort-cases.csv` holds an
+  input and an output on each row. To check `sorts(input, output)` for each,
+  something has to turn the text `3 1 2` into a `Vec<i32>` and call the
+  function that stands for `sorts`. That needs facts 1 and 3.
+- **Recording what a run computed as instances of a claim.** To write
+  `sorts(X, Y)` into a record for values the program produced, LEN has to
+  render them as LEN values. That needs fact 3.
+
+Both are in the issue for the Rust backend, and neither is designed.
+
+## The test that brings `interpret` back
+
+`interpret` returns if both of these become true:
+
+- LEN generates code that mentions an interpreted symbol; and
+- the facts it needs are better stated in a head LEN reads than by a
+  convention the body must follow.
+
+It would then look less like the sketch above and more like a declaration
+with fields, because an opaque block under a new keyword still tells LEN
+nothing:
+
+```len
+// Not proposed. Shown to make the difference concrete.
+interpret Seq in Impl {
+    as: "Vec<i32>"
+    read: "parse_seq"
+    write: "format_seq"
+}
+```
+
+The alternative that keeps one keyword is a convention: the body declares an
+item with the symbol's name, and a type that crosses to data implements a
+trait the adapter names. That is how the experiment was written.
+
+## Rules proposed
+
+For the proposal on code contexts. They replace nothing in [[LEN-0005]].
+
+- In a code context, the body of a `define` MUST be a sequence of declarations
+  of the context's language. The backend MUST place it in the program exactly
+  as written ([[0017-bodies-reach-a-backend-as-written]]).
+- The body MUST declare an item with the symbol's name. LEN does not check
+  this. The build does, and the mistake surfaces in `len apply`, as every
+  mistake in a body of a programming language does.
+- A `define` of a relation in a code context is a function that decides the
+  relation. It is trusted by every test that calls it, and MUST be listed
+  among what the context's results rest on.
+- That two contexts give one symbol the same meaning is a claim of its own and
+  MUST NOT be assumed. This extends the rule LEN-0005 has for two `formal`
+  declarations of one claim. `Seq` as `List Int` and `Seq` as `Vec<i32>` are
+  the same type because both interpret `Seq`; that they agree is something to
+  be shown, or argued from evidence.
+- `interpret` is not a keyword.
+
+## What the proposals do not yet say
+
+- [[LEN-0005]] says a body is parsed by the frontend of the context's logic.
+  It has no code contexts, and so no rule that a body there is declarations
+  placed as written.
+- [[LEN-0005]] asks whether `define` is a completed declaration or an
+  obligation a run must check. In a code context the answer is forced: the
+  build checks it, during `len apply`.
+- [[LEN-0005]] allows one `formal` of a claim in each context and says nothing
+  on how many `define`s a symbol may have in one. The checker follows it.
+- [[programs-as-proofs]] gives code contexts the truth values `witnessed`. The
+  decision above makes them `four_valued`, and both examples still say
+  `witnessed`.
+- No proposal says in what order the bodies of a context are placed in a
+  program. Rust does not care. A language that runs its declarations in order
+  does.
+
+## Open questions
+
+- May one `define` name several symbols (`define State, Placed, Paid, Shipped
+  in Impl { … }`), so that the order-states block says what it interprets?
+- Is a clash with the language's naming convention the author's to silence, or
+  does a code context get a rule for names?
+- Should `len lint` warn when a code context uses a symbol and has no `define`
+  for it? LEN cannot tell whether a body mentions the symbol.
+- How does a row of an evidence source reach a test: through code LEN
+  generates, or through a file the author's test reads? The answer decides
+  whether `interpret` comes back.
+- Is the claim that two contexts agree on a symbol written with an existing
+  construct, or does it wait for translations between contexts?
+- The order-states claim was established by a build alone. In a `four_valued`
+  context, is that build evidence for the claim, and is a test that a wrong
+  program does not build the evidence it needs?

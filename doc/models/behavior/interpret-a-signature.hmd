@@ -1,0 +1,268 @@
+# `interpret`: a LEN signature read in a context's language
+
+Status: analysis written on 2026-11-30, from the design discussion that
+followed the example
+[`relation-as-function.len`](../../../examples/formal/relation-as-function.len).
+The syntax is a candidate, the recommendation is not confirmed, and nothing
+here is implemented: `len check` answers
+``error[LEN-SYNTAX-001]: `interpret` does not start a declaration``. It feeds
+the proposal that the issue on programs as results asks for
+([[0016-propose-programs-as-results]]), and it reopens the conclusion of
+[[interpret-versus-define]].
+
+## The result in short
+
+- LEN moves verdicts between systems and moves no structure. A result comes
+  back attached to a claim by name. The signature of a type or a relation
+  stops at the boundary of a context, and every context restates it by hand
+  in a body LEN does not read.
+- `interpret` gives a symbol its **image** in a context's language: a type
+  for a type, a value for a constant, and for a relation a predicate or a
+  function. Its head is written in LEN and LEN reads it.
+- The image may say less than the symbol. A relation read as a function keeps
+  one result where the relation may have several or none. That is a
+  projection, it is allowed, and what it drops is stated.
+- Because LEN reads the head, it can write the signature in the context's
+  language itself, and it can state what the old `implements` stated: this
+  function realises this relation.
+- Recommendation: add `interpret` as a declaration with fields. `define`
+  keeps the bodies. The earlier card rejected `interpret` as an opaque block
+  under a second keyword, and that rejection stands.
+
+## What crosses a context boundary today
+
+| | Crosses | How |
+| --- | --- | --- |
+| a result | yes | a build, a run or a proof is recorded against a claim, and `conclude` weighs it |
+| a truth value | yes | each context declares its set, and a context that weighs evidence reads the others |
+| the signature of a type | no | `define Nat in Impl { pub type Nat = u32; }` is text for the toolchain |
+| the signature of a relation | no | the `formal` holding `pub fn quotient(…) -> Nat;` is written by the author |
+| which arguments are given and which is the result | no | stated nowhere; the example invents `realised` over `Rel(Nat, Nat, Nat)` to say it |
+| which function stands for which relation | no | the function's name appears only in a body |
+
+The archived LEN had the last two rows in one head,
+`fn divide(a: Nat, b: Nat) -> result: Nat` with `implements Divide(a, b,
+result)`. It could, because it had one type system and no target language:
+the body was `quasi`. The current LEN has real targets and lost the head.
+
+## The idea
+
+LEN owns the signature. A context is a language. `interpret` is the map from
+the first to the second, one symbol at a time.
+
+```mermaid#show
+flowchart LR
+    S[LEN signature<br/>type Nat<br/>rel divide a b result] -->|interpret in Types| T[type theory<br/>Nat<br/>a b -> result with a proof]
+    S -->|interpret in Impl| R[Rust<br/>u32<br/>fn quotient a b -> u32]
+    S -->|interpret in Impl| D[Rust<br/>fn divides a b result -> bool]
+    T -.->|drop the proof| R
+```
+
+Logicians call such a map a signature morphism, and the structure it leads to
+an interpretation. The word is the right one, and for the reason the earlier
+card gave: a code context builds one structure, and a test evaluates a
+statement in it.
+
+## The candidate syntax
+
+```len
+type Nat
+rel divide(a: Nat, b: Nat, result: Nat)
+
+context Impl {
+    code: rust
+    truth: four_valued
+    toolchain: "1.98"
+    crates: std
+    use Nat, divide
+}
+
+// A type the language already has.
+interpret Nat in Impl {
+    as: type
+    name: "u32"
+}
+
+// The relation, read as a function: two arguments given, one computed.
+interpret divide in Impl {
+    as: function
+    name: quotient
+    given: a, b
+    gives: result
+}
+
+// The same relation, read as a predicate: every argument given.
+interpret divide in Impl {
+    as: predicate
+    name: divides
+}
+```
+
+From these heads, and reading no Rust, LEN writes:
+
+```rust
+pub fn quotient(a: u32, b: u32) -> u32;
+pub fn divides(a: u32, b: u32, result: u32) -> bool;
+```
+
+These two lines were derived by hand for this card. No adapter wrote them.
+
+The fields:
+
+| Field | Says | Read by |
+| --- | --- | --- |
+| `as` | the kind of the image: `type`, `value`, `predicate`, `function` | LEN |
+| `name` | the name in the context's language | LEN, which passes it on |
+| `given` | the arguments the function takes, by their names in the `rel` | LEN, which checks them against the `rel` |
+| `gives` | the argument the function computes | LEN, the same |
+
+The names `given` and `gives` are not settled. They are chosen to avoid
+`input` and `output`, which a `method` already uses.
+
+## What a relation may become
+
+A relation has no direction. Each reading picks one, and each drops something.
+
+| Reading | Image | Keeps | Drops |
+| --- | --- | --- | --- |
+| predicate | all arguments in, a truth value out | the whole relation, where the function returns | nothing but termination |
+| function | some arguments in, one out | one result for each input | that there may be several results, or none |
+| partial function | the same, with an optional result | one result, or the fact that there is none | that there may be several |
+| enumeration | some arguments in, a collection out | every result, when there are finitely many | order, and infinite sets of results |
+| type family, in a type context | a type for each tuple of arguments | the whole relation, with its proofs | nothing |
+
+One relation may have several readings in one context. `divide` above has
+two: `divides` decides it, and `quotient` computes with it. This removes a
+clash the example ran into, where the function that decides a relation and
+the function that computes its result both wanted the relation's name.
+
+Only `predicate` and `function` are proposed for a first version.
+
+## What a type and a constant become
+
+- A type becomes a type of the language. `name` adopts one the language has.
+  A type the program declares is still declared in a `define`, and
+  `interpret` names it.
+- The image of a type is usually narrower. `u32` holds some natural numbers,
+  and `Vec<i32>` some sequences. This is the same kind of loss as a relation
+  read as a function, and it is treated the same way.
+- A constant becomes a value of the image of its type. `name` also settles
+  the clash of naming conventions: `Six` in LEN can be `SIX` in Rust without
+  a lint being silenced.
+
+## What an interpretation lets LEN state
+
+With the head read, the claims that tie the image to the symbol can be
+written by LEN. Today they cannot even be named.
+
+For `divide` read as the function `quotient`, given `a, b`, giving `result`:
+
+| Claim | Sentence | In the archived LEN |
+| --- | --- | --- |
+| the function realises the relation | for every `a, b`: `divide(a, b, quotient(a, b))` | `implements Divide(a, b, result)` |
+| the function returns | for every `a, b`, `quotient(a, b)` has a value | assumed |
+| the function is the whole relation | for every `a, b, r`: `divide(a, b, r)` implies `r = quotient(a, b)` | not stated |
+
+For `divide` read as the predicate `divides`: for every `a, b, r`,
+`divides(a, b, r)` holds exactly when `divide(a, b, r)` does.
+
+- The first claim of each reading is the one that matters, and it is a claim
+  like any other. In a code context it is tested, and a passing test is
+  evidence for it. In a type context the image can carry it, as
+  `(a b : Nat) -> { r : Nat // divide a b r }` does, and then checking the
+  term proves it.
+- The third claim is what a projection gives up. An interpretation that does
+  not assert it is a projection, and nothing is wrong with it.
+- These claims replace the helper relation `realised` of the example, and
+  `total` of [`sorting-program.len`](../../../examples/formal/sorting-program.len).
+  A law of the relation itself, such as the old `ensures`, stays a claim the
+  author writes.
+
+## `interpret` and `define`
+
+| | `interpret` | `define` |
+| --- | --- | --- |
+| Gives | the symbol's image: kind, name, direction | the symbol's meaning, or its declaration in the language |
+| Written in | LEN fields | the context's language |
+| Read by LEN | yes | no |
+| In a logic context | not needed | an axiom or a definition, as today |
+| In a code context | needed for every symbol a derived signature mentions | the declarations the language does not already have |
+
+- In a logic context and a type context every symbol under `use` has a
+  default image: a type is a sort, a constant a term, a relation a predicate
+  or a type family, each under its own name. Nothing has to be written.
+- In a code context a type has no default image, and a relation has no
+  default direction. `interpret` is where both are given.
+- A `formal` that only restates a signature is no longer written by the
+  author. LEN derives it. A `formal` that is a test stays as it is.
+- The body of a function is still supplied by a `define`, when the author
+  states it as meaning, or asked for by `implement`, when it is wanted.
+
+## Between two contexts
+
+[[LEN-0005]] leaves open how a translation between contexts is declared. Two
+contexts that interpret the same symbols already give the map of names
+between them: `Nat` is `Nat` there and `u32` here, and `divide` is a type
+family there and `quotient` here. Erasure, from a type context to a code
+context, is then the same function reading with the proof dropped. That the
+two images agree in meaning stays a claim, as [[interpret-versus-define]]
+requires.
+
+## What `interpret` does not do
+
+- It reads no body. A function named in a head and missing from the program
+  is found by the build, during `len apply`.
+- It does not show that an image is faithful. It makes the claim statable.
+- It does not carry a precondition. The old `requires NonZero(b)` is the
+  hypothesis of a sentence, or a narrower type chosen by the author. The
+  example uses `NonZeroU32`, and a derived signature would say `u32`.
+
+## Rules proposed
+
+For the proposal on code contexts.
+
+- `interpret s in K { … }` MUST name a symbol that `K` lists under `use`.
+- `as` MUST agree with the symbol: `type` for a type, `value` for a constant,
+  `predicate` or `function` for a relation.
+- For `function`, `given` and `gives` together MUST name every argument of
+  the relation exactly once, and `gives` MUST name one.
+- A relation MAY have several interpretations in one context. Their names
+  MUST differ. A type and a constant MUST have at most one.
+- A backend MUST write a derived signature from the heads alone, and MUST
+  place it in the program as it places a body
+  ([[0017-bodies-reach-a-backend-as-written]]).
+- The claim that a function realises its relation MUST NOT be taken as
+  established by the interpretation. It is open until a result establishes
+  it.
+- The body of a `define` stays unread, in every kind of context.
+
+## What this changes in the earlier card
+
+[[interpret-versus-define]] concluded that `interpret` is not a keyword, and
+named one condition for its return: LEN has to generate code that mentions an
+interpreted symbol. This card adds a second condition, and it is met now:
+without a head LEN reads, LEN cannot say which function stands for which
+relation, so the claim that one realises the other has no place to be
+written. The earlier card's own sketch of the returning form, a declaration
+with fields, is the form proposed here.
+
+## Open questions
+
+- One LEN type may need two types of the language. A Rust function takes a
+  sequence as `&[i32]` and returns it as `Vec<i32>`. Does a type's
+  interpretation name one image for an argument given and another for a
+  result, or does the author write such a signature by hand?
+- Where does a precondition go: a field of the interpretation, a refined
+  type, or only the sentence?
+- How are the claims an interpretation gives rise to named, so that a goal
+  can ask for them with `prove` or `verify`?
+- How does `implement` name the function it wants, now that the signature is
+  derived and not a `formal` of a claim?
+- Does a backend need rules of its own to render a signature, and how much
+  of a language do they amount to? Rust needs the order of parameters, the
+  arrow and the visibility. A language with effects in its types needs more.
+- Is `function` with several results in `gives` a tuple, or a separate
+  reading?
+- Does a symbol with no `interpret` in a code context fail `len check`, or
+  only when a derived signature mentions it?
+- Are `given` and `gives` the right words?

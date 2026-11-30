@@ -346,6 +346,12 @@ program, and running it to a fixed point is the proof.
 
 ## Open questions
 
+The discussion of 2026-11-30 answered several of these: code contexts are
+`four_valued`, tests are their formals, and types are given with `define`. The
+decisions are listed in [[0016-propose-programs-as-results]] and worked out in
+[[interpret-versus-define]]. The text above and the questions below are kept
+as written until the proposal replaces them.
+
 - Is `witnessed` one set of truth values for type contexts and code contexts
   alike, when only the first can be read as a consistent logic? And does it
   belong under `truth` at all, when what it describes is a judgment and not a

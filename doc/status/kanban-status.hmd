@@ -50,7 +50,7 @@ then the archive.
 <!-- hql:output hash=e7b6bed1f529 status=ok -->
 | lane    | issues |
 | ------- | ------ |
-| backlog | 17     |
+| backlog | 18     |
 | todo    | 3      |
 | doing   | 1      |
 | done    | 0      |
@@ -84,9 +84,10 @@ range(0, depth)
 <!-- hql:output hash=fc2c6467e9c1 status=ok -->
 | backlog                                                                                                | todo                                                                                         | doing                                                   | done |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---- |
-| 0022 A parity table says where LEN stands on each idea of Tau                                          | 0023 Modules as in HQL: roots, `mod.len`, what `import` binds, ambiguity, cycles, visibility | 0001 A Cargo workspace that builds the `len` executable |      |
-| 0021 A Tauto backend checks proofs, and builds and runs the program they are about                     | 0011 Specify reflection: `conclude`, `challenge`, `review`, `revise`                         |                                                         |      |
-| 0020 A Bend backend checks laws and proofs, and builds the program they are about                      | 0004 Settle the ontology level: constants, facts, claim instances, rules                     |                                                         |      |
+| 0024 A Haskell backend builds a program and runs its tests as evidence                                 | 0023 Modules as in HQL: roots, `mod.len`, what `import` binds, ambiguity, cycles, visibility | 0001 A Cargo workspace that builds the `len` executable |      |
+| 0022 A parity table says where LEN stands on each idea of Tau                                          | 0011 Specify reflection: `conclude`, `challenge`, `review`, `revise`                         |                                                         |      |
+| 0021 A Tauto backend checks proofs, and builds and runs the program they are about                     | 0004 Settle the ontology level: constants, facts, claim instances, rules                     |                                                         |      |
+| 0020 A Bend backend checks laws and proofs, and builds the program they are about                      |                                                                                              |                                                         |      |
 | 0019 The programs-as-proofs examples run through `len plan` and `len apply`, with nothing done by hand |                                                                                              |                                                         |      |
 | 0018 A Rust backend builds a program, runs it and collects the results                                 |                                                                                              |                                                         |      |
 | 0017 A formal-level body reaches its backend exactly as written                                        |                                                                                              |                                                         |      |

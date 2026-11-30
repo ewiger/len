@@ -46,6 +46,33 @@ named above where it disagrees with them.
   language at once, as Bend and Tauto are: whether it declares `logic`, `code`
   or both.
 
+## Decided in the discussion of 2026-11-30
+
+The proposal starts from these. They change what [[programs-as-proofs]] and
+the three examples say today.
+
+- In a general-purpose language, a test states what is to be checked. A
+  `formal` in a code context is a test or a signature.
+- A code context is `four_valued`. A passing test is evidence for its claim
+  and a failing test is evidence against it. Nothing in a code context is
+  proved, and no separate system of judgments is added.
+- `witnessed` is kept for languages where the type is the statement and every
+  function terminates. Rust and Haskell are general-purpose
+  ([[0024-a-haskell-backend]]).
+- `implement` stays the verb that asks for a program. The program is an
+  artifact, and the tests are the evidence about it.
+- A LEN type is given its type in a programming language with `define`, unless
+  `define` proves too weak. The analysis, and the condition under which a
+  separate word `interpret` returns, are in [[interpret-versus-define]].
+
+## Raised after that discussion, not decided
+
+- Whether `interpret` returns as a declaration with fields that LEN reads,
+  giving a type, a constant or a relation its image in a context's language,
+  so that LEN derives signatures and can state that a function realises a
+  relation. The analysis is in [[interpret-a-signature]], and the example
+  that prompted it is `examples/formal/relation-as-function.len`.
+
 ## Done when
 
 - [ ] The proposal is drafted from the template, and listed in the proposal
