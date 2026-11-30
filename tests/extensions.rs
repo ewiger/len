@@ -103,11 +103,19 @@ fn a_missing_binding_makes_a_goal_not_runnable() {
     .expect("the manifest");
     let plan = envelope(&dir, &["plan"]);
     let reasons = reasons(&plan);
-    assert_eq!(reasons.len(), 1, "{plan}");
-    assert!(
-        reasons[0].contains("`mathematics.interval.less_equal` has no Lean binding"),
-        "{reasons:?}"
-    );
+    // The binding is reported before `lean` is looked for, so the goal that
+    // needs it says so on a machine without Lean too, where the other goals
+    // are not runnable for that reason.
+    let unbound: Vec<&String> = reasons
+        .iter()
+        .filter(|r| r.contains("`mathematics.interval.less_equal` has no Lean binding"))
+        .collect();
+    assert_eq!(unbound.len(), 1, "{plan}");
+    if lean_installed() {
+        assert_eq!(reasons.len(), 1, "{plan}");
+    } else {
+        assert_eq!(reasons.len(), 3, "{plan}");
+    }
 }
 
 #[test]
