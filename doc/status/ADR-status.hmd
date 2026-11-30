@@ -1,0 +1,64 @@
+# ADR status
+
+Every proposal under [`doc/proposals/`](../proposals/index.hmd), read from its
+folder note: the number, the title, the status, and how far it is implemented:
+`yes` for `implemented` and `superseded`, `partially` for `implemented in part`,
+`no` for `drafted`, `accepted`, `rejected` and `outdated`. A status outside
+[[proposals#status|the list]] shows as `invalid`.
+
+```hql#eval
+import regex
+
+// The text after `**Status**:` on the folder note's status line.
+fn status_of(body: String) : String =
+    regex.find(body, "\\*\\*Status\\*\\*:[^\\n]*")
+    | map(s => regex.replace_first(s, "^\\*\\*Status\\*\\*: *", ""))
+    | unwrap_or("unknown")
+
+// How far a status says the proposal is implemented, or `invalid` for a
+// value outside the list in the proposals index.
+fn implemented_of(status: String) : String =
+    "partially" given status == "implemented in part"
+    otherwise ("yes" given status == "implemented"
+    otherwise ("yes" given status == "superseded"
+    otherwise ("no" given status == "drafted"
+    otherwise ("no" given status == "accepted"
+    otherwise ("no" given status == "rejected"
+    otherwise ("no" given status == "outdated"
+    otherwise "invalid"))))))
+
+// A wikilink to the proposal, which its folder note answers to.
+fn adr_link(id: String) : String =
+    "[[" + id + "]]"
+
+cards
+| filter(c => c.path.contains("proposals/LEN-") and c.path.ends_with("/index.hmd"))
+| sort(by = c => c.path)
+| map(c => {
+    adr: adr_link(regex.find(c.path, "LEN-[0-9]+").unwrap_or(c.name)),
+    title: regex.replace_first(c.title, "^LEN-[0-9]+: *", ""),
+    status: status_of(c.body),
+    implemented: implemented_of(status_of(c.body))
+  })
+| Table(columns = ["adr", "title", "status", "implemented"])
+| format(as = Markdown)
+```
+<!-- hql:output hash=910797619cca status=ok -->
+| adr          | title                                                                                                 | status  | implemented |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ------- | ----------- |
+| [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted | no          |
+| [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | drafted | no          |
+| [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | drafted | no          |
+| [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted | no          |
+| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | drafted | no          |
+| [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | drafted | no          |
+| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted | no          |
+| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted | no          |
+| [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted | no          |
+| [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | drafted | no          |
+| [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | drafted | no          |
+| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | drafted | no          |
+| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted | no          |
+| [[LEN-0014]] | The command-line interface                                                                            | drafted | no          |
+| [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted | no          |
+<!-- /hql:output -->

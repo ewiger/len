@@ -1,0 +1,67 @@
+# Kanban board — the index of doc/issues/.
+#
+# board.items holds the columns (swimlanes); top to bottom is the flow. Each
+# column is an ordered list of issue cards, highest priority first. Move a card
+# between columns as work progresses, and bump last_id when adding an issue.
+# When an issue is done, move its file to doc/issues/archive/ and delete its
+# card here; doc/status/kanban-status.hmd counts and lists the archive.
+#
+# Convention: doc/issues/index.hmd
+
+board:
+  title: "doc/issues/ Kanban board"
+  description: "The index of doc/issues/."
+  columns: [
+    { name: "backlog", description: "Issues that are not yet prioritized." },
+    { name: "todo", description: "Issues that are prioritized and ready to work on." },
+    { name: "doing", description: "Issues that are currently being worked on." },
+    { name: "done", description: "Issues that have been completed." }
+  ]
+  last_id: 14 # to be incremented when adding a new issue card
+  items:
+    backlog:
+      - id: "0005"
+        title: "`len#eval` cells: the card module and `len render`"
+        file: 0005-len-eval-cells-and-render.hmd
+      - id: "0006"
+        title: "HyperMarkdown knows `len#eval` as a cell kind"
+        file: 0006-register-len-eval-with-hmd.hmd
+      - id: "0007"
+        title: "Formal contexts, and the `fol` and `horn` frontends"
+        file: 0007-formal-contexts-and-frontends.hmd
+      - id: "0008"
+        title: "The local state: changesets, the ledger and the artifact store"
+        file: 0008-local-state-and-changesets.hmd
+      - id: "0009"
+        title: "`len plan` and `len apply` against an `hmd` target"
+        file: 0009-plan-and-apply.hmd
+      - id: "0010"
+        title: "Goals, evidence and justification, with a Lean adapter"
+        file: 0010-goals-evidence-and-lean.hmd
+      - id: "0014"
+        title: "Lineage, fingerprints and staleness"
+        file: 0014-lineage-and-staleness.hmd
+      - id: "0012"
+        title: "The `len` HQL module reads the state"
+        file: 0012-the-len-hql-module.hmd
+      - id: "0013"
+        title: "The root README states the reasoning vision"
+        file: 0013-root-readme.hmd
+    todo:
+      - id: "0004"
+        title: "Settle the ontology level: constants, facts, claim instances, rules"
+        file: 0004-settle-the-ontology-level.hmd
+      - id: "0011"
+        title: "Specify reflection: `conclude`, `challenge`, `review`, `revise`"
+        file: 0011-specify-reflection.hmd
+      - id: "0001"
+        title: "A Cargo workspace that builds the `len` executable"
+        file: 0001-bootstrap-the-workspace.hmd
+      - id: "0002"
+        title: "`len check` parses and checks the ontology level"
+        file: 0002-ontology-level-parser.hmd
+      - id: "0003"
+        title: "The example corpus runs under `cargo test`"
+        file: 0003-example-corpus-harness.hmd
+    doing: []
+    done: []

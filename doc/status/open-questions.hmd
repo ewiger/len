@@ -1,0 +1,63 @@
+# Open questions
+
+How much each proposal still has to settle. A proposal's **Open Questions**
+section lists every unresolved decision as a bullet, and a proposal moves from
+`drafted` to `accepted` only when that list is empty
+([[TEMPLATE|the proposal template]]). This page counts the bullets, so the
+proposals nearest to a decision are visible at a glance.
+
+```hql#eval
+import regex
+
+// The text of the proposal's Open Questions section, up to the next `## `.
+fn open_section(body: String) : String =
+    regex.replace_first(
+        regex.replace_first(body, "(?s)^.*\\n## Open Questions\\n", ""),
+        "(?s)\\n## .*$", "")
+    given regex.is_match(body, "\\n## Open Questions\\n")
+    otherwise ""
+
+// The number of top-level bullets in a section.
+fn bullets(section: String) : Int =
+    regex.find_all(section, "(?m)^- ") | size
+
+// The text after `**Status**:` on the folder note's status line.
+fn status_of(body: String) : String =
+    regex.find(body, "\\*\\*Status\\*\\*:[^\\n]*")
+    | map(s => regex.replace_first(s, "^\\*\\*Status\\*\\*: *", ""))
+    | unwrap_or("unknown")
+
+// A proposal and how many open questions it has.
+type Gate { adr : String, title : String, status : String, open : Int }
+
+cards
+| filter(c => c.path.contains("proposals/LEN-") and c.path.ends_with("/index.hmd"))
+| map(c => Gate(
+    adr = "[[" + regex.find(c.path, "LEN-[0-9]+").unwrap_or(c.name) + "]]",
+    title = regex.replace_first(c.title, "^LEN-[0-9]+: *", ""),
+    status = status_of(c.body),
+    open = bullets(open_section(c.body)),
+  ))
+| sort(by = g => g.open)
+| Table(columns = ["adr", "title", "status", "open"])
+| format(as = Markdown)
+```
+<!-- hql:output hash=85893d3a38a5 status=ok -->
+| adr          | title                                                                                                 | status  | open |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ------- | ---- |
+| [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted | 2    |
+| [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | drafted | 3    |
+| [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | drafted | 3    |
+| [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | drafted | 4    |
+| [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted | 4    |
+| [[LEN-0014]] | The command-line interface                                                                            | drafted | 4    |
+| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | drafted | 5    |
+| [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted | 5    |
+| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | drafted | 6    |
+| [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | drafted | 6    |
+| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | drafted | 6    |
+| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | drafted | 7    |
+| [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | drafted | 9    |
+| [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted | 10   |
+| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | drafted | 11   |
+<!-- /hql:output -->

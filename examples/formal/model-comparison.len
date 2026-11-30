@@ -1,0 +1,66 @@
+// Scientific model comparison (design notes, complete inquiry cycles). Kept as
+// documentation: units, parameter estimates and the metric are not specified.
+
+type PhysicalModel
+type ExperimentalDomain
+// IdealGas and VanDerWaals are introduced by `model` below. Whether a model
+// is usable where a PhysicalModel is expected is open (LEN-0005).
+individual LowPressureDomain: ExperimentalDomain
+
+rel adequate(model: PhysicalModel, domain: ExperimentalDomain)
+rel better_predicts(a: PhysicalModel, b: PhysicalModel)
+
+claim GasAdequacy { adequate(IdealGas, LowPressureDomain) }
+claim VanDerWaalsBetter { better_predicts(VanDerWaals, IdealGas) }
+
+context Thermodynamics {
+    foundation: real_analysis
+}
+
+model IdealGas in Thermodynamics {
+    P * V = n * R * T
+}
+
+model VanDerWaals in Thermodynamics {
+    (P + a * n^2 / V^2) * (V - n*b) = n*R*T
+}
+
+evidence Experiment1 {
+    source: "../fixtures/measurements.csv"
+    observed: pressure, volume, temperature
+    conditions: LowPressureDomain
+}
+
+context ModelComparison {
+    foundation: statistics
+}
+
+assume in ModelComparison {
+    independent_measurements
+    gaussian_measurement_error
+}
+
+method ComparePredictions {
+    input: PhysicalModel, Evidence
+    output: PredictionError
+    implementation: hql::statistics::prediction_error
+}
+
+evaluate E1 in ModelComparison {
+    method: ComparePredictions
+    using: IdealGas, Experiment1
+}
+
+evaluate E2 in ModelComparison {
+    method: ComparePredictions
+    using: VanDerWaals, Experiment1
+}
+
+formal VanDerWaalsBetter in ModelComparison {
+    error(E2) < error(E1)
+}
+
+decide NextExperiment {
+    objective: distinguish(IdealGas, VanDerWaals)
+    method: maximize_information_gain
+}

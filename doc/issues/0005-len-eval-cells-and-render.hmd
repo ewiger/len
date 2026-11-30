@@ -1,0 +1,25 @@
+# 0005 — `len#eval` cells: the card module and `len render`
+
+Status: backlog
+Proposals: [[LEN-0004]]
+Related: `crates/len-hmd`, `examples/hmd/`
+
+The ontology level is meant to be written mostly in cards, mixed with prose,
+and `len` reads only `.len` files.
+
+## Expected
+
+`len check` and `len render` read cards: every `len#eval` cell of a card forms
+one module named by the card's path; cards whose frontmatter says
+`len: {const: T}` introduce constants; diagnostics are positioned in the
+card; `len render --in-place --emit after` writes the answers of each query
+(`? pattern as format`) after its cell between `len:output` markers,
+idempotently; a cell that only declares and checks cleanly gets no output.
+
+## Done when
+
+- [ ] `examples/hmd/` checks clean, and its rendered form has no diff after a
+  second render.
+- [ ] A name in a cell resolves to a card that is a constant, through HMD
+  name resolution from the current card.
+- [ ] A diagnostic in a card's third cell is reported at that line of the card.

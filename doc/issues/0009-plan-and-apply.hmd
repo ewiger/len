@@ -1,0 +1,18 @@
+# 0009 — `len plan` and `len apply` against an `hmd` target
+
+Status: backlog
+Proposals: [[LEN-0013]], [[LEN-0014]]
+Related: `crates/len-sync`
+
+## Expected
+
+Targets declared in `len.toml`; `publish` declarations computing desired
+articles; `len plan` reporting create, update, unchanged, drift, conflict and
+retire per article; `len apply` as a saga with per-step digest checks and atomic
+writes; `len state adopt` and `len state recover`.
+
+## Done when
+
+- [ ] Every scenario of the [[LEN-0013]] test plan passes against a temporary
+  vault.
+- [ ] `len plan --detailed-exitcode` exits `5` with actions and `6` with drift.

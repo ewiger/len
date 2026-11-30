@@ -1,0 +1,10 @@
+[check]
+status = "ok"
+
+[check.ontology-only]
+status = "ok"
+
+[module]
+path = "membership"
+types = ["Person"]
+relations = ["member"]

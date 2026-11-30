@@ -1,0 +1,20 @@
+# 0014 — Lineage, fingerprints and staleness
+
+Status: backlog
+Proposals: [[LEN-0008]]
+Related: `crates/len-state`, `crates/len-runtime`
+
+## Expected
+
+Every run records its dependencies as revision edges and its fingerprint;
+staleness propagates along them on each of the seven dimensions of
+[[LEN-0008]]; trigger goals (`review … when …`) and policies are evaluated only
+by `len run`, with repeat suppression.
+
+## Done when
+
+- [ ] Revising a `define` marks every proof that consumed it stale, and the
+  proofs remain checkable against the old revision.
+- [ ] New `against` evidence marks a claim's conclusion potentially stale with
+  no recorded input changed.
+- [ ] A policy that regenerates a report converges in one firing.

@@ -1,0 +1,38 @@
+// The ancestry cycle, revolutions 1 and 2 (design notes, complete inquiry
+// cycles). A claim, its first-order representation, an open proof goal, and a
+// least-fixed-point definition that makes it provable.
+
+from std.relation import transitive
+
+type Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person)
+
+claim AncestryTransitivity {
+    transitive(ancestor)
+}
+
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+}
+
+formal AncestryTransitivity in Genealogy {
+    forall x, y, z: Person {
+        (ancestor(x, y) and ancestor(y, z))
+        implies ancestor(x, z)
+    }
+}
+
+prove AncestryTransitivity in Genealogy
+
+context GenealogyFixedPoint {
+    logic: horn
+    semantics: least_fixed_point
+    use Person, parent, ancestor
+}
+
+define ancestor in GenealogyFixedPoint {
+    ancestor(x, y) :- parent(x, y).
+    ancestor(x, z) :- parent(x, y), ancestor(y, z).
+}

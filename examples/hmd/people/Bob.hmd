@@ -1,0 +1,18 @@
+---
+len:
+  individual: Person
+---
+
+# Bob
+
+Bob worked with [[Alice]] at [[CERN]]. Whether he still does is the
+subject of an [[bob-membership|investigation]]: a register lists him, and a
+termination letter says his contract ended.
+
+```len#eval
+from membership import Person, member
+
+claim BobMembership {
+    Bob belongs_to CERN
+}
+```

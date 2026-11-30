@@ -1,0 +1,21 @@
+# 0006 — HyperMarkdown knows `len#eval` as a cell kind
+
+Status: backlog
+Proposals: [[LEN-0004]]
+Related: the cells section of the HyperMarkdown language specification, in the
+`hypermarkdown` repository
+
+HyperMarkdown defines its cell kinds per version (`hql#eval`, `hql#query`,
+`d2#show`, `mermaid#show`). A `len#eval` fence is an ordinary fenced block to
+every HMD tool, so editors show neither its output nor its diagnostics as cell
+output.
+
+## Expected
+
+A proposal or issue in the HyperMarkdown repository that adds `len#eval` and the
+`len:output` markers to the cell kinds, with LEN's specification as the
+authority on what is inside them, as HQL's is for `hql#eval`.
+
+## Done when
+
+- [ ] The HyperMarkdown change is filed, and linked here.

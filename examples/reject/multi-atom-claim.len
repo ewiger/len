@@ -1,0 +1,10 @@
+// A claim body is exactly one atom (LEN-0003).
+
+type Person
+individual Alice, Bob: Person
+rel parent(x: Person, y: Person)
+
+claim Family {
+    parent(Alice, Bob)
+    parent(Bob, Alice)
+}

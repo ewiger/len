@@ -1,0 +1,359 @@
+# LEN-0004: LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [HMD notebook integration](../../notes/len-design/07-inquiry-cycles.md);
+design discussion of 2026-11-29: the ontology level is mostly written inside
+HyperMarkdown cards, mixed with natural language, in `len#eval` cells like
+`hql#eval`
+**Depends on**: [[LEN-0003]]
+
+## Abstract
+
+LEN is written in a HyperMarkdown card in **`len#eval` cells**, the way HQL is
+written in `hql#eval` cells. A plain `len` fence is a listing and is never
+evaluated. The `len#eval` cells of one card form one LEN module, whose path is
+the card's path in the vault, so a card is a module of prose and declarations
+interleaved. A cell that only declares has no output. A cell gets output by
+asking a **query**: `?` followed by a pattern with typed variables, such as
+`? member(x: Person, o: Organization) as table`. `len render` checks each
+card's module and writes each query's answers after its cell, between
+`<!-- len:output … -->` and `<!-- /len:output -->` markers, as `hql render`
+does. A card MAY declare in its frontmatter that it *is* a constant or a type
+(`len: {const: Person}`). Its name is then a LEN name, and a wikilink to it in
+prose refers to that constant. LEN supplies the semantics; HyperMarkdown hosts
+it ([[LEN-0001]]).
+
+## Motivation
+
+- The ontology level is mostly written by people describing things in prose.
+  The natural home of "Alice is a member of CERN" is a card about Alice or about
+  CERN, next to the sentences that explain it, not a separate `.len` file.
+- HQL has already settled how a language lives in a card: a cell kind, saved
+  output between markers, a hash that tells a current output from a stale one,
+  and `render --in-place --emit after`. Reusing that convention keeps one
+  mental model across the vault.
+- A vault already has a namespace of cards with names and resolution rules. An
+  ontology of people, organisations and models would otherwise have to restate
+  that namespace in `const` declarations.
+
+## Goals
+
+- A card's LEN content and its prose are written together and read together.
+- A `.len` file and a card's cells are the same language with the same meaning.
+- A card's rendered output is reproducible: rendering twice changes nothing.
+
+## Non-goals
+
+- No LEN syntax in prose outside cells. HyperMarkdown reserves inline properties
+  for a future version, and LEN does not pre-empt it.
+- No semantics from HyperMarkdown: tags, `nav`, embeds and wikilinks in prose
+  never make a fact or a claim.
+- No execution of formal-level goals by opening a card. `len render` shows the
+  state; `len run` changes it ([[LEN-0002]]).
+
+## Specification
+
+### Cells
+
+A `len#eval` cell contributes declarations to its card's module, and MAY ask
+queries of it (see Queries).
+
+````markdown
+# Alice
+
+Alice works at CERN as an accelerator physicist, and has done so since 2019.
+
+```len#eval
+fact member(Alice, CERN)
+```
+
+Whether her colleague Bob still does is disputed; see the termination record.
+
+```len#eval
+claim BobMembership {
+    Bob belongs_to CERN
+}
+```
+````
+
+- The cell kind MUST be matched exactly, as HyperMarkdown matches every cell
+  kind: `len#eval`. A plain `len` fence MUST NOT be evaluated; it shows source.
+- All `len#eval` cells of a card MUST form one module. Their order in the card
+  MUST NOT change the meaning of the module, because L0 and L1 are declarative.
+- A cell MAY carry attributes after the kind, as HQL cells do: `id=name` names
+  it, and `hidden` keeps its source out of a published page while its output
+  stays.
+- A cell's body is excluded from wikilink recognition, as every fenced block
+  is. Names inside a cell resolve by LEN's rules (see Names), never by HMD's
+  link grammar.
+
+### The module of a card
+
+A card is a module, so it imports and is imported like a `.len` file.
+
+- The module path of a card MUST be its root-relative path without the
+  extension, with `/` read as `.` and `-` read as `_`:
+  `investigations/bob-membership.hmd` is `investigations.bob_membership`.
+  A segment that is still not an identifier is an error at the card.
+- A card's module MAY import `.len` modules and other cards' modules with LEN's
+  `import`. HyperMarkdown's frontmatter `import` binds card names for links; it
+  MUST NOT bind LEN names.
+- A `.len` file and a card with the same module path in one vault are an
+  error, reported at both.
+
+### Rendered output
+
+`len render` follows `hql render`, so a vault has one render workflow.
+
+```text
+len render CARD...                      write the rendered card to standard output
+len render --in-place --emit after CARD...   write each cell's output after the cell
+len render --ontology-only ...          as above, an ontology-only run
+```
+
+- A cell that holds only declarations has no output of its own. `len render`
+  MUST write only the diagnostics positioned in that cell, and MUST write
+  nothing, not even empty markers, when the cell checks cleanly.
+- A cell that asks a query has output: the diagnostics positioned in the cell,
+  then the answers of each query in the order the queries are written.
+- Output MUST be written after the cell between
+  `<!-- len:output hash=<h> status=<s> -->` and `<!-- /len:output -->`.
+  `hash` is a digest of everything the output was computed from, so a stale
+  output is recognisable without re-running. `status` is `ok`, `warning` or
+  `error`.
+- Diagnostics MUST be positioned in the card (line and column of the card
+  file), not in the extracted cell.
+- Rendering MUST be idempotent: rendering a rendered card writes the same bytes.
+
+### Queries
+
+A query asks which constants stand in a relation, and its answers are the
+cell's output.
+
+````markdown
+```len#eval
+fact member(Alice, CERN)
+fact member(Carol, CERN)
+fact member(Dan, ETH)
+fact located(CERN, Geneva)
+fact located(ETH, Zurich)
+
+? member(x: Person, org: Organization), located(org, city: City) as markdown
+```
+
+<!-- len:output hash=… status=ok -->
+- x: Alice, org: CERN, city: Geneva
+- x: Carol, org: CERN, city: Geneva
+- x: Dan, org: ETH, city: Zurich
+<!-- /len:output -->
+````
+
+- A query is written `?` followed by a pattern: one or more atoms
+  ([[LEN-0003]]) whose arguments MAY be query variables. The body is called a
+  pattern, not a goal, because a goal is a piece of formal-level work
+  ([[LEN-0006]]).
+- A variable is introduced where it first occurs in the pattern, with its
+  type: `x: Person`. Later occurrences are written bare (`org` in `located`).
+  The type MUST agree with the parameter the variable fills. This holds in the
+  `?` shorthand as much as in a `query` block: `? member(x, y)` is an error.
+- A bare name in a pattern that is neither a variable introduced earlier nor a
+  constant in scope MUST be reported as an error. A misspelt constant
+  therefore never becomes a variable.
+- Atoms in a pattern are separated by commas, and the pattern matches when
+  every atom does, with a variable standing for the same constant wherever it
+  occurs. This is the body of a Datalog query: `member(X, Org), located(Org,
+  City)`. Datalog tells variables from constants by capitalisation; LEN does
+  it by the type at first occurrence.
+- The comma belongs to query patterns only. A `fact` and a `claim` body stay
+  one atom each ([[LEN-0003]]), so the ontology level still states nothing
+  compound.
+- An answer binds every variable of the query to a constant. An answer is
+  therefore a typed record, the same shape an HQL record has, so a table can
+  give each column a type. Types matter to a query only in this way. The
+  answers of a query are all the bindings under which the pattern matches.
+- A query is not a declaration. It MUST NOT add anything to the module, so
+  adding, removing or reordering queries never changes what the module means.
+- A query MAY end with `as` and a format name:
+  `? member(x: Person, o: Organization) as table`. This does the work of
+  `| markdown` or `| table` at the end of an HQL expression, without pipes or
+  functions, so LEN stays declarative.
+- The query's variables give the shape of the output:
+
+| Format | Shape |
+| --- | --- |
+| `markdown` | a bullet list, one answer per item, as HQL writes a list of records |
+| `table` | one column per variable, one row per answer |
+| `graph` | one edge per answer; the query MUST have exactly two variables |
+
+- The host writes the result in its own form. In a HyperMarkdown card a table
+  becomes a pipe table and a graph becomes a diagram.
+#### The `query` block
+
+`?` is shorthand. The construct it abbreviates is `query`, written with a
+braced body like every other LEN block, for queries that need to say more about
+what they output and how.
+
+```len
+query OrgCities {
+    member(x: Person, org: Organization), located(org, city: City)
+    show x, city
+    as table
+}
+```
+
+- A `query` block has a name and a braced body, as a `claim` has. The body
+  holds the pattern, then optionally a `show` line and an `as` line, and
+  nothing else. A query that needs more (a sort order, a filter, computed
+  columns) is an `hql#eval` cell: HQL is the preferred way to query an
+  ontology beyond the simple cases ([[LEN-0009]]).
+- `show` picks the variables to output and their order. Without it, every
+  variable is output, in the order of first occurrence.
+- `as` picks the format, as in the shorthand.
+- `? pattern as format` MUST mean exactly what a `query` block with that
+  pattern, no `show` line and that format means. Nothing can be said with `?`
+  that cannot be said with `query`.
+- A query's name identifies it in diagnostics and nowhere else. HQL MUST NOT
+  read LEN's queries, named or not: it reads declarations and state through
+  the `len` module and writes its own queries. The two are not mixed.
+- `query` is a keyword of the language, reserved at both levels
+  ([[LEN-0006]]).
+
+### Cards as constants and types
+
+A card MAY declare that its name is a LEN name. This is the second way to
+introduce a constant, after `const` ([[LEN-0003]]).
+
+```yaml
+---
+len:
+  const: Person
+---
+```
+
+- A card whose frontmatter has `len.const: T` MUST introduce a constant
+  of type `T`, named by the card's name, in the module of the card. `T` resolves
+  in that module.
+- A card whose frontmatter has `len.type: true` MUST introduce a type named by
+  the card's name. A folder note MAY be a type; the cards under it are then
+  candidates for its constants, but each still declares itself.
+- A card name that is not a LEN identifier (it has spaces, say) MUST be given
+  one explicitly: `len: {const: Person, name: AliceSmith}`.
+- `len` is a frontmatter key HyperMarkdown leaves to tools, so this needs no
+  change to HyperMarkdown.
+
+### Names
+
+LEN names in a vault resolve first by LEN's scope, then through the vault.
+
+```mermaid#show
+flowchart TD
+    N[a name in a len#eval cell] --> L{declared or imported<br/>in this module?}
+    L -->|yes| D[that declaration]
+    L -->|no| V{a card that declares itself<br/>a constant or type,<br/>found by HMD name resolution<br/>from this card?}
+    V -->|exactly one| C[the card's constant or type]
+    V -->|none| U[error: unresolved name]
+    V -->|ambiguous| A[error: ambiguous,<br/>with the candidates]
+```
+
+- A name not bound in the module MUST be looked up as a card name by
+  HyperMarkdown's resolution algorithm from the current card, and MUST resolve
+  only to a card that declares itself a constant or a type.
+- A wikilink in prose (`[[Alice]]`) to a card that is a constant refers to
+  that constant. Tools MAY render it as such. It still asserts nothing.
+- Outside a vault (`len check file.len`), names resolve by LEN's scope alone.
+
+### Cell kinds and HyperMarkdown
+
+HyperMarkdown defines its cell kinds per version, and `len#eval` is not yet one
+of them.
+
+- Until HyperMarkdown defines `len#eval`, a conforming HMD tool reads a
+  `len#eval` fence as an ordinary fenced block. That is harmless: it is excluded
+  from link recognition either way.
+- The kind and its output markers SHOULD be registered with HyperMarkdown so
+  that its tools show LEN output as cell output. That is cross-project work.
+
+## Alternatives considered
+
+- **A `len` fence that evaluates.** Rejected: HyperMarkdown already makes a
+  plain fence a listing for `hql`, `d2` and `mermaid`. LEN follows.
+- **Separate kinds per level (`len#l0`, `len#l1`).** Rejected: the level is a
+  property of the run, not of the source ([[LEN-0002]]).
+- **One module per vault folder.** Rejected: a folder's cards would share names
+  silently, and moving a card would change the meaning of its neighbours.
+- **Inline LEN in prose** (`Alice {belongs_to} CERN`). Rejected for now; see
+  Non-goals.
+- **Untyped variables in the `?` shorthand** (`? member(x, y)`). Rejected on
+  2026-11-29: nothing would tell a variable from a misspelt constant, which
+  would then match everything. The typed form is short enough.
+- **HQL reading LEN's named queries.** Rejected on 2026-11-29: HQL is powerful
+  enough to write its own, and one query mechanism calling the other mixes
+  them for no gain.
+- **Wikilinks inside cells.** Rejected: cell bodies are excluded from link
+  recognition by HyperMarkdown, and name resolution through the vault gives the
+  same reach.
+
+## Reference Implementation
+
+- `crates/len-hmd`: card reading, frontmatter, cell extraction with source maps,
+  output markers ([[LEN-0010]]).
+- `crates/len-cli`: `len render` with `--in-place`, `--emit` and `--cell`
+  matching `hql render`.
+- An issue in HyperMarkdown to register `len#eval`.
+
+## Test Plan
+
+- `examples/hmd/` holds a small vault: cards that are constants, a card that
+  is a type, a card mixing prose and `len#eval` cells, and an investigation card
+  at the formal level ([[LEN-0011]]).
+- Rendering every card twice produces identical bytes.
+- A cell with only declarations that checks cleanly gets no output markers.
+- A query with two variables renders as a list, a table and a graph; `as graph`
+  on a query with three variables is rejected.
+- Diagnostics point at card lines: an unknown type in the third cell of a card
+  is reported at that line of the card.
+- Rejections: a cell name that resolves to a card that is not a constant; an
+  ambiguous card name; a `.len` file and a card with the same module path.
+
+## Open Questions
+
+- Does a query see only facts, or also claims? If only facts, a query's answers
+  depend on sources alone and rendering is reproducible in the strong sense. If
+  a query can also see claims, conclusions or anything else in the knowledge
+  state, a card renders differently after a `len run`, and the reproducibility
+  goal has to say so.
+- Which facts does a query see: those of the card's module, those of the
+  modules it imports as well, or every fact in the vault?
+- What does a query without `as` write, and which formats exist beyond
+  `markdown`, `table` and `graph`?
+- What does a query do in a standalone `.len` file, where there is no card to
+  write output into: is it an error, ignored by `len check`, or printed?
+- Is a query an ontology-level construct, so that it works under
+  `--ontology-only` ([[LEN-0002]])? At the formal level, may a query also ask
+  about what was derived or concluded, and how does that differ from an
+  `hql#eval` cell over `len.goals()` ([[LEN-0009]])?
+- Should a cell be able to read HQL cell values (`hql#query` results) as
+  evidence, or is that only through `len.*` in HQL ([[LEN-0009]])?
+- May one card hold several modules (a cell attribute `module=name`)?
+- Is reading `-` as `_` in module paths right, given that two cards
+  `a-b.hmd` and `a_b.hmd` then collide?
+- Are constants from cards also visible to `.len` files of the same vault, or
+  only to cards?
+- Does `len render` also render `hql#eval` cells that import `len`, or does it
+  leave them to `hql render`?
+
+## Changelog
+
+- 2026-11-29: drafted
+- 2026-11-29: `len.individual` renamed to `len.const`, following [[LEN-0003]]
+- 2026-11-29: open questions added on what a cell's output is and on what
+  reproducible rendering promises
+- 2026-11-29: a cell that only declares has no output; output comes from
+  queries (`? pattern as format`). The earlier open questions are replaced by
+  the ones the query raises
+- 2026-11-29: `?` is shorthand for a `query` block with a braced body: typed
+  variables at first occurrence, `show` for the columns, `as` for the format
+- 2026-11-29: the `?` shorthand requires typed variables too; atoms in a
+  pattern are joined by commas, as in Datalog; a `query` body holds only the
+  pattern, `show` and `as`; HQL does not read LEN's queries

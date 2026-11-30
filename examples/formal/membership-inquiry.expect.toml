@@ -1,0 +1,18 @@
+[check]
+status = "ok"
+
+[check.ontology-only]
+status = "error"
+diagnostics = [
+  { rule = "LEN-L0-001", line = 8, column = 1, construct = "evidence" },
+  { rule = "LEN-L0-001", line = 14, column = 1, construct = "evidence" },
+  { rule = "LEN-L0-001", line = 19, column = 1, construct = "context" },
+  { rule = "LEN-L0-001", line = 24, column = 1, construct = "justify" },
+  { rule = "LEN-L0-001", line = 29, column = 1, construct = "justify" },
+  { rule = "LEN-L0-001", line = 34, column = 1, construct = "conclude" },
+]
+
+[run]
+# Conflicting evidence: both justifications are recorded, nothing is accepted.
+fixtures = "fixtures/membership"
+events = ["EvidenceRegistered", "EvidenceRegistered", "JustificationProduced", "JustificationProduced", "GoalOpened"]

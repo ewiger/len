@@ -1,0 +1,112 @@
+# Kanban status
+
+Every issue under [`doc/issues/`](../issues/index.hmd), read from its file:
+the lane its `Status:` line names, or `archive` for a file under
+[`doc/issues/archive/`](../issues/archive/). `in progress` reads as `doing`,
+and a status with a trailing note reads as its first word. Within a lane,
+issues run newest first; the priority order lives only in
+[`kanban.yaml`](../issues/kanban.yaml), which a document outside
+`doc/issues/` cannot read.
+
+```hql#eval id=issues hidden
+import regex
+
+// The text after `Status:` on the issue's status line.
+fn status_of(body: String) : String =
+    regex.find(body, "(?m)^Status:[^\\n]*")
+    | map(s => regex.replace_first(s, "^Status: *", ""))
+    | unwrap_or("unknown")
+
+// The lane a status names: its first word, with `in progress` as `doing`.
+fn lane_of(status: String) : String =
+    "doing" given status.starts_with("in progress")
+    otherwise regex.find(status, "^[a-z]+").unwrap_or("unknown")
+
+// An issue as the board shows it: its number, its title and its lane.
+type Issue { id : String, title : String, lane : String }
+
+cards
+| filter(c => (c.path.contains("issues/0") or c.path.contains("issues/archive/0"))
+    and not c.path.ends_with(".prompt.md"))
+| sort(by = (a, b) => compare(b.path, a.path))
+| map(c => Issue(
+    id = regex.find(c.path, "[0-9]{4}").unwrap_or(c.name),
+    title = regex.replace_first(c.title, "^[0-9]{4} — *", ""),
+    lane = "archive" given c.path.contains("issues/archive/") otherwise lane_of(status_of(c.body)),
+  ))
+```
+
+## Lanes
+
+The number of issues in each lane. The four columns of the board come first,
+then the archive.
+
+```hql#eval
+["backlog", "todo", "doing", "done", "archive"]
+| map(l => { lane: l, issues: issues | filter(i => i.lane == l) | size })
+| Table(columns = ["lane", "issues"])
+| format(as = Markdown)
+```
+<!-- hql:output hash=e7b6bed1f529 status=ok -->
+| lane    | issues |
+| ------- | ------ |
+| backlog | 9      |
+| todo    | 5      |
+| doing   | 0      |
+| done    | 0      |
+| archive | 0      |
+<!-- /hql:output -->
+
+## Board
+
+The open issues, one column per lane. An issue leaves the board when its file
+moves to the archive.
+
+```hql#eval
+// The issues of one lane, each as its id and title.
+fn lane(name: String) : Seq<String> =
+    issues | filter(i => i.lane == name) | map(i => i.id + " " + i.title)
+
+// The entry at a rank in a lane, or empty below its last issue.
+fn at(xs: Seq<String>, rank: Int) : String = xs[rank:rank + 1] | first | unwrap_or("")
+
+backlog = lane("backlog")
+todo = lane("todo")
+doing = lane("doing")
+done = lane("done")
+depth = max([backlog, todo, doing, done] | map(xs => xs | size)).unwrap_or(0)
+
+range(0, depth)
+| map(r => { backlog: at(backlog, r), todo: at(todo, r), doing: at(doing, r), done: at(done, r) })
+| Table(columns = ["backlog", "todo", "doing", "done"])
+| format(as = Markdown)
+```
+<!-- hql:output hash=fc2c6467e9c1 status=ok -->
+| backlog                                                             | todo                                                                     | doing | done |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------ | ----- | ---- |
+| 0014 Lineage, fingerprints and staleness                            | 0011 Specify reflection: `conclude`, `challenge`, `review`, `revise`     |       |      |
+| 0013 The root README states the reasoning vision                    | 0004 Settle the ontology level: constants, facts, claim instances, rules |       |      |
+| 0012 The `len` HQL module reads the state                           | 0003 The example corpus runs under `cargo test`                          |       |      |
+| 0010 Goals, evidence and justification, with a Lean adapter         | 0002 `len check` parses and checks the ontology level                    |       |      |
+| 0009 `len plan` and `len apply` against an `hmd` target             | 0001 A Cargo workspace that builds the `len` executable                  |       |      |
+| 0008 The local state: changesets, the ledger and the artifact store |                                                                          |       |      |
+| 0007 Formal contexts, and the `fol` and `horn` frontends            |                                                                          |       |      |
+| 0006 HyperMarkdown knows `len#eval` as a cell kind                  |                                                                          |       |      |
+| 0005 `len#eval` cells: the card module and `len render`             |                                                                          |       |      |
+<!-- /hql:output -->
+
+## Archive
+
+The finished issues under `doc/issues/archive/`, newest first.
+
+```hql#eval
+issues
+| filter(i => i.lane == "archive")
+| map(i => { id: i.id, title: i.title })
+| Table(columns = ["id", "title"])
+| format(as = Markdown)
+```
+<!-- hql:output hash=b0018109fe7b status=ok -->
+| id  | title |
+| --- | ----- |
+<!-- /hql:output -->

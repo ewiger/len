@@ -1,0 +1,16 @@
+# 0012 — The `len` HQL module reads the state
+
+Status: backlog
+Proposals: [[LEN-0009]]
+Related: `crates/len-query`, the HQL extension mechanism and package registry
+
+## Expected
+
+An HQL extension `len` (its packaging is open in [[LEN-0009]]), exposing one read-only
+function per projection with typed records, so a status card can list open
+goals and stale conclusions with `hql#eval`.
+
+## Done when
+
+- [ ] A card in `examples/hmd/` renders a table of open goals with `hql render`.
+- [ ] The module reads committed state while `len run` holds the write lock.

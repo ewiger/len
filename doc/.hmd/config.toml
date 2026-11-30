@@ -1,0 +1,16 @@
+# Vault configuration for doc/.
+#
+# The presence of this directory marks doc/ as the vault: an HMD tool walking
+# up from a card stops here, so the namespace root is this directory itself.
+# `hql render doc/status/<page>.hmd --in-place --emit after` reads the cards of
+# this vault.
+#
+# See https://hypermarkdown.org/wiki/hmd-lang-spec/ for what these settings mean.
+
+location_path = "."
+
+[discovery]
+# Bare names such as [[LEN-0003]] are written from cards in other folders and
+# resolve only in the autodiscovery sweep. Pinned so the dependency is visible.
+autodiscovery = true
+mode = "both"

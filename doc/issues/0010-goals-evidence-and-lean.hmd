@@ -1,0 +1,20 @@
+# 0010 — Goals, evidence and justification, with a Lean adapter
+
+Status: backlog
+Proposals: [[LEN-0006]]
+Related: `crates/len-runtime`, `crates/len-backend`, `crates/len-backend-lean`
+
+## Expected
+
+Goals with obligation contracts and four status dimensions; `evidence` with
+digested sources; `method` and `evaluate`; `justify`; `len run` pursuing `prove`
+goals through a Lean adapter that records the proof, the trace and the
+assumptions as separate artifacts.
+
+## Done when
+
+- [ ] The membership cycle's first inquiry records two justifications and
+  accepts nothing.
+- [ ] A countermodel finishes a `prove` goal as `unsatisfied`, not as a failed
+  execution.
+- [ ] The corpus runs against recorded Lean fixtures, never a real Lean.

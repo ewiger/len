@@ -1,0 +1,177 @@
+# LEN-0012: Reflection: `conclude`, `challenge`, `review` and `revise`
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md),
+[complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);
+design discussion of 2026-11-29: `conclude` replaces `judgment`, and reflection
+needs its own specification
+**Depends on**: [[LEN-0006]]
+
+!!! warning "A frame, not yet a design"
+    This proposal fixes the vocabulary and the boundaries of reflection, and
+    lists what must be decided. Most of its substance is in Open Questions,
+    deliberately.
+
+## Abstract
+
+Reflection is the part of inquiry that weighs what has been found and decides
+what must be reconsidered. Its central goal is **`conclude`**, which replaces
+the noun `judgment` of the notes: `conclude Membership in MembershipReview` asks
+for a conclusion about a claim from its justifications, for and against, in a
+context, under a policy. A conclusion is open-ended in the way a claim is: it
+may be that the claim is warranted, unwarranted, or unresolved, and it remains
+revisable. Three further goals act on conclusions and their grounds:
+**`challenge`** raises an objection to a claim, a conclusion, a method or a
+definition, and the objection becomes a claim of its own; **`review`**
+re-examines an object whose grounds have changed; **`revise`** replaces a
+declaration with a new revision while preserving the old one and everything
+derived from it as history.
+
+## Motivation
+
+- A justification relates evidence to a claim. Something must weigh several
+  justifications, for and against, and say where that leaves the claim. The
+  notes called that a `judgment` and wrote it as a completed object with a
+  `status:` field. That hides the work: whether the evidence warrants a
+  conclusion is itself a question, and the answer depends on the context and
+  the policy.
+- A verb (`conclude`) keeps reflection on the same footing as every other goal
+  ([[LEN-0006]]): open until resolved, with a contract, a resolver and a
+  recorded result.
+- Revision is where knowledge bases lose their history. Revising `ancestor`
+  after discovering step-parents must not destroy the proof about the old
+  definition, which is still a proof.
+
+## Goals
+
+- A conclusion is a recorded result of a `conclude` goal, never authored as a
+  fact.
+- An objection is a first-class claim, investigable like any other.
+- Revision preserves history and marks what it affects ([[LEN-0008]]).
+
+## Non-goals
+
+- No fixed algorithm for weighing justifications. Weighing is a method, chosen
+  per context.
+- No universal scale of warrant ([[LEN-0001]]).
+
+## Specification
+
+### `conclude`
+
+`conclude` asks for a conclusion about a claim.
+
+```len
+conclude Membership in MembershipReview {
+    using J1, J2
+    method: weigh_evidence
+}
+```
+
+- A `conclude` goal MUST target a claim and name a context.
+- Its result is a **conclusion**: the claim, the context revision, the
+  justifications considered, the method, the outcome, and a reason.
+- The candidate outcomes are `warranted`, `unwarranted` and `unresolved`. They
+  are values of the conclusion, not truth values of the claim.
+- A conclusion MUST depend on every justification it considered, so new
+  justifications make it potentially stale ([[LEN-0008]]).
+- A conclusion is not acceptance. `accept` is a separate transition under
+  policy ([[LEN-0007]]).
+
+### `challenge`
+
+A challenge turns an objection into something that can be investigated.
+
+```len
+challenge Membership in MembershipReview {
+    claim RegisterIsCurrent { current(Register) }
+}
+
+claim AncestryAdequacy { adequate_definition(ancestor, Genealogy) }
+challenge AncestryAdequacy using DomainEvidence
+```
+
+- A challenge MUST introduce or name a claim: the objection. The objection is
+  investigated with the same goals as any claim.
+- A challenge MUST mark the challenged object's acceptance `challenged`
+  ([[LEN-0006]]) until a conclusion about the objection is drawn.
+
+### `review` and `revise`
+
+`review` re-examines; `revise` replaces.
+
+```len
+review Membership when evidence_changed
+
+revise ancestor {
+    rel biological_ancestor(x: Person, y: Person)
+    rel legal_ancestor(x: Person, y: Person)
+}
+```
+
+- `review` MUST reopen the goals of its target whose results are stale, and
+  nothing else.
+- `revise` MUST record a new revision. It MUST NOT delete or rewrite the old
+  revision, nor any result that depends on it: those become historical and
+  stale, and stay checkable against the revision they used.
+
+### The reflection cycle
+
+```mermaid#show
+flowchart LR
+    J[justifications<br/>for and against] --> C[conclude]
+    C --> K[conclusion<br/>warranted / unwarranted / unresolved]
+    K --> A{accept<br/>under policy?}
+    K --> CH[challenge]
+    CH --> O[objection:<br/>a new claim]
+    O --> I[inquiry on the objection<br/>LEN-0006]
+    I --> J2[new justifications]
+    J2 --> RV[review]
+    RV --> C
+    O -->|definition inadequate| R[revise]
+    R --> H[(old revision<br/>and its results kept<br/>as history)]
+    R --> N[new revision:<br/>new goals open]
+```
+
+## Alternatives considered
+
+- **`judgment C1 { status: unresolved … }` as in the notes.** Rejected: a noun
+  with a status field reads as a completed object written by hand, which is the
+  open-goal/result confusion [[LEN-0006]] exists to prevent.
+- **`conclusion` as the keyword.** Rejected for the same reason; `conclusion`
+  names the result of `conclude`.
+- **`resolve` for drawing conclusions.** Kept for resolving an objection, if it
+  is kept at all.
+
+## Reference Implementation
+
+To be planned once the open questions are settled.
+
+## Test Plan
+
+- The membership cycle of the notes: a first `conclude` yields `unresolved`; a
+  `challenge` about the register's currency becomes a claim; new evidence and a
+  `review` yield a revised conclusion; both conclusions remain in the history.
+- The ancestry cycle's third and fourth revolutions: a `challenge` of the
+  definition's adequacy, a `revise`, and the old proof still checkable.
+
+## Open Questions
+
+- Are `warranted`, `unwarranted` and `unresolved` the outcomes, or is the
+  outcome typed by the context and its method?
+- What is a weighing method's interface, and what is the default when none is
+  named?
+- Can a person conclude without a method (an authored conclusion with a reason),
+  and how is that recorded differently from a computed one?
+- What exactly does `revise` take: a new declaration, a block of replacements, a
+  rename map? How do references to the old name behave?
+- Is `resolve` needed, or is resolving an objection simply concluding it?
+- How do challenges of methods and of translations differ from challenges of
+  claims?
+- Does a conclusion about a conclusion (meta-reflection) need any bound, beyond
+  the rule that nothing validates itself ([[LEN-0001]])?
+
+## Changelog
+
+- 2026-11-29: drafted

@@ -1,0 +1,130 @@
+# Proposals
+
+This is the index for numbered technical specifications and substantial
+decisions about LEN. Proposals work like lightweight ADRs or RFCs: each one
+records a decision, its reasons and the questions it leaves open. The work that
+carries a decision out lives on the [[issues|Kanban board]].
+
+Reserve a number in this index before creating its folder. Use a stable ID such
+as `LEN-0001`, with the proposal itself at `LEN-0001/index.hmd` and any
+companion notes under `LEN-0001/parts/`. Copy [[TEMPLATE]] to start one.
+
+The first proposals were derived from the
+[design notes of 28–29 November 2026](../notes/len-design/README.md). The notes
+are the record of the discussion; a proposal is the decision taken from it.
+Where the two disagree, the proposal wins, and the disagreement is a finding for
+[[status|the status pages]].
+
+## Status
+
+A proposal's `**Status**` line holds exactly one of these values and nothing
+else:
+
+| Status | Meaning |
+| --- | --- |
+| `drafted` | written, not yet decided |
+| `rejected` | decided against |
+| `accepted` | decided for, nothing of it built |
+| `implemented in part` | accepted, and some of it built |
+| `implemented` | accepted, and all of it built |
+| `superseded` | implemented, at least in part, and then replaced by another proposal |
+| `outdated` | replaced by another proposal before any of it was built |
+
+```mermaid#show
+stateDiagram-v2
+    [*] --> drafted
+    drafted --> accepted
+    drafted --> rejected
+    drafted --> outdated
+    accepted --> implemented_in_part
+    accepted --> implemented
+    accepted --> outdated
+    implemented_in_part --> implemented
+    implemented_in_part --> superseded
+    implemented --> superseded
+    implemented_in_part: implemented in part
+```
+
+A proposal with anything of it built is never `drafted` or `accepted`.
+Building any part of a proposal accepts it and moves it to
+`implemented in part`, in the same change that lands the code.
+
+`superseded` and `outdated` differ only in whether anything was built: a
+replaced proposal that was implemented, even in part, is `superseded`; one that
+never was is `outdated`.
+
+Details go in their own header fields, never on the status line:
+
+- `**Superseded by**:` names the replacing proposal of a `superseded` or
+  `outdated` one.
+- `**Superseded in part by**:` names a proposal that replaces some rules of
+  one that keeps its status.
+- `**Extended by**:` names proposals that build on one without replacing it.
+- `**Depends on**:` names proposals whose decisions this one assumes.
+- `**Issues**:` names the issues that carry the implementation.
+
+[[ADR-status|ADR status]] reads every status line and flags a value outside
+this list. [[open-questions|Open questions]] counts what each proposal still
+has to settle before it can be accepted.
+
+## Map
+
+How the proposals depend on one another. An arrow reads "assumes the decision
+of".
+
+```mermaid#show
+flowchart BT
+    P1[LEN-0001<br/>a language for reasoning]
+    P2[LEN-0002<br/>two levels, one executable]
+    P3[LEN-0003<br/>the ontology level]
+    P4[LEN-0004<br/>LEN in HyperMarkdown]
+    P5[LEN-0005<br/>formal contexts]
+    P6[LEN-0006<br/>goals and evidence]
+    P7[LEN-0007<br/>knowledge state]
+    P8[LEN-0008<br/>lineage and freshness]
+    P9[LEN-0009<br/>HQL integration]
+    P10[LEN-0010<br/>Rust workspace]
+    P11[LEN-0011<br/>examples are tests]
+    P12[LEN-0012<br/>reflection: conclude]
+    P13[LEN-0013<br/>disposable state, plan, apply]
+    P14[LEN-0014<br/>command line]
+    P15[LEN-0015<br/>lint]
+    P2 --> P1
+    P3 --> P2
+    P4 --> P3
+    P5 --> P3
+    P6 --> P5
+    P7 --> P6
+    P8 --> P7
+    P9 --> P7
+    P9 --> P4
+    P10 --> P2
+    P11 --> P2
+    P11 --> P4
+    P12 --> P6
+    P13 --> P7
+    P14 --> P2
+    P14 --> P13
+    P15 --> P2
+    P15 --> P14
+```
+
+## Index
+
+| ID | Status | Title |
+| --- | --- | --- |
+| [LEN-0001](LEN-0001/index.hmd) | drafted | LEN is a language for reasoning |
+| [LEN-0002](LEN-0002/index.hmd) | drafted | Two levels, one executable: the ontology level and the formal level |
+| [LEN-0003](LEN-0003/index.hmd) | drafted | The ontology level: types, constants, relations, forms, facts and claims |
+| [LEN-0004](LEN-0004/index.hmd) | drafted | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card |
+| [LEN-0005](LEN-0005/index.hmd) | drafted | Formal contexts and embedded object languages |
+| [LEN-0006](LEN-0006/index.hmd) | drafted | Inquiry: goals, evidence, methods and justification |
+| [LEN-0007](LEN-0007/index.hmd) | drafted | The knowledge state: an event ledger, an artifact store and Git |
+| [LEN-0008](LEN-0008/index.hmd) | drafted | Lineage, freshness and maintenance policies |
+| [LEN-0009](LEN-0009/index.hmd) | drafted | HQL integration: the `len` module and methods implemented in HQL |
+| [LEN-0010](LEN-0010/index.hmd) | drafted | The Rust workspace: crates and their boundaries |
+| [LEN-0011](LEN-0011/index.hmd) | drafted | Examples are tests: the example corpus and its expectations |
+| [LEN-0012](LEN-0012/index.hmd) | drafted | Reflection: `conclude`, `challenge`, `review` and `revise` |
+| [LEN-0013](LEN-0013/index.hmd) | drafted | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply |
+| [LEN-0014](LEN-0014/index.hmd) | drafted | The command-line interface |
+| [LEN-0015](LEN-0015/index.hmd) | drafted | Lint: warnings about sources that are valid but suspect |

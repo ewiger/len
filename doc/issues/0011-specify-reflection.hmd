@@ -1,0 +1,25 @@
+# 0011 — Specify reflection: `conclude`, `challenge`, `review`, `revise`
+
+Status: todo
+Proposals: [[LEN-0012]], [[LEN-0006]]
+Related: [epistemic goals and evidence](../notes/len-design/04-inquiry-language.md),
+[complete inquiry cycles](../notes/len-design/07-inquiry-cycles.md)
+
+`conclude` replaced the noun `judgment` on 2026-11-29, and with it the idea that
+a conclusion is written by hand with a status field. [[LEN-0012]] frames
+reflection as goals but leaves most of it open: how justifications are weighed,
+what the outcomes of a conclusion are, what `revise` takes, and whether
+`resolve` is needed.
+
+## Expected
+
+[[LEN-0012]] answers its open questions, and the membership and ancestry cycles
+of the notes are rewritten with `conclude`, `challenge`, `review` and `revise`
+as examples under `examples/formal/`.
+
+## Done when
+
+- [ ] Every open question of [[LEN-0012]] is answered or moved, with a reason.
+- [ ] The membership cycle reads end to end in the new vocabulary.
+- [ ] The nouns-and-verbs rule of [[LEN-0006]] holds for every keyword of the
+  reflection family.

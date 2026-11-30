@@ -1,0 +1,123 @@
+# LEN-0011: Examples are tests: the example corpus and its expectations
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);
+design discussion of 2026-11-29 on an examples folder with tests
+**Depends on**: [[LEN-0002]], [[LEN-0004]]
+
+## Abstract
+
+Every program under `examples/` is a test. An example states what `len` must say
+about it in an **expectation file** beside it: the diagnostics of `len check`,
+of `len check --ontology-only`, and, for formal-level examples with a fixed
+backend fixture, the events a `len run` records. `cargo test` runs the whole
+corpus through the `len` binary and compares. An example that documents a
+feature therefore cannot silently stop working, and an example whose
+expectation is wrong is a failing test, not a stale page.
+
+## Motivation
+
+- The archived implementation had a sorting corpus that drifted from the
+  documentation. Examples that are not run are claims nobody checks, which is
+  an odd thing for a language about checking claims.
+- The three inquiry cycles of the notes (membership, ancestry, model
+  comparison) are the acceptance scenarios of the whole design. They should be
+  executable the day they can be.
+
+## Goals
+
+- One place for examples, and every one of them runs in CI.
+- Rejection cases are examples too, with their exact diagnostics.
+
+## Non-goals
+
+- Examples are not the unit tests of a crate; crates keep their own.
+- No real backends in CI. Lean and HQL methods run against recorded fixtures.
+
+## Specification
+
+### Layout
+
+```text
+examples/
+  ontology/              L0 programs: pass with and without --ontology-only
+    membership.len
+    membership.expect.toml
+  formal/                L1 programs: pass at the formal level, fail ontology-only
+    ancestry.len
+    ancestry.expect.toml
+  hmd/                   a small vault of cards with len#eval cells
+    .hmd/config.toml
+    people/Alice.hmd
+    people/Alice.expect.toml
+    ...
+  reject/                programs that must fail, one rule each
+    ambiguous-form.len
+    ambiguous-form.expect.toml
+```
+
+### Expectations
+
+An expectation file states the outcome of each mode.
+
+```toml
+[check]                       # len check
+status = "ok"
+
+[check.ontology-only]         # len check --ontology-only
+status = "error"
+diagnostics = [
+  { rule = "LEN-L0-001", line = 12, column = 1, construct = "prove" },
+]
+
+[run]                         # len run, against recorded backend fixtures
+fixtures = "fixtures/ancestry"
+events = ["GoalOpened", "BackendInvoked", "ProofVerified"]
+```
+
+- Every `.len` file and every card with a `len#eval` cell under `examples/` MUST
+  have an expectation, or be listed as documentation-only in
+  `examples/index.toml` with a reason.
+- Diagnostics MUST be compared by rule identifier, position and named fields,
+  never by message text, because messages may change.
+- A `[run]` expectation MUST name recorded fixtures; the corpus MUST NOT contact
+  a real backend.
+- A card example's rendered output MUST equal its committed rendered form
+  (`len render --emit after` produces no diff).
+
+### The harness
+
+- `tests/examples.rs` MUST discover the corpus, run the `len` binary on each
+  entry in each mode the expectation names, and report every mismatch, not the
+  first.
+- `LEN_BLESS=1 cargo test` MAY rewrite expectations from actual output, for
+  review in the diff.
+
+## Alternatives considered
+
+- **Expectations as comments inside the example.** Keeps one file, but makes the
+  example harder to read as documentation and couples positions to the comment
+  lines.
+- **Snapshot files of whole output.** Brittle against message changes; the
+  structured expectation compares what matters.
+
+## Reference Implementation
+
+- `examples/` seeded with the fixtures of the design notes.
+- `tests/examples.rs` and a small expectation parser.
+
+## Test Plan
+
+The harness tests itself: an example with a deliberately wrong expectation
+under `tests/fixtures/` fails with a mismatch report naming the field.
+
+## Open Questions
+
+- TOML or YAML for expectation files?
+- Are the examples also published on the documentation site, rendered?
+- How are backend fixtures recorded: by a `len run --record` mode, or by hand?
+
+## Changelog
+
+- 2026-11-29: drafted

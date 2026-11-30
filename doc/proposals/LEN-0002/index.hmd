@@ -1,0 +1,183 @@
+# LEN-0002: Two levels, one executable: the ontology level and the formal level
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [architecture and language levels](../../notes/len-design/01-architecture.md);
+design discussion of 2026-11-29 on running `len` ontology-only
+**Depends on**: [[LEN-0001]]
+
+## Abstract
+
+LEN has two levels. **L0, the ontology level**, declares a universe of
+discourse: types, constants, relations, named forms, facts and claims. **L1,
+the formal level**, is L0 plus formal contexts, formal meaning, evidence,
+methods, goals, conclusions and policies. L0 is a grammatical subset of L1, and
+L1 is a conservative extension: every valid L0 program is a valid L1 program
+with unchanged meaning. There is one executable, `len`. It runs at the formal
+level by default. Run with `--ontology-only`, it accepts only L0, reports every
+L1 construct as an error, and never opens a goal, starts a backend or writes the
+knowledge state. The ontology level is mostly written inside HyperMarkdown
+cards, mixed with natural language ([[LEN-0004]]).
+
+## Motivation
+
+- Most of a knowledge base is ontology: what the things are and how they are
+  related. Authors writing cards about people, models or experiments should be
+  able to write that much of LEN, and be told when they have written more,
+  without learning contexts and proof obligations.
+- An ontology-only run is pure and fast: parse, resolve, check. It can run in an
+  editor, a pre-commit hook or a publishing step where starting a solver or
+  writing a database is not acceptable.
+- The archived design had three layers (natural spec, structural core,
+  generation contract) with different purposes and no subset relation between
+  them. A program could not move from one to the next without being rewritten.
+  A subset relation removes that seam.
+
+## Goals
+
+- An L0 program never changes meaning when L1 is enabled.
+- The boundary between the levels is a property of the grammar, checked by the
+  parser, not a convention.
+- One binary, one module system, one name-resolution algorithm for both levels.
+
+## Non-goals
+
+- No third level. Generation contracts and natural-language specification as
+  separate layers are retired ([[LEN-0001]]). Natural language lives in the
+  prose of HyperMarkdown cards around L0 declarations, not in a LEN level of its
+  own.
+- No per-level file extension. A `.len` file and a `len#eval` cell are the same
+  language at either level.
+
+## Specification
+
+### The levels
+
+The two levels differ in what may be declared, not in how a shared construct is
+read.
+
+```mermaid#show
+flowchart TB
+    subgraph L1[L1: formal level]
+        direction TB
+        subgraph L0[L0: ontology level]
+            O[type / rel / form<br/>constants / fact / claim]
+        end
+        C[context / assume / define / formal / model]
+        E[evidence / observe / method / evaluate]
+        G[prove / justify / validate / challenge / ...]
+        J[conclude / decide / accept / publish / policy]
+    end
+    O --> C --> E --> G --> J
+```
+
+| | L0: ontology level | L1: formal level |
+| --- | --- | --- |
+| Declares | A universe of discourse | Formal meaning and intellectual goals over it |
+| Constructs | `import`, `type`, `rel`, `form`, constants, `fact`, `claim` ([[LEN-0003]]) | L0, plus contexts and formal representations ([[LEN-0005]]), plus evidence, methods and goals ([[LEN-0006]]), conclusions ([[LEN-0012]]) and policies ([[LEN-0008]]) |
+| Describes | What is known or claimed | What remains to be established, and how it was established |
+| Effects | None | Goals, backend runs, state events |
+
+- Every construct of L0 MUST be valid at L1 with the same meaning. A rule of L1
+  that would change how an L0 declaration elaborates is a defect in that rule.
+- L1 MUST NOT reinterpret an L0 `fact` or `claim` implicitly. A claim acquires
+  formal meaning only through an explicit `formal` declaration in a named
+  context ([[LEN-0005]]).
+- Whether `rule` belongs to L0, and what it means, is open ([[LEN-0003]]).
+  Until it is decided, `rule` is a reserved keyword at both levels and is
+  reported as not yet specified, so that either decision breaks no program.
+
+### The executable
+
+`len` is a single executable whose level is a mode of the run, not a separate
+tool. The full command set is [[LEN-0014]]'s; this proposal fixes only how the
+level is chosen.
+
+```text
+len check  [--ontology-only] PATH...     parse, resolve and check
+len render [--ontology-only] CARD...     evaluate len#eval cells and write their output
+len run    PATH...                       pursue open goals (formal level only)
+len state | plan | apply ...             the local state and targets (formal level only)
+```
+
+- `len` MUST run at the formal level unless `--ontology-only` is given.
+- Under `--ontology-only`, every L1 construct MUST be reported as an error at
+  its keyword, naming the construct and the level: `` `prove` is a formal-level
+  construct; this run is ontology-only ``. The run MUST continue, so that one
+  pass reports every such construct.
+- Under `--ontology-only`, `len` MUST NOT open goals, invoke backends, read
+  secrets, or write `.len/` ([[LEN-0007]]). It MAY read `len.toml`.
+- `len run`, `len state`, `len plan` and `len apply` MUST refuse
+  `--ontology-only` with a usage error, because they exist only to do what an
+  ontology-only run forbids.
+- A project MAY default to ontology-only in `len.toml`
+  (`level = "ontology"`). The command line overrides configuration in both
+  directions; `--formal` is the explicit spelling of the default for that
+  purpose.
+
+```mermaid#show
+flowchart LR
+    S[.len files and<br/>len#eval cells] --> P[parse]
+    P --> R[resolve names]
+    R --> K[check]
+    K --> Q{"--ontology-only?"}
+    Q -->|yes| D[diagnostics<br/>no effects]
+    Q -->|no| G[elaborate contexts,<br/>formal meaning, goals]
+    G --> X[len run: pursue goals<br/>through backends]
+    X --> ST[(.len/ knowledge state)]
+```
+
+### Diagnostics
+
+The level boundary is checked by the parser, so it is reported like a syntax
+error.
+
+- The diagnostic for an L1 construct in an ontology-only run MUST carry a
+  stable rule identifier (proposed: `LEN-L0-001`), the source position of the
+  keyword, and the name of the construct.
+- An L1 construct inside a `len#eval` cell is reported at its position in the
+  card, not in the extracted cell ([[LEN-0004]]).
+
+## Alternatives considered
+
+- **Three levels, as in the archived design.** Rejected: see Motivation.
+- **A `--level 0|1` option.** Rejected in the discussion of 2026-11-29: the
+  formal level is what `len` is for, and ontology-only is a restriction on it.
+  A flag that names the restriction reads better than a number that names a
+  level.
+- **Two executables (`len0`, `len`).** Rejected: two binaries drift, and the
+  ontology level would need its own release and packaging for no gain.
+- **A `level` declaration in each file.** Not adopted for now. It would make a
+  file's level visible where it is read, but a file that declares `level 0` and
+  is imported into an L1 module raises questions the subset relation already
+  answers. Kept as an open question.
+
+## Reference Implementation
+
+- `crates/len-cli`: the `--ontology-only` and `--formal` options, and the
+  refusal of `run` and `state` under the former ([[LEN-0010]]).
+- `crates/len-syntax`: one parser with a level gate on every L1 keyword.
+
+## Test Plan
+
+- Every example under `examples/ontology/` passes `len check --ontology-only`
+  and `len check`, and yields the same elaborated declarations under both
+  ([[LEN-0011]]).
+- Every example under `examples/formal/` passes `len check` and fails
+  `len check --ontology-only` with exactly the expected `LEN-L0-001`
+  diagnostics.
+- `len run --ontology-only` exits with a usage error and writes nothing.
+
+## Open Questions
+
+- Is `--ontology-only` also given a short spelling for scripts?
+- May a file or a card declare that it is ontology-only, so that a formal-level
+  run still rejects L1 constructs in it?
+- Does `len check` at the formal level resolve contexts and formal blocks only
+  syntactically, or does it invoke an object-language frontend (which may be a
+  backend) to check them?
+- Is `rule` an L0 construct ([[LEN-0003]])?
+
+## Changelog
+
+- 2026-11-29: drafted

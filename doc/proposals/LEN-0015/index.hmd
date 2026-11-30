@@ -1,0 +1,166 @@
+# LEN-0015: Lint: warnings about sources that are valid but suspect
+
+**Status**: drafted
+**Created**: 2026-11-30
+**Source**: design discussion of 2026-11-30 on the state model of [[LEN-0013]]:
+`len check` reports what is wrong, and nothing reports what is valid but
+probably not meant
+**Depends on**: [[LEN-0002]], [[LEN-0014]]
+
+## Abstract
+
+`len lint` reads the same sources as `len check` and reports **lints**:
+findings about declarations that parse, resolve and check, but are probably not
+what the author meant. A lint is a named rule with a default severity of
+`warning`. Lints never change what a source means: a project with lint
+findings checks, plans and applies exactly as it would without them. Rules are
+turned off, or raised to errors, in the project configuration. `len lint`
+reads sources only; it opens neither the state nor a knowledge base.
+
+## Motivation
+
+- `len check` answers one question: is this source well formed? A declaration
+  that nothing refers to, or a goal that no method can pursue, is well formed
+  and still almost always a mistake. Today nothing reports it.
+- A declarative language hides such mistakes longer than an imperative one. A
+  declaration that has no effect produces no failure; it produces nothing, and
+  the author finds out when an expected card is missing from a plan.
+- The diagnostic format of [[LEN-0014]] already carries a rule name
+  (`severity[rule]`). The rules need a home before the first is written.
+
+## Goals
+
+- Every lint has a stable name, so it can be configured and searched for.
+- A lint finding never blocks `check`, `plan` or `apply`, unless the project
+  asked for that.
+- Linting needs no state, no backend and no knowledge base, so it runs in an
+  editor and in a pre-commit hook.
+
+## Non-goals
+
+- No automatic fixes in the first release.
+- No style rules about layout. Layout belongs to `len fmt`.
+- No lints written by users. The rule set is LEN's own.
+- No lints about the knowledge base. What differs between the declarations and
+  a knowledge base is drift, and is reported by `len plan` ([[LEN-0013]]).
+
+## Specification
+
+### What a lint is
+
+A lint is a rule about checked sources that reports a finding and changes
+nothing.
+
+- A lint MUST run only on sources that `len check` accepts. On sources with
+  errors, `len lint` MUST report the errors and no lints, because a finding
+  about a source that does not check is noise.
+- A lint MUST NOT change the meaning of a source, the result of a plan or the
+  content of a card. It is advice about the sources, not part of the
+  language.
+- A lint MUST have a name in lower case with hyphens (`unreferenced-claim`),
+  unique among lints and never reused for a different rule, because scripts and
+  configuration refer to it.
+- A finding MUST be printed in the diagnostic format of [[LEN-0014]]:
+  `path:line:column: warning[unreferenced-claim]: message`.
+
+### The command
+
+`len lint` is a source command, beside `check`, `render` and `fmt`.
+
+```text
+len lint [PATH...] [--deny RULE|warnings] [--allow RULE]
+```
+
+- `len lint` MUST read `.len` files and `len#eval` cells exactly as `len check`
+  does, and MUST NOT open the state or a knowledge base.
+- `len lint` MUST work in an ontology-only run ([[LEN-0002]]). A lint about a
+  formal-level construct simply finds nothing there.
+- `len lint` MUST exit `0` when every finding is a warning, and `1` when a
+  finding is an error, whether by a rule's configured severity or by `--deny`.
+- `--deny warnings` MUST raise every warning to an error, for CI.
+- `len check` MUST NOT report lints. One command answers "is it well formed",
+  the other "is it probably what you meant", and a script chooses which it
+  needs.
+
+### Configuration
+
+The project decides which rules apply, in the project configuration.
+
+```toml
+[lint]
+unreferenced-claim = "warn"       # the default
+goal-without-method = "deny"      # an error in this project
+unused-import = "allow"           # off
+```
+
+- Each rule MUST accept `allow` (off), `warn` and `deny` (an error).
+- A rule name the configuration uses and LEN does not know MUST itself be a
+  warning, so that a misspelt rule is noticed and a rule removed in a later
+  release does not break a project.
+- Command-line `--allow` and `--deny` MUST override the configuration for one
+  run.
+
+### The first rules
+
+The first release ships a small set, each of which has caught a real mistake in
+the example corpus or the design notes.
+
+| Rule | Reports |
+| --- | --- |
+| `unreferenced-claim` | a claim that no goal, justification or card declaration refers to |
+| `goal-without-method` | a goal for which no method in scope could produce a result |
+| `unused-import` | an imported module of which no name is used |
+| `unused-definition` | a type, constant or relation that nothing uses and that is not exported |
+| `shadowed-name` | a local name that hides a name of the enclosing module |
+| `empty-context` | a formal context that declares nothing |
+
+- The rule set MAY grow in any release. A new rule MUST default to `warn`, so
+  that an upgrade never turns a passing `--deny warnings` build into a failing
+  one without a line in the release notes naming the rule.
+- The names of constructs in this table follow [[LEN-0003]], [[LEN-0005]] and
+  [[LEN-0006]] as drafted. If the vocabulary of goals changes, the rules are
+  renamed with it before this proposal is accepted.
+
+## Alternatives considered
+
+- **Warnings from `len check`, and no `lint` command.** Not rejected; see Open
+  Questions. It saves a command and a second CI step. It loses the plain
+  reading of `check` as "well formed or not", and makes every `check` in an
+  editor pay for rules that need the whole project.
+- **Lints as part of `len plan`.** Rejected: a plan needs the state and a
+  knowledge base, and a lint needs neither.
+- **User-defined lints, written in LEN or HQL.** Rejected for the first
+  release: the rule interface would be frozen before the first six rules have
+  shown what a rule needs.
+
+## Reference Implementation
+
+- `crates/len-lint`: the rule trait, the rule registry, the first rules. It
+  depends on the checked representation of `len-core`, and on nothing that
+  touches the state ([[LEN-0010]]).
+- `crates/len-cli`: `len lint` ([[LEN-0014]]).
+
+## Test Plan
+
+- Each rule has one example that triggers it and one that does not, in the
+  example corpus ([[LEN-0011]]), with the exact diagnostic line expected.
+- A source with a check error yields the error and no lint findings.
+- `len lint --deny warnings` exits `1` on a source with one warning, and `0` on
+  a clean source.
+- An unknown rule name in the configuration yields one warning naming it.
+- `len lint --ontology-only` runs and creates no state directory.
+
+## Open Questions
+
+- Is `lint` a command of its own, or are lints warnings of `len check`, raised
+  to errors by a flag?
+- Can a finding be silenced in the source, at the declaration it is about, and
+  with what syntax?
+- Do the rules that need the whole project (`unreferenced-claim`,
+  `unused-definition`) run when `len lint` is given a single path?
+- Does `len lint` belong in the first release, or after `check` and `fmt`?
+- Is there a lint level between `warn` and `allow`, shown only on request?
+
+## Changelog
+
+- 2026-11-30: drafted

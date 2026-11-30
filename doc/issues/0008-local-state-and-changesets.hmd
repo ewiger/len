@@ -1,0 +1,19 @@
+# 0008 — The local state: changesets, the ledger and the artifact store
+
+Status: backlog
+Proposals: [[LEN-0007]], [[LEN-0013]]
+Related: `crates/len-state`
+
+## Expected
+
+`.len/state.db` with the ledger and projections of [[LEN-0007]]; the
+content-addressed artifact store; the changeset lifecycle of [[LEN-0013]]
+(`len state new`, `update`, `commit`, `discard`), with commit atomic under a
+crash; `len state show`, `log`, `rebuild` and `export`.
+
+## Done when
+
+- [ ] A crash injected after every statement of a commit leaves the ledger
+  unchanged or fully committed.
+- [ ] `len state rebuild` reproduces every projection byte for byte.
+- [ ] `len init` ignores `.len/` in Git.

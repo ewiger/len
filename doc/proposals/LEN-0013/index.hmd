@@ -1,0 +1,478 @@
+# LEN-0013: Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: design discussions of 2026-11-29 and 2026-11-30: borrow the
+declarative state model of Terraform, and take it literally. Declarations say
+what should be there; the knowledge base is what is there; the local state is a
+cache between them and can be deleted
+**Depends on**: [[LEN-0007]]
+
+## Abstract
+
+LEN manages knowledge the way a declarative infrastructure tool manages
+resources. **Declarations** in the sources say what should exist. The
+**knowledge base** is what exists: a vault of cards, evidence artifacts and
+recorded facts, written by LEN, by people and by other tools. Between them is
+the **state**, `.len/state/`: what LEN has computed and what it has read from
+the knowledge base. The state is a cache. It is never a source of truth, has no
+commit, and can be deleted at any time. Two commands connect the three.
+`len plan` evaluates the declarations, runs whatever reasoning a declared value
+still needs, reads the knowledge base, and lists the differences. `len apply`
+writes them, one resource at a time, and writes nothing a plan did not show.
+Every resource LEN writes carries a **stamp** saying what it is and what was
+written, so that a later plan, on any machine, can tell an untouched resource
+from an edited one without a local record. There are no changesets, and no
+`publish`: what goes into the knowledge base is declared as a thing that
+exists, not ordered as an action.
+
+## Motivation
+
+- LEN is a declarative language. A statement such as `publish X to T` is an
+  order, and an order has no place among declarations: it says what to do, not
+  what is there. The Terraform analogy only holds if LEN declares resources and
+  lets `plan` work out the actions.
+- The first draft of this proposal made `.len/` a second source of truth:
+  results were committed into it, and what a vault should contain was read from
+  it. Then two working copies disagree, a fresh clone knows nothing, and losing
+  the directory loses knowledge. A state that anything depends on has to be
+  shared, merged and backed up, and a local database can be none of these.
+- The boundary between internal and external is not one of location. In local
+  development everything is on one disk. It is one of who writes. Only LEN
+  writes the state, and LEN can recompute it, so it is disposable. People and
+  other tools also write the knowledge base, so LEN cannot assume what is
+  there: it has to read, compare and plan.
+- HQL browses the knowledge base and must find the results of reasoning there,
+  as data ([[len-vs-hql]]). A result that lives only in a local cache is
+  invisible to every reader.
+
+## Goals
+
+- Nothing reaches the knowledge base that was not shown in a plan first.
+- A change made in the knowledge base by someone else is detected, and never
+  silently overwritten.
+- Deleting `.len/state/` loses nothing that was applied. The next plan differs
+  from the previous one only in recomputing work that was never applied.
+- Two working copies of one project, planning against one knowledge base, see
+  the same recorded state, because it is read from the knowledge base.
+
+## Non-goals
+
+- No long-term internal state. Nothing in `.len/state/` is required to be
+  there.
+- No changesets and no local commit. `apply` is the only operation that makes
+  anything durable.
+- No shared state service. The knowledge base is where working copies meet.
+- No distributed transaction across knowledge bases. `apply` is a saga, not a
+  two-phase commit.
+- No adoption of Terraform's language or file format. Only the state model is
+  borrowed.
+
+## Specification
+
+### Three things and one boundary
+
+LEN distinguishes what is declared, what it has computed, and what it finds.
+
+| Terraform | LEN |
+| --- | --- |
+| Configuration (`.tf`) | Declarations: `.len` files and `len#eval` cells |
+| Evaluated configuration, values known after computation | The state `.len/state/`: evaluated declarations, computed results not yet applied, a copy of the stamps last read |
+| State file in a backend | The stamps inside the resources, and the manifest, both in the knowledge base |
+| Real infrastructure | The knowledge base: its cards, artifacts and records as they are now |
+| Provider | A target kind: `hmd` first |
+| Resource | An owned card, a managed region or a record |
+| `terraform plan`, `terraform apply` | `len plan`, `len apply` |
+| `terraform import` | `len import` |
+| Drift | A resource differs from what its stamp says LEN wrote |
+
+```mermaid#show
+flowchart LR
+    SRC[declarations<br/>.len files, len#eval cells] -->|evaluate, run methods| ST[(state .len/state/<br/>a cache, deletable)]
+    KB[(knowledge base<br/>cards, artifacts, records,<br/>each with a stamp)] -->|import: read stamps and bytes| ST
+    ST --> PL[len plan]
+    PL -->|create / update / retire,<br/>drift and conflicts reported| AP[len apply]
+    AP -->|saga steps: resource with its stamp| KB
+```
+
+- **Desired** is what the declarations evaluate to. It MUST be computed from
+  the sources on every plan, and MUST NOT be read from the state as a fact.
+  The state MAY supply a cached result when the inputs it was computed from are
+  unchanged ([[LEN-0008]]).
+- **Recorded** is what a resource's stamp says LEN last wrote.
+- **Actual** is the bytes in the knowledge base now.
+- The boundary between internal and external is who writes. Only LEN writes
+  the state. Anything a person, another tool or another working copy may write
+  is external, even on the same disk, and LEN MUST read it before deciding
+  anything about it.
+
+### The state is a cache
+
+`.len/state/` holds what one working copy has computed and read. Nothing
+depends on it surviving.
+
+```text
+.len/
+  config.toml        project configuration: targets, backends, policies   (committed)
+  local.toml         overrides for this machine: paths, budgets           (ignored)
+  state/             the state                                            (ignored, deletable)
+    cache.db         evaluated declarations, computed results
+    pending/         results computed by a plan and not yet applied
+    plans/           saved plans
+    lock
+```
+
+- `.len/state/` MUST NOT be committed to version control. `len init` MUST
+  write a `.gitignore` entry for `.len/state/` and for `.len/local.toml`, and
+  for nothing else under `.len/`.
+- `.len/config.toml` holds the project's long-term configuration and is
+  committed. It replaces `len.toml` at the project root.
+- Deleting `.len/state/` at any time MUST be supported. A plan computed after
+  the deletion MUST list the same actions as one computed before it, except
+  where a result that was never applied is computed again and comes out
+  differently.
+- Machine-local settings MUST live in `.len/local.toml`, outside the state, so
+  that deleting the state does not delete them.
+- Two processes in one working copy MUST be serialised by the lock, held for
+  the duration of a `plan` that runs methods or an `apply`. The lock protects
+  the cache, not the knowledge base.
+- A write to the cache MUST be atomic for one result: after a crash a result is
+  present whole or absent. There is no larger unit of local transaction.
+
+### Targets
+
+A target is a knowledge base LEN may write, declared in `.len/config.toml`.
+
+```toml
+[target.kb]
+kind = "hmd"
+vault = "../knowledge-base"        # a local path is still external
+root = "len"                       # the folder for cards LEN creates itself
+
+[target.team]
+kind = "hmd"
+vault = "/shared/team-vault"
+```
+
+- Only `len apply` MAY write a target. `len plan` and `len import` read it.
+  `len render --in-place` and `len fmt` write only the source files they are
+  given, which is editing declarations ([[LEN-0004]], [[LEN-0014]]).
+- A vault may hold declarations and be a target at once: its cards carry
+  `len#eval` cells, and LEN writes resources into it. LEN MUST write only
+  resources it owns, never an authored cell or authored text.
+
+### Resources
+
+A resource is one unit in a vault that LEN owns and maintains. The words for
+what a vault holds are HyperMarkDown's: card, vault, namespace, module,
+frontmatter, cell. LEN adds no word of its own for a card.
+
+| Resource | What it is | Who else writes it |
+| --- | --- | --- |
+| **owned card** | a HyperMarkDown card LEN created, under the target's `root`; body and frontmatter are LEN's | nobody, by intent |
+| **managed region** | a part of a card a person authored, between two markers | the person, outside the markers |
+| **record** | facts about one card, as YAML, kept beside that card | nobody, by intent |
+
+A card LEN should own is declared as a card that exists in a target.
+
+```len
+card MembershipCard in kb {
+    about: Membership
+    template: ClaimCard
+    include: evidence, justifications, conclusion
+}
+```
+
+- A card MUST be declared with the noun `card`, naming what exists and in
+  which target. There is no `publish` statement.
+- A declaration MAY stand for many cards, one for each value that satisfies a
+  condition (for example, one for each conclusion that is warranted and
+  accepted). The syntax of such a declaration is open.
+- A **managed region** is the part of an authored card between
+  `<!-- len:managed id=<resource> -->` and `<!-- /len:managed -->`. LEN MUST
+  write only inside it.
+- LEN MUST NOT write the frontmatter of an authored card. Frontmatter is what
+  the author wrote. Facts LEN works out about an authored card go into a
+  record beside it, and reach a reader as `card.metadata.len`, the way every
+  HQL extension contributes under a key named after itself and none writes into
+  the header ([[len-vs-hql]]).
+- A record is not a card: HyperMarkDown ignores a file without a card
+  extension, so a record adds no node to the namespace and cannot be linked to.
+- LEN MUST write a record for every computed value an applied card or region
+  depends on: the evidence it cites, the justifications, the conclusion. A
+  vault therefore never shows a card whose grounds exist only in a cache.
+- `retire` is what happens to a resource whose declaration was removed. LEN
+  MUST NOT delete a card: it marks the card historical, because authored cards
+  may link to it ([[LEN-0007]]). A retired record is marked superseded and
+  kept.
+
+### The stamp and the manifest
+
+What LEN last wrote is recorded in the knowledge base, beside what was written.
+
+```yaml
+len:
+  resource: card/MembershipCard
+  digest: sha256:9f2c…        # of the content LEN wrote, the stamp excluded
+  inputs: sha256:41ab…        # of the declarations and values it was computed from
+  applied: 2026-11-30T10:12:04Z
+```
+
+- Every resource MUST carry a stamp: in the frontmatter of an owned card, in
+  the opening marker of a managed region, or as the `len` key of a record.
+- `digest` lets any working copy detect an edit: the content no longer hashes
+  to it. `inputs` lets any reader detect staleness: the declarations no longer
+  hash to it. Neither needs a local record.
+- Each target MUST hold a **manifest**, a list of the resources LEN owns there
+  with their paths. A resource that is listed and absent was deleted in the
+  knowledge base; one that is absent and not listed was never created. Stamps
+  alone cannot tell these apart.
+- Where a stamp and the manifest disagree, the stamp wins and the manifest is
+  repaired at the next apply, since the stamp travels with the content it
+  describes.
+
+### Plan
+
+`len plan` works out what an apply would do. It writes the cache, and nothing
+else.
+
+```mermaid#show
+flowchart TD
+    A[evaluate the declarations] --> B{a declared value is<br/>missing or stale?}
+    B -->|yes| C[run its method,<br/>keep the result as pending]
+    B -->|no| D
+    C --> D[import: read the manifest,<br/>stamps and bytes of the target]
+    D --> E[compare desired, recorded, actual]
+    E --> F[print and save the plan]
+```
+
+1. **Evaluate.** Parse, resolve and check the declarations, as `len check`
+   does.
+2. **Compute.** For each declared value that has no current result, run the
+   method that produces it: a solver, a model, a collection of evidence. Keep
+   the result in `.len/state/pending/`.
+3. **Import.** Read the target's manifest and, for each resource, its stamp and
+   its bytes.
+4. **Compare.** Decide one action for each resource, by the table below.
+
+| Desired vs recorded | Actual vs recorded | Action |
+| --- | --- | --- |
+| same | same | unchanged |
+| different | same | update |
+| declared, no stamp, not in the manifest | absent | create |
+| same | different | drift: reported, no action |
+| different | different | conflict: reported, no action |
+| any | absent, but in the manifest | deleted in the knowledge base: reported, no action |
+| declaration removed | same | retire |
+| declaration removed | different | conflict: reported, no action |
+
+```text
+$ len plan --target kb
+len will perform the following actions on target kb (../knowledge-base):
+
+  + create   len/claims/membership.hmd              card MembershipCard     
+  + create   len/claims/membership.facts.yaml       record conclusion/Membership
+  ~ update   len/evidence/register.hmd              inputs changed
+  ~ update   people/bob.hmd  region membership      conclusion changed
+  ! conflict len/claims/ancestry.hmd                edited in the knowledge base since it was applied
+  ? unknown  card AncestryCard                      conclusion/Ancestry not computed (--no-run)
+  = 12 resources unchanged
+
+Plan: 2 to create, 2 to update, 1 conflict, 1 unknown. Saved to .len/state/plans/0007.plan
+```
+
+- `len plan` MUST NOT write a target.
+- A plan MUST show the content it would write, so that the first goal holds.
+  This is why methods run during the plan and not during the apply.
+- A plan spends budget and may take long. `len plan --no-run` MUST skip the
+  compute step: a value with no current result is shown as unknown, and every
+  resource that depends on it is listed as not yet plannable.
+- A plan MUST record what it was computed from: the digest of the declarations,
+  and each affected resource's actual digest.
+- A result is **pending** until it is applied. A pending result that is lost
+  with the state is computed again, and may come out differently. That is
+  harmless, because nothing in the knowledge base relied on it.
+- Drift, a conflict and a deletion MUST NOT be written over by `apply`. They
+  are resolved by a person: by editing the knowledge base back, by changing the
+  declarations so that desired matches, or by forcing one resource with
+  `len apply --replace <resource>`.
+
+### Apply is a saga
+
+`len apply` writes as much of a plan as it can. It computes nothing.
+
+```mermaid#show
+sequenceDiagram
+    participant U as len apply
+    participant S as state (cache)
+    participant K as knowledge base
+    U->>S: lock, load the plan, check the declarations are unchanged
+    loop each action in the plan
+        U->>K: read the resource's actual digest
+        alt digest as planned
+            U->>K: write content and stamp to a temporary file, then rename
+            alt write succeeded
+                U->>S: mark the pending result applied
+            else write failed
+                U-->>U: note step failed, resource untouched
+            end
+        else digest changed since the plan
+            U-->>U: note step skipped: changed since the plan
+        end
+    end
+    U->>K: update the manifest
+    U->>S: unlock
+    U-->>U: report applied, skipped, failed. Exit 0 only if all applied
+```
+
+- `apply` MUST refuse a plan when the declarations no longer hash to the digest
+  the plan recorded, and ask for a new plan.
+- `apply` MUST NOT run a method. Everything it writes was computed by the plan
+  it carries out.
+- Each step MUST re-check its resource's actual digest immediately before
+  writing, and skip the step if it changed since the plan. This is what
+  protects a knowledge base that two working copies apply to.
+- Each step MUST write atomically (a temporary file, then a rename), content
+  and stamp together, so that a resource is never half-written and never
+  without its stamp.
+- A card's records MUST be written before the card, so that an interrupted
+  apply leaves facts without a card and never a card without its facts.
+- A failed or skipped step MUST NOT undo steps already applied. The apply
+  continues; the next `plan` shows what remains.
+- `apply` without a saved plan MUST compute one, show it, and ask for
+  confirmation, unless `--yes` is given.
+
+### Import
+
+Import is how the state learns what is in a knowledge base.
+
+- Every `plan` MUST import first. An outdated, partial or deleted state is the
+  ordinary case, not a recovery case, and needs no special command.
+- `len import --target T <path> as <resource>` MUST take an existing card or
+  region, written by a person or another tool, under LEN's ownership: it
+  checks that the content matches what the named declaration evaluates to, and
+  if so adds the stamp and the manifest entry at the next apply. A mismatch is
+  reported as a conflict.
+- Import MUST read records as cached results where their `inputs` digest
+  matches the current declarations. A fresh working copy therefore plans
+  against an applied knowledge base without running any method again.
+
+### What is durable, and where
+
+Nothing is durable until it is applied.
+
+| What | Where it lives |
+| --- | --- |
+| What should exist | the declarations, in version control |
+| What LEN last wrote | the stamp in each resource, and the manifest |
+| Results that something relies on | records in the knowledge base |
+| History | the version control of the knowledge base |
+| Results not yet applied | `.len/state/pending/`, until applied or lost |
+| Large artifacts: traces, raw evidence | a content-addressed store, referenced by digest from records ([[LEN-0007]]) |
+
+A user who wants to keep a result applies it. There is no other way to keep
+one, and no result is kept by accident.
+
+### Effect on other proposals
+
+This rewrite changes decisions that other proposals, as drafted, still assume.
+
+- **The verbs of work** ([[LEN-0001]], [[LEN-0006]], [[LEN-0012]]). `publish`
+  is gone. The same argument applies to `conclude`: a declaration says that a
+  conclusion exists, and its value is computed. Whether every verb of work
+  becomes a noun is open, and is decided there.
+- **The knowledge state** ([[LEN-0007]]). The event ledger is no longer the
+  record of history, and `.len/` is no longer ignored as a whole. The layout
+  above replaces the one drafted there.
+- **HQL integration** ([[LEN-0009]]). HQL reads records in the knowledge base,
+  not the local state ([[len-vs-hql]]).
+- **The command line** ([[LEN-0014]]). `len run` and the whole `len state`
+  lifecycle (`new`, `update`, `commit`, `discard`, `adopt`, `recover`) go;
+  `len import` and `len plan --no-run` come.
+- **Freshness** ([[LEN-0008]]). Staleness is read from the `inputs` digest of a
+  stamp.
+
+## Alternatives considered
+
+- **A committed local state with changesets** (`new`, `update`, `commit`), the
+  first draft of this proposal. Rejected on 2026-11-30: it makes the local
+  state a second source of truth, which a fresh clone lacks and two working
+  copies disagree about.
+- **A `publish` statement, in the language or as a command.** Rejected: it is
+  an order among declarations.
+- **A separate `len run` before `len plan`.** Rejected: it gives computed
+  results a lifecycle of their own, which is the changeset again under another
+  name. Plan computes what it needs.
+- **Running methods during `apply`**, with values shown in the plan as known
+  after apply. Rejected: the plan could not show what will be written.
+- **The last-applied record kept locally, per target.** Rejected: it is lost
+  with the state and unknown to other working copies. A stamp travels with the
+  resource.
+- **Commit the state to version control.** Rejected: a live database is not
+  mergeable, and holds machine-local paths and budgets.
+- **`apply` as an all-or-nothing transaction.** Rejected: a vault is a
+  directory tree, possibly shared and synchronised by other tools; there is no
+  transaction to join.
+
+## Reference Implementation
+
+- `crates/len-state`: the cache, pending results, the lock. No ledger, no
+  commit protocol.
+- `crates/len-sync`: the `hmd` target kind, stamps, the manifest, import,
+  card and record rendering, the three-way comparison, plans, the saga
+  ([[LEN-0010]]).
+- `crates/len-cli`: `len plan`, `len apply`, `len import` ([[LEN-0014]]).
+
+## Test Plan
+
+- Deleting `.len/state/` after an apply, then `len plan`, yields a plan with no
+  actions and runs no method.
+- A fresh clone of the project, planned against an applied knowledge base,
+  yields a plan with no actions.
+- A card edited in the knowledge base after an apply appears as drift in the
+  next plan, and `apply` leaves it untouched.
+- A card deleted in the knowledge base appears as deleted, not as a create.
+- A card edited between `plan` and `apply` is skipped by that step, and the
+  rest of the plan is applied.
+- A declaration changed between `plan` and `apply` makes `apply` refuse the
+  plan.
+- `len plan --no-run` on a project with an uncomputed conclusion runs no
+  method, shows the value as unknown, and lists the dependent card as not
+  yet plannable.
+- An apply interrupted after any step leaves every written resource with a
+  valid stamp, and no card without its records.
+- `retire` leaves the card in place, marked historical.
+
+## Open Questions
+
+- What is the format of a record, and how is the file beside the card named?
+  Does it live next to the card, or under the vault's `.hmd/`, where
+  HyperMarkDown lets tools keep data about the vault?
+- Can an owned card also be a LEN constant or type, as an authored card can
+  ([[LEN-0004]])?
+- Is the manifest one file per target, or one per folder? Two working copies
+  applying at once both rewrite it; how is that made safe?
+- How is a declaration written that stands for many cards, without giving
+  LEN a query language ([[len-vs-hql]])?
+- Where does a person's acceptance of a conclusion live: as a declaration in
+  the sources, or as a record a person writes in the knowledge base, which
+  plan imports?
+- Can a person's edit to an owned card survive, other than by becoming a
+  declaration or evidence?
+- Are records written only for values a card depends on, or can a record
+  be declared on its own?
+- Does a plan cover several targets, and in which order are they applied?
+- Does history rely on the knowledge base being under version control, and
+  what if it is not?
+- Does a target kind other than `hmd` exist in the first release?
+- How are card templates written: in LEN, in HQL, or as HMD cards with
+  placeholders?
+
+## Changelog
+
+- 2026-11-29: drafted
+- 2026-11-30: rewritten. The local state becomes a deletable cache under
+  `.len/state/`; changesets, `publish` and the local last-applied record are
+  removed; stamps, the manifest, records and `len import` are added; `plan`
+  runs the methods and `apply` only writes. "Article" is replaced by
+  HyperMarkDown's own terms: an owned card, a managed region, a record

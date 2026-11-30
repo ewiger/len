@@ -1,0 +1,71 @@
+# LEN-NNNN: <Title>
+
+**Status**: drafted
+**Created**: YYYY-MM-DD
+**Source**: [document this record was derived from](<path>)
+**Depends on**: [[LEN-NNNN]]
+
+<!--
+ADR-style proposal skeleton. Copy to doc/proposals/LEN-NNNN/index.hmd and
+reserve the ID in doc/proposals/index.hmd. Fill each section; delete the guidance
+comments and any section that genuinely does not apply. House rules:
+  - Normative statements use RFC 2119 keywords in CAPS: MUST, MUST NOT, SHOULD, MAY.
+    Reserve them for real requirements; use plain prose for rationale.
+  - State a rule, then justify it in the next sentence.
+  - Cite another proposal, note or section by its name or a link, never by a
+    number standing in for the claim.
+  - A diagram is a `mermaid#show` cell; a plain `mermaid` fence is a listing.
+  - LEN source shown as an example is a plain `len` fence; a `len#eval` cell is
+    evaluated by `len render`.
+  - Never leave a value "TBD" in an accepted record: if unknown, it lives under
+    Open Questions.
+-->
+
+## Abstract
+
+One dense paragraph, present tense, stating *what changes*. No motivation, no selling.
+
+## Motivation
+
+Why the change is needed, and why now.
+
+## Goals
+
+- what this proposal sets out to guarantee
+
+## Non-goals
+
+- what this proposal explicitly does NOT do
+
+## Specification
+
+Normative description, in subsections that each open with a one-line framing
+sentence and then state rules as bullets.
+
+### <First rule area>
+
+- Rule stated with MUST / SHOULD / MAY, then its rationale.
+
+## Alternatives considered
+
+What else was weighed and why it lost.
+
+## Reference Implementation
+
+The crates and files to change and the tests to add.
+
+## Test Plan
+
+The examples and test suites that cover each rule, and the rejection cases with
+their exact diagnostics.
+
+## Open Questions
+
+Every unresolved decision, each phrased as a question. These MUST be resolved
+before Status moves from drafted to accepted.
+
+- <open decision>?
+
+## Changelog
+
+- YYYY-MM-DD: drafted

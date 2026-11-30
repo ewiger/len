@@ -1,0 +1,240 @@
+# LEN-0005: Formal contexts and embedded object languages
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [formal contexts and representations](../../notes/len-design/03-formal-contexts.md)
+**Depends on**: [[LEN-0003]]
+
+## Abstract
+
+A **context** is a named, versioned semantic anchor. It selects a logic or
+foundation, the ontology it interprets, the premises it accepts and the calculi
+available in it. Five formal-level declarations give meaning in a context:
+`context` declares one; `define` gives a symbol its meaning in a context;
+`formal` gives a claim a mathematical representation in a context; `model`
+represents a domain mathematically; `assume` adds a premise to a context. The
+body of `define`, `formal`, `model` and `assume` is written in the context's
+**object language** (first-order logic, Horn clauses, algebra, Lean, …),
+parsed by a frontend the context selects. The host grammar and the object
+languages compose; LEN is not a wrapper around them. A claim may have several
+formal representations in several contexts; that they correspond is a separate
+claim, never an assumption. A **translation** between contexts is a declared,
+identified object with stated guarantees.
+
+## Motivation
+
+- An L0 claim such as `transitive(ancestor)` names a property; it does not say
+  what transitivity means, in which logic, under which premises. Without that,
+  nothing can be proved or refuted.
+- The same claim reads differently in different worlds: under least-fixed-point
+  Horn semantics, `ancestor` defined by two clauses *is* transitive closure; in
+  first-order logic, the same two sentences as a biconditional do not force
+  it. A proof in one is not a proof in the other. LEN must make the context of
+  every result explicit.
+- HQL connects heterogeneous computational environments through sources and
+  destinations. Contexts are the same idea for mathematical environments.
+
+## Goals
+
+- Every formal representation, proof and result names the context revision it
+  belongs to.
+- One host grammar; object-language bodies parsed by pluggable frontends.
+- Translations carry their guarantees, so the direction a result may travel is
+  known.
+
+## Non-goals
+
+- No universal AST or logical framework every backend shares. LEN validates its
+  architecture against concrete dialects first; a common structural kernel may
+  emerge from them ([[LEN-0001]]).
+- No checking of object-language well-typedness by LEN itself when a frontend
+  delegates it to a backend (Lean, say).
+
+## Specification
+
+### Contexts
+
+A context is declared once and revised; every revision is identifiable.
+
+```len
+context Genealogy {
+    logic: fol
+    use Person, parent, ancestor
+}
+
+context GenealogyFixedPoint {
+    logic: horn
+    semantics: least_fixed_point
+    use Person, parent, ancestor
+}
+```
+
+- `logic` (or `foundation`) MUST name an object language known to the build:
+  one registered by a native frontend, or by a backend adapter that checks the
+  bodies itself (`lean`). An unknown name is an error.
+- `use` MUST list the L0 declarations the context interprets. A name the context
+  does not `use` is not in its signature, so a formal body that mentions it is
+  an error. Explicit listing keeps the interpretation of the ontology in a
+  context visible.
+- A context MAY list the facts it accepts as premises (`facts: member(*,
+  CERN)`, or `facts: all`). Without it, no fact of L0 is a premise.
+- A context's identity MUST be its name and a revision. The revision changes
+  whenever anything the context declares, uses, defines or assumes changes
+  ([[LEN-0008]]).
+- Lexical scope, module imports, mathematical semantics and backend
+  implementation MUST stay separate: importing a module does not import a
+  context's assumptions, and choosing a backend does not change a context's
+  logic.
+
+### `formal`, `define`, `model`, `assume`
+
+These four give meaning; none of them establishes anything.
+
+| Declaration | Gives meaning to | Example |
+| --- | --- | --- |
+| `formal C in K { … }` | the claim `C`, in context `K` | a sentence of FOL |
+| `define s in K { … }` | the symbol `s`, in `K` | Horn clauses for `ancestor` |
+| `model M in K { … }` | a domain, as a mathematical structure | `P * V = n * R * T` |
+| `assume in K { … }` | `K`'s premises | `gaussian_measurement_error` |
+
+- `assume` MAY also be written inside a `context` block, as `assume { … }`;
+  the two spellings mean the same.
+
+```len
+claim AncestryTransitivity {
+    transitive(ancestor)
+}
+
+formal AncestryTransitivity in Genealogy {
+    forall x, y, z: Person {
+        (ancestor(x, y) and ancestor(y, z))
+        implies ancestor(x, z)
+    }
+}
+
+define ancestor in GenealogyFixedPoint {
+    ancestor(x, y) :- parent(x, y).
+    ancestor(x, z) :- parent(x, y), ancestor(y, z).
+}
+```
+
+- The body MUST be parsed by the frontend of the context's logic. Its symbols
+  MUST resolve to the context's `use` list, the context's own definitions, or
+  the object language's built-ins.
+- A claim MAY have at most one `formal` per context, and any number across
+  contexts. Their correspondence is a claim of its own; it MUST NOT be assumed.
+- A `define` with a schematic parameter (`define transitive(r) in K`) MUST be
+  in a context whose logic admits it: higher-order, or a schema mechanism the
+  frontend supports. In plain FOL it is an error.
+- Neither `formal` nor `define` is evidence. A claim with a formal
+  representation and no evaluation is open ([[LEN-0006]]).
+
+### Object languages
+
+The host parser hands each formal body to the frontend its context selects.
+
+```mermaid#show
+flowchart TB
+    SRC[LEN source] --> HP[host parser:<br/>L0 and L1 declarations]
+    HP --> DECL[declarations, contexts, goals]
+    HP -->|formal / define / model / assume bodies,<br/>with their context| FE{frontend for<br/>the context's logic}
+    FE --> FOL[fol]
+    FE --> HORN[horn]
+    FE --> ALG[algebra / probability]
+    FE -->|unparsed, by its adapter| EXT[lean, or an external artifact]
+    FOL --> ENV[shared knowledge environment]
+    HORN --> ENV
+    ALG --> ENV
+    EXT --> ENV
+    DECL --> ENV
+```
+
+- A formal body MUST be delimited by the host grammar (balanced braces) so that
+  the host parser finds its end without the frontend. A body that cannot be
+  delimited this way MAY be written as a reference to an external artifact
+  (`formal C in LeanCtx from "Ancestry.lean"`).
+- A frontend MUST return a formal artifact: a stable identity, the context
+  revision, the symbols it references and its native content. It need not
+  translate to any common AST.
+- The first frontends are `fol` and `horn`, implemented natively. `lean` is
+  registered by a backend adapter: LEN delimits its bodies and hands them to
+  Lean unparsed ([[LEN-0006]]).
+- Diagnostics from a frontend MUST be positioned in the LEN source.
+
+### Translations
+
+A translation maps representations between contexts, and states what it
+preserves.
+
+```mermaid#show
+flowchart LR
+    A[intended meaning] -->|formalization| B[LEN claim and formal]
+    B -->|translation| C[Lean theorem]
+    C -->|kernel check| D[proof evidence]
+    D --> J[contextual conclusion]
+    V[validation of the formalization<br/>and the translation] --> J
+```
+
+- A translation MUST identify its source and target contexts and the guarantees
+  it offers: preservation (a source theorem maps to a target theorem),
+  reflection (a target proof implies the source theorem), or neither.
+- A result MAY travel from target to source only through a translation that
+  reflects. Forward preservation alone does not license it.
+- Mappings are context-specific and may lose meaning:
+
+| L0 | FOL | Lean | Datalog |
+| --- | --- | --- | --- |
+| type | sort | type | attribute domain |
+| rel | predicate | Prop-valued function | relation |
+| fact | selected ground premise | assumption or proof | input tuple |
+| claim | associated sentence | associated proposition | associated query |
+
+### Native results
+
+Results stay typed by their kind ([[LEN-0001]]): proof terms, countermodels,
+posterior distributions, intervals, estimates, fuzzy memberships, argument
+graphs, simulation trajectories, optimization candidates and measurements are
+different types. A context's logic decides what its results are.
+
+## Alternatives considered
+
+- **A `formal` block as a library ontology of formal systems.** Rejected in the
+  discussion: describing a proof system is not asking it to prove.
+- **Wrapper-only: LEN files point at external `.lean` or `.dl` files.** Kept
+  only as the escape hatch for bodies that cannot be delimited; the inquiry
+  around them must be native.
+- **A universal AST with user-defined binders as a prerequisite.** Deferred:
+  see Non-goals.
+
+## Reference Implementation
+
+- `crates/len-formal`: contexts, revisions, the frontend interface, formal
+  artifacts, translations ([[LEN-0010]]).
+- `crates/len-formal-fol`, `crates/len-formal-horn`: the first two frontends.
+
+## Test Plan
+
+- `examples/formal/ancestry.len`: one claim, its FOL representation in
+  `Genealogy`, the Horn definition in `GenealogyFixedPoint`; checks clean.
+- Rejections: a formal body mentioning a symbol its context does not `use`; a
+  schematic `define` in `fol`; two `formal` declarations of one claim in one
+  context; an unknown `logic`.
+- Property: changing a context's `use` list changes its revision.
+
+## Open Questions
+
+- How do contexts compose? Does a context inherit another's `use`, premises and
+  definitions (`context B extends A`), and how are conflicts resolved?
+- What is the exact syntax for selecting the facts a context accepts?
+- How are translations declared (`translate K1 to K2 { … }`), and how are their
+  guarantees stated and themselves checked?
+- Are `define` and `model` completed declarations, or obligations that a run
+  must check (well-definedness, consistency) before they are used?
+- Is the frontend interface a Rust trait only, or also a process protocol for
+  frontends written in other languages?
+- What is the minimal structural kernel (symbols, application, binding,
+  literals, annotation) shared by the native frontends?
+
+## Changelog
+
+- 2026-11-29: drafted

@@ -1,0 +1,19 @@
+# 0013 — The root README states the reasoning vision
+
+Status: backlog
+Proposals: [[LEN-0001]], [[LEN-0002]]
+Related: `README.md`
+
+The root `README.md` is a one-paragraph placeholder that still describes the
+layer model of the archived design (L0, L1, L2).
+
+## Expected
+
+A README that states what LEN is ([[LEN-0001]]), the two levels and
+`--ontology-only` ([[LEN-0002]]), one example in a card, and where the
+proposals, the board and the status pages are.
+
+## Done when
+
+- [ ] The README names no retired layer.
+- [ ] Every link in it resolves.

@@ -1,0 +1,23 @@
+# Status
+
+`doc/status/` is the project's **audit layer**: pages that read the knowledge
+base and report on it, rather than declare anything about the language. Nothing
+here is normative. A decision belongs in [`doc/proposals/`](../proposals/index.hmd),
+and the work that carries it out on the [Kanban board](../issues/index.hmd).
+
+Each page is a HyperMarkdown card whose tables are `hql#eval` cells over the
+vault's `cards`. Their saved outputs are regenerated with:
+
+```bash
+hql render --in-place --emit after doc/status/*.hmd
+```
+
+| Page | Reports |
+| --- | --- |
+| [[ADR-status]] | Every proposal: its title, its status, and how far it is implemented |
+| [[kanban-status]] | Every issue by lane, the board as columns, and the archive |
+| [[open-questions]] | How many open questions each proposal still has, the gate to `accepted` |
+| [[coverage]] | Which issues carry which proposals, and the proposals no issue carries yet |
+
+A finding that needs a decision is recorded where the decision will be taken: an
+open question in the proposal, or an issue.

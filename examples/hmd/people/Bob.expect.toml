@@ -1,0 +1,10 @@
+[check]
+status = "ok"
+
+[check.ontology-only]
+status = "ok"
+
+[module]
+path = "people.Bob"
+individuals = { Bob = "Person" }
+claims = { BobMembership = "member(Bob, CERN)" }

@@ -1,0 +1,13 @@
+# Membership
+
+People are members of [[Organization|organizations]]. A person *belongs to* an organization;
+read the other way, the organization *contains* the person.
+
+```len#eval
+type Person
+
+rel member(person: Person, organization: Organization) {
+    form english: person belongs_to organization
+    form inverse: organization contains person
+}
+```

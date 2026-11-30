@@ -1,0 +1,20 @@
+# 0007 — Formal contexts, and the `fol` and `horn` frontends
+
+Status: backlog
+Proposals: [[LEN-0005]]
+Related: `crates/len-formal`, `crates/len-formal-fol`, `crates/len-formal-horn`,
+`examples/formal/ancestry.len`
+
+## Expected
+
+`context`, `formal`, `define`, `model` and `assume` parse and check; a context
+selects a frontend by its `logic`; the `fol` and `horn` frontends parse their
+bodies and resolve symbols against the context's `use` list; every context has
+a revision that changes when anything it depends on changes.
+
+## Done when
+
+- [ ] The first two revolutions of the ancestry cycle check clean.
+- [ ] The rejections of the [[LEN-0005]] test plan are examples with their
+  diagnostics.
+- [ ] Changing a context's `use` list changes its revision.

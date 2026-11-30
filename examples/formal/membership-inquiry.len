@@ -1,0 +1,36 @@
+// The membership cycle, first inquiry (design notes, complete inquiry cycles):
+// conflicting evidence, two justifications, and an open conclusion.
+
+from ontology.membership import Person, Organization, member, Bob, CERN, Membership
+
+rel terminated_membership(person: Person, organization: Organization)
+
+evidence Register for Membership {
+    source: "../fixtures/register.csv"
+    content: member(Bob, CERN)
+    freshness: 30d
+}
+
+evidence Termination against Membership {
+    source: "../fixtures/termination.txt"
+    content: terminated_membership(Bob, CERN)
+}
+
+context MembershipReview {
+    logic: classical
+    use Person, Organization, member, terminated_membership
+}
+
+justify J1 for Membership {
+    using Register
+    reason: "Bob appears in the personnel register."
+}
+
+justify J2 against Membership {
+    using Termination
+    reason: "The termination record may contradict current membership."
+}
+
+conclude Membership in MembershipReview {
+    using J1, J2
+}

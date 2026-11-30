@@ -1,0 +1,9 @@
+# Membership: an example vault
+
+A vault in which the ontology is written in cards. [[Alice]] and
+[[Bob]] are people, [[CERN]] is an organization, and each card
+declares in its frontmatter which individual it is. The relation between them
+is declared once, in [[membership]], and used everywhere else.
+
+The [[bob-membership|investigation of Bob's membership]] is at the formal
+level: it weighs two pieces of evidence that disagree.

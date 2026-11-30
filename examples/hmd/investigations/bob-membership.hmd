@@ -1,0 +1,33 @@
+# Is Bob still a member of CERN?
+
+The personnel register lists Bob. A termination letter says his contract ended.
+Both are evidence; neither settles the question alone, because the register may
+be out of date and the letter may concern a different contract.
+
+```len#eval
+from membership import Person, member
+from people.Bob import BobMembership
+
+rel terminated_membership(person: Person, organization: Organization)
+
+evidence Register for BobMembership {
+    source: "../../fixtures/register.csv"
+    content: member(Bob, CERN)
+    freshness: 30d
+}
+
+evidence Termination against BobMembership {
+    source: "../../fixtures/termination.txt"
+    content: terminated_membership(Bob, CERN)
+}
+
+context MembershipReview {
+    logic: classical
+    use Person, Organization, member, terminated_membership
+}
+
+conclude BobMembership in MembershipReview
+```
+
+The conclusion is expected to be *unresolved* until a current register arrives.
+Challenging the register's currency is the next revolution of the inquiry.

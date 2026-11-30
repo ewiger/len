@@ -1,0 +1,137 @@
+# LEN-0010: The Rust workspace: crates and their boundaries
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [implementation roadmap](../../notes/len-design/08-roadmap.md)
+**Depends on**: [[LEN-0002]]
+
+## Abstract
+
+LEN is implemented in Rust as one Cargo workspace that builds one executable,
+`len`. The workspace is split into crates along the boundaries the language
+draws: syntax, core identities, elaboration, HyperMarkdown hosting, formal
+contexts, backends, state, runtime, vault synchronisation, the HQL query module
+and the command line. Dependencies point one way, from the command line down to
+syntax; the four crates of the ontology level perform no I/O beyond reading
+sources. The
+crate list is a starting partition, not a quota: a crate is created when its
+first code lands, and two may be one until there is a reason to split them.
+Toolchain, dependency and coding rules are the stack document's, not this
+proposal's.
+
+## Motivation
+
+- An ontology-only run ([[LEN-0002]]) must not link a database, a solver or a
+  network client. Crate boundaries make that a property of the build rather
+  than of discipline.
+- Object-language frontends and backends will be added by people who should not
+  need to understand the runtime.
+
+## Goals
+
+- `len check --ontology-only` uses only `len-syntax`, `len-core`,
+  `len-elaborator` and `len-hmd`.
+- A frontend or backend is added by implementing a trait in a new crate.
+
+## Non-goals
+
+- No plugin loading at runtime in the first release. Frontends and backends are
+  compiled in.
+- Toolchain, edition, lints and dependency policy are not decided here.
+
+## Specification
+
+### Crates
+
+```mermaid#show
+flowchart TD
+    CLI[len-cli] --> SYNC[len-sync]
+    CLI --> RT[len-runtime]
+    CLI --> EL
+    SYNC --> ST
+    SYNC --> HMD
+    RT --> ST[len-state]
+    RT --> BE[len-backend]
+    RT --> FM
+    BE --> FM[len-formal]
+    FM --> EL[len-elaborator]
+    QY[len-query] --> ST
+    ST --> CORE
+    EL --> HMD[len-hmd]
+    EL --> CORE[len-core]
+    HMD --> SYN[len-syntax]
+    CORE --> SYN
+    FRONT[len-formal-fol<br/>len-formal-horn] --> FM
+    BACK[len-backend-lean<br/>len-backend-hql] --> BE
+```
+
+| Crate | Owns | Proposal |
+| --- | --- | --- |
+| `len-syntax` | lexer, parser, concrete syntax tree, the level gate | [[LEN-0002]], [[LEN-0003]] |
+| `len-core` | declaration identities, canonical atoms, goal contracts | [[LEN-0003]], [[LEN-0006]] |
+| `len-hmd` | reading cards, frontmatter, `len#eval` extraction, source maps, output markers | [[LEN-0004]] |
+| `len-elaborator` | modules, imports, name resolution, form matching, type checks | [[LEN-0003]] |
+| `len-formal` | contexts and revisions, the frontend trait, formal artifacts, translations | [[LEN-0005]] |
+| `len-formal-fol`, `len-formal-horn` | the first native frontends | [[LEN-0005]] |
+| `len-backend` | the backend trait, native result types, budgets | [[LEN-0006]] |
+| `len-backend-lean`, `len-backend-hql` | the first adapters | [[LEN-0005]], [[LEN-0009]] |
+| `len-state` | SQLite ledger, projections, artifact store, changesets, fingerprints | [[LEN-0007]], [[LEN-0008]], [[LEN-0013]] |
+| `len-runtime` | resolvers, the scheduler, policies | [[LEN-0006]], [[LEN-0008]] |
+| `len-sync` | reading vaults, drift, plans, apply | [[LEN-0013]] |
+| `len-query` | the `len` HQL module | [[LEN-0009]] |
+| `len-cli` | the `len` binary | [[LEN-0014]] |
+
+- A crate MUST NOT depend on a crate above it in this diagram.
+- `len-syntax`, `len-core`, `len-hmd` and `len-elaborator` MUST NOT perform I/O
+  other than reading source files through an interface the caller supplies, so
+  they can run in an editor or in WebAssembly.
+- Object-language frontends MUST be separate crates behind the frontend trait.
+  Backends likewise.
+- Formal artifacts keep their native content; no crate requires a universal AST
+  ([[LEN-0005]]).
+
+### Repository layout
+
+```text
+Cargo.toml          the workspace
+crates/             the crates above
+std/                the LEN standard library, as .len modules
+examples/           the example corpus, which is also a test suite (LEN-0011)
+tests/              integration tests that drive the len binary
+doc/                the vault: proposals, issues, status, notes
+```
+
+- The standard library MUST be written in LEN, under `std/`, and shipped with the
+  binary.
+
+## Alternatives considered
+
+- **One crate.** Simpler to start, but the ontology-only build would link
+  everything. The workspace can still start with few crates and split as code
+  arrives.
+- **The notes' `len-workspace` crate for modules and packages.** Folded into
+  `len-elaborator` until packaging is designed.
+
+## Reference Implementation
+
+The first issue creates the workspace with `len-syntax`, `len-core`,
+`len-elaborator` and `len-cli`, and nothing else.
+
+## Test Plan
+
+- A CI job builds `len-cli` with only its ontology-level features and checks the
+  dependency tree contains no SQLite, no HTTP client, no process spawning.
+- `cargo test --workspace` runs every crate's unit tests and the example corpus
+  ([[LEN-0011]]).
+
+## Open Questions
+
+- Is the ontology-only build a Cargo feature of `len-cli`, or only a runtime
+  mode of one binary that links everything?
+- Is `std/` organised by the inquiry loop's domains ([[LEN-0001]])?
+- Does `len-hmd` reuse a HyperMarkdown crate from the HMD toolchain, or parse
+  cards itself?
+
+## Changelog
+
+- 2026-11-29: drafted

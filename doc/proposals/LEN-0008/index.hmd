@@ -1,0 +1,196 @@
+# LEN-0008: Lineage, freshness and maintenance policies
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [epistemic lineage and freshness](../../notes/len-design/06-freshness.md)
+**Depends on**: [[LEN-0007]]
+
+## Abstract
+
+Every result in the knowledge state records what it was derived from, so a
+change upstream marks what it affects as **stale** instead of silently leaving
+it current or erasing it. Staleness is measured on seven dimensions: temporal,
+dependency, semantic, methodological, formal, epistemic and publication. Each
+evaluation has a **fingerprint**, a digest of every revision it consumed, so
+"did anything change?" is a comparison of digests. Two formal-level constructs
+act on staleness: a **trigger goal** (`review C1 when evidence_changed`) and a
+**policy** (`policy Reverify { when … { … } }`), which declares recurring
+behaviour as state transitions. A runtime scheduler evaluates policies; checking
+a program never does. Old results stay checkable against their original inputs
+forever; staleness is about applicability, not validity.
+
+## Motivation
+
+- A proof of `transitive(ancestor)` against yesterday's definition of
+  `ancestor` is still a proof, of a theorem nobody now asks. Knowing that is the
+  difference between a knowledge base and a pile of results.
+- Analytical data platforms solved the mechanical half of this: lineage,
+  freshness, incremental refresh, materialised views. LEN borrows the mechanism
+  and adds the epistemic half: not only *how* a result was obtained, but *why*
+  it warrants a conclusion, and whether that reason still holds.
+
+## Goals
+
+- A change to any input of a result is detected without re-running anything.
+- A stale result is never shown as current, and never deleted.
+- Automated maintenance converges: it never loops on its own output.
+
+## Non-goals
+
+- No physical bronze/silver/gold storage tiers. They are an analogy.
+- No automatic acceptance of a re-evaluated result ([[LEN-0006]]).
+
+## Specification
+
+### The analogy, and where it stops
+
+| Analytical platform | LEN |
+| --- | --- |
+| Source dataset | Evidence, facts, assumptions |
+| Data contract | Ontological constraints |
+| Pipeline | Method or methodology |
+| Pipeline execution | Evaluation run |
+| Materialised view | Derived knowledge |
+| Data lineage | Epistemic lineage |
+| Data freshness | Knowledge freshness |
+| Schema evolution | Ontology evolution |
+| Incremental refresh | Selective re-evaluation |
+| Data product | Curated HMD card |
+
+```mermaid#show
+flowchart LR
+    B[Bronze: acquired<br/>observations, raw evidence,<br/>documents, traces] --> S[Silver: structured<br/>typed evidence, formalizations,<br/>evaluations, proofs, justifications]
+    S --> G[Gold: maintained<br/>accepted conclusions,<br/>validated models, curated cards]
+    G --> Q[new inquiry<br/>or experiment]
+    Q --> B
+```
+
+Production lineage records how a result was obtained. Epistemic support records
+why it warrants a conclusion. LEN MUST record both: a justification depends on
+its evidence for a reason, and a new item of opposing evidence can undermine
+the reason without touching any recorded input.
+
+### Lineage
+
+Every derived object records the revisions it consumed.
+
+- A run MUST record, as dependencies, the revision of its goal, its context, its
+  formalization, every evidence item, its method, and its backend name, version
+  and configuration, together with any external data it actually read.
+- A justification depends on the results and evidence it uses; a conclusion on
+  its justifications ([[LEN-0012]]); a published card on the state it published.
+- Dependencies MUST be stored as edges between revisions in the `dependencies`
+  projection ([[LEN-0007]]).
+
+### Fingerprints
+
+A fingerprint makes "did anything change?" a comparison.
+
+```text
+fingerprint = sha256( goal_rev | context_rev | formalization_rev
+                    | evidence_revs (sorted) | method_rev | backend_config )
+```
+
+- Two runs with the same fingerprint consumed the same inputs. A
+  nondeterministic backend MAY still produce different results; each run keeps
+  its own run identity.
+- A result whose fingerprint differs from the fingerprint its goal would have
+  now is stale on the dependency dimension.
+
+### Freshness dimensions
+
+Freshness is several questions, each answered separately.
+
+| Dimension | Question | Detected by |
+| --- | --- | --- |
+| Temporal | Is the evidence still recent enough? | `freshness: 30d` on evidence, against the clock |
+| Dependency | Did an upstream revision change? | fingerprints |
+| Semantic | Did a concept's meaning change? | revision of a `define` or `rel` in the result's context |
+| Methodological | Is the method still adequate? | a challenge or revision of the method ([[LEN-0012]]) |
+| Formal | Does the proof address the current specification? | revision of the `formal` it proved |
+| Epistemic | Has new opposing evidence emerged? | evidence subscriptions: new evidence `against` a claim |
+| Publication | Does the card match the accepted state? | publication records |
+
+```mermaid#show
+flowchart TD
+    E[evidence Register<br/>revision 5] --> J[justification J1:<br/>potentially stale]
+    T[new evidence Termination<br/>against Membership] -.->|subscription| C
+    J --> C[conclusion on Membership:<br/>potentially stale]
+    C --> P[published article:<br/>needs review]
+    M[model IdealGas<br/>revision 3] --> R[evaluation E1:<br/>needs review]
+```
+
+- Staleness MUST propagate along dependencies: every object downstream of a
+  stale one is potentially stale.
+- A stale result MUST remain readable and checkable against its original
+  inputs. It MUST NOT be marked false, deleted or rewritten.
+- Epistemic staleness MUST be tracked by subscription, not only by input
+  identity: new evidence about a claim marks its conclusions potentially stale
+  even though no recorded input changed.
+
+### Trigger goals and policies
+
+A trigger goal re-opens one goal; a policy declares recurring behaviour.
+
+```len
+review Membership when evidence_changed
+verify C1 when definition_changed
+
+policy MembershipFreshness {
+    when Register is stale {
+        observe updated(Register)
+        justify Membership
+    }
+}
+```
+
+- A goal with `when` MUST be opened by the scheduler when its trigger fires, not
+  when the program is checked.
+- A policy MUST be evaluated only by the runtime scheduler, which in the first
+  release is `len run`; `len watch` is reserved for a long-running scheduler
+  ([[LEN-0014]]). `len check` MUST NOT execute one.
+- A policy MUST NOT fire on a change produced by its own firing unless that
+  change is substantive: a regenerated report that differs only in its timestamp
+  does not reopen its inputs.
+- Every firing MUST run within a budget and the run's permissions, as any
+  resolver does ([[LEN-0006]]).
+
+## Alternatives considered
+
+- **Delete or overwrite stale results.** Rejected: history is knowledge
+  ([[LEN-0007]]).
+- **One freshness flag.** Rejected for the same reason one truth value is
+  ([[LEN-0001]]).
+- **Policies as HQL programs.** Possible for their actions, but the trigger and
+  the convergence guarantee must be LEN's, so the scheduler can reason about
+  them.
+
+## Reference Implementation
+
+- `crates/len-state`: dependency edges, fingerprints, staleness propagation.
+- `crates/len-runtime`: the scheduler, triggers, policy evaluation, repeat
+  suppression.
+
+## Test Plan
+
+- Revising a `define` makes every proof that consumed it stale on the semantic
+  dimension; the proofs remain checkable against the old revision.
+- New `against` evidence marks the claim's conclusion potentially stale without
+  any recorded input changing.
+- A policy that regenerates a report converges in one firing.
+- Evidence with `freshness: 30d` becomes temporally stale on day 31, under a
+  fixed test clock.
+
+## Open Questions
+
+- How are triggers named and typed (`evidence_changed`, `is stale`,
+  `definition_changed`), and are user-defined triggers allowed?
+- What is "substantive" for repeat suppression: a digest of content, or a
+  policy-declared projection?
+- Who runs the scheduler: only an explicit `len run`, or also a daemon?
+- How are nondeterministic reruns compared and reported?
+- What are a policy's budgets, permissions and failure behaviour?
+
+## Changelog
+
+- 2026-11-29: drafted

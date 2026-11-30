@@ -1,0 +1,14 @@
+---
+len:
+  individual: Person
+---
+
+# Alice
+
+Alice is an accelerator physicist. She has worked at [[CERN]] since 2019.
+
+```len#eval
+from membership import Person, member
+
+fact Alice belongs_to CERN
+```

@@ -1,0 +1,175 @@
+# LEN-0014: The command-line interface
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: design discussion of 2026-11-29; the commands named in
+[[LEN-0002]], [[LEN-0004]], [[LEN-0007]] and [[LEN-0013]]
+**Depends on**: [[LEN-0002]], [[LEN-0013]]
+
+## Abstract
+
+`len` is one executable with subcommands grouped by what they touch:
+**sources** (`check`, `render`, `fmt`), **the local state** (`run`, and the
+`state` group: `new`, `update`, `commit`, `discard`, `show`, `log`, `adopt`,
+`recover`, `rebuild`, `export`, `import`, `gc`), **targets** (`plan`, `apply`),
+and **the project** (`init`, `context`, `help`). Only `plan` reads a target and
+only `apply` writes one. Global options select the level (`--ontology-only`),
+the project (`--project`), and the output envelope (`--envelope json`). The
+command line follows `hql` where the two overlap (`render`, `--vault`,
+`--project`, `--envelope`, `context`), so one vault has one set of habits.
+Exit statuses are fixed, so scripts and CI can rely on them.
+
+## Motivation
+
+- Commands for checking, rendering, running, the state lifecycle, plans and
+  applies have been proposed piecemeal. They need one shape before the first is
+  built, because renaming a command later breaks every script.
+- The separation of local state and targets ([[LEN-0013]]) is only as strong as
+  the CLI makes it: a user should be able to see from the command name whether
+  it can change a vault.
+
+## Goals
+
+- From the command name alone, a reader knows whether it reads sources, writes
+  the local state, or touches a target.
+- Every command that writes asks for nothing interactively when given `--yes`,
+  and prints the same plan it would have asked about.
+
+## Non-goals
+
+- No TUI, no daemon in the first release. `len watch` is reserved for the
+  policy scheduler ([[LEN-0008]]).
+- No network access except through a configured backend or a target.
+
+## Specification
+
+### Commands
+
+```text
+SOURCES (read sources; write nothing, except render --in-place into the card itself)
+  len check   [PATH...]              parse, resolve and check .len files and cards
+  len render  CARD...                evaluate len#eval cells; --in-place --emit after
+  len fmt     [PATH...]              format LEN source in place, in files and in cells
+
+LOCAL STATE (.len/, never committed)
+  len run     [PATH...] [--goal G]   pursue open goals; records into the open changeset
+  len state new                      open a changeset
+  len state update                   bring the open changeset up to date with the sources
+  len state commit                   validate and commit the open changeset
+  len state discard                  drop the open changeset
+  len state show  [OBJECT] [--open]  committed state, or the open changeset
+  len state log   [OBJECT]           the ledger, or one object's history
+  len state adopt  --target T ARTICLE   take a vault's version of an article into the state
+  len state recover --target T          rebuild last-applied records from a vault
+  len state rebuild | export | import | gc
+
+TARGETS (vaults declared in len.toml)
+  len plan    [--target T] [--out FILE]   compare state and vault; write nothing
+  len apply   [PLAN] [--target T] [--yes] [--replace ARTICLE]   carry out a plan
+
+PROJECT
+  len init                           len.toml, .len/, the .gitignore entry
+  len context                        the project, vault, level and state in force, and why
+  len help    [NAME]                 a construct, a command, or a standard-library name
+```
+
+```mermaid#show
+flowchart LR
+    subgraph sources[sources: no state, no targets]
+        CHECK[check] ~~~ RENDER[render] ~~~ FMT[fmt]
+    end
+    subgraph local[local state .len/]
+        RUN[run] --> NEW[state new / update]
+        NEW --> COMMIT[state commit]
+        NEW --> DISCARD[state discard]
+    end
+    subgraph targets[targets: vaults]
+        PLAN[plan] --> APPLY[apply]
+    end
+    sources --> local
+    COMMIT --> PLAN
+    APPLY -->|apply record, committed by apply| local
+```
+
+- Only `plan` MAY read a target as a target, and only `apply` MAY write one.
+  `render --in-place` writes the card it renders and nothing else
+  ([[LEN-0004]]).
+- `check`, `render` and `fmt` MUST NOT open the state for writing.
+  `render --in-place` and `fmt` write only the files they are given.
+- `run` MUST NOT commit. A user commits with `len state commit`; a script with
+  `len run --commit`, which is `run` followed by `state commit` and stops on the
+  first failure.
+- `len FILE` with a single path and no subcommand MUST be `len check FILE`, so
+  that the most common action is the shortest.
+
+### Global options
+
+| Option | Meaning | Proposal |
+| --- | --- | --- |
+| `--ontology-only` | an L0 run: L1 constructs are errors, no state, no backends | [[LEN-0002]] |
+| `--formal` | the formal level, overriding a configured ontology-only default | [[LEN-0002]] |
+| `--project DIR` | the directory holding `len.toml`; default: the nearest at or above the working directory | this |
+| `--vault DIR` | the HyperMarkdown vault for name resolution of cards; default: the nearest `.hmd/` | [[LEN-0004]] |
+| `--envelope json` | one JSON document per command: the result, the diagnostics, the exit status | this |
+| `--yes` | answer yes to a confirmation; print what was confirmed | this |
+| `--color`, `--quiet`, `--verbose` | presentation only | this |
+
+- Commands that exist only to do what an ontology-only run forbids (`run`,
+  `state`, `plan`, `apply`) MUST refuse `--ontology-only` with a usage error.
+- Every option that names a file or a directory MUST accept `/` as a separator
+  on every host, as `hql` does.
+
+### Exit statuses
+
+| Status | Meaning |
+| --- | --- |
+| `0` | success: no errors (warnings allowed) |
+| `1` | the command ran and found errors: diagnostics, a failed goal, a step that did not apply |
+| `2` | usage error: unknown command or option, a refused level |
+| `3` | the state or a target is locked or changed underneath: retry after `plan` |
+| `4` | an internal failure |
+
+- `plan` MUST exit `0` when it has computed a plan, whatever the plan contains.
+  `plan --detailed-exitcode` MUST exit `5` when the plan has actions and `6` when
+  it reports drift or conflicts, for CI.
+
+### Output
+
+- Diagnostics MUST be printed as `path:line:column: severity[rule]: message`,
+  sorted by path, line, column and rule, as HyperMarkdown sorts its own.
+- Under `--envelope json`, every command MUST print exactly one JSON document
+  on standard output, and nothing else on standard output.
+
+## Alternatives considered
+
+- **`len state prepare`.** Rejected on 2026-11-29; see [[LEN-0013]].
+- **Separate binaries for the state and for targets (`len-state`, `len-sync`).**
+  Rejected: one binary ([[LEN-0002]]).
+- **`len publish` instead of `len apply`.** Open; `publish` is a keyword in
+  the language, and a CLI verb of the same name that means something different
+  would confuse.
+
+## Reference Implementation
+
+- `crates/len-cli`, with `clap` or the parser the stack document names.
+- One integration test per command under `tests/cli/`.
+
+## Test Plan
+
+- Every command's `--help` is snapshot-tested.
+- Every exit status has a test that produces it.
+- `--envelope json` output of every command parses as JSON and carries the
+  diagnostics of the plain output.
+- `len run --ontology-only` exits `2` and the state directory is not created.
+
+## Open Questions
+
+- `apply`, `sync` or `publish` for the target write?
+- Is `state` a group (`len state commit`) or are its common commands top-level
+  (`len commit`)?
+- Does `len help` read doc strings from LEN declarations, as `hql help` does?
+- Is `fmt` in the first release?
+
+## Changelog
+
+- 2026-11-29: drafted

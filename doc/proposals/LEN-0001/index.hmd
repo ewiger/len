@@ -1,0 +1,205 @@
+# LEN-0001: LEN is a language for reasoning
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [design notes](../../notes/len-design/README.md), in particular
+[architecture and language levels](../../notes/len-design/01-architecture.md)
+**Extended by**: [[LEN-0002]]
+
+> We can formulate claims not only about the world, but also about our models
+> of the world.
+
+## Abstract
+
+LEN is a declarative, goal-directed language for the representation,
+investigation and controlled evolution of knowledge. A LEN program declares a
+universe of discourse (what exists and how it is related), states claims about
+it, gives those claims formal meaning, and declares the intellectual work that
+remains: what to prove, justify, validate, explain or decide. A runtime carries
+that work out repeatedly against a persistent knowledge state, and records every
+result with its provenance. LEN is no longer a meta-programming language for
+code generation: the previous layer model of natural spec, structural core and
+generation contract is retired, together with its Go implementation, which
+remains on the `archive/main` branch.
+
+## Motivation
+
+- The earlier LEN aimed at specifying programs so an LLM could generate them.
+  Code generation is one use of a specification, and a narrow one. The
+  discussion of November 2026 found the larger question: how a body of
+  knowledge is stated, examined, justified and revised over time.
+- Formal proof, empirical evidence, statistical inference, validation and
+  decision-making are each served by mature tools: Lean, Datalog, SMT solvers,
+  statistics packages. None of them records *why* a result warrants a
+  conclusion, *in which context*, and *what must be reconsidered* when an input
+  changes. That record is the gap LEN fills.
+- HyperMarkdown already gives cards as units of human-facing knowledge and HQL
+  gives computation over them. Neither declares claims, obligations or
+  conclusions. LEN is the missing language between them.
+
+## Goals
+
+- One language in which concepts, claims, their formal representations, the
+  evidence for and against them, and the open work on them are all first-class
+  and identifiable.
+- Reasoning that is honest about its kind: a proof, an estimate, an evidence
+  item, a justification and a conclusion stay distinct objects with their own
+  types.
+- Knowledge that evolves under control: every change is an event with
+  provenance, and no result is silently overwritten or erased.
+
+## Non-goals
+
+- LEN is not a general-purpose programming language. It declares inquiry; it
+  does not prescribe imperative procedures. Computation belongs to HQL and to
+  backends ([[LEN-0009]]).
+- LEN is not a proof assistant, a solver or a statistics package. It delegates
+  to them and records what they returned ([[LEN-0005]], [[LEN-0006]]).
+- LEN does not reduce reasoning to one truth value. There is no universal
+  Boolean, confidence score or four-valued logic that every result collapses
+  into.
+- LEN does not generate application code. That was the goal of the archived
+  design.
+
+## Specification
+
+### The rational inquiry loop
+
+LEN is organised around seven questions, each asked again on every revolution
+of the loop.
+
+| Domain | Greek | Question | LEN constructs |
+| --- | --- | --- | --- |
+| Ontology | ὄν | What exists? | `type`, `rel`, `form`, `fact`, `claim` ([[LEN-0003]]) |
+| Semantics | σημασία | What does it mean? | `context`, `define`, `formal`, `model`, `assume` ([[LEN-0005]]) |
+| Logic | λογική | What follows? | `prove`, `disprove`, `derive`, `verify` ([[LEN-0006]]) |
+| Epistemology | ἐπιστήμη | How do we know? | `evidence`, `evaluate`, `justify`, `validate` ([[LEN-0006]]) |
+| Reflection | σκέψις | What must we reconsider? | `conclude`, `challenge`, `review`, `revise` ([[LEN-0012]]), `policy` ([[LEN-0008]]) |
+| Pragmatics | φρόνησις | What should we do? | `decide` ([[LEN-0006]]) |
+| Praxis | πρᾶξις | What happens when we act? | `act`, `observe` ([[LEN-0006]]) |
+
+```mermaid#show
+flowchart LR
+    O[Ontology<br/>what exists?] --> S[Semantics<br/>what does it mean?]
+    S --> L[Logic<br/>what follows?]
+    L --> E[Epistemology<br/>how do we know?]
+    E --> R[Reflection<br/>what must we reconsider?]
+    R --> P[Pragmatics<br/>what should we do?]
+    P --> A[Praxis<br/>what happens when we act?]
+    A --> O
+    E --> K[(Knowledge state<br/>K n)]
+    A --> K
+    K -->|K n+1| O
+    K --> R
+```
+
+- The loop is a spiral, not a cycle: each revolution consumes a knowledge state
+  `K[n]` and produces `K[n+1]` ([[LEN-0007]]).
+- Every domain MAY itself become an object of inquiry. A claim about a method,
+  a translation, a model or a conclusion uses the same ontological machinery as a
+  claim about the world.
+- Declarations are nouns (`type`, `rel`, `fact`, `claim`, `context`); work to
+  be done is a verb (`prove`, `justify`, `conclude`, `decide`). The object a
+  piece of work produces is the noun of its verb: `conclude` produces a
+  conclusion ([[LEN-0006]]).
+- Reflective expressiveness MUST NOT become self-validation. A claim about a
+  method is established by independent evidence or external verification, not
+  by the method it is about.
+
+### The ecosystem
+
+LEN is one of three languages that share a vault.
+
+```mermaid#show
+flowchart TB
+    subgraph vault[A HyperMarkdown vault]
+        HMD[HyperMarkdown cards<br/>prose, explanation, curated knowledge]
+        LEN[LEN<br/>ontology, claims, formal meaning, goals]
+        HQL[HQL<br/>queries, computation, statistics]
+    end
+    LEN -->|len#eval cells in cards| HMD
+    HQL -->|hql#eval cells in cards| HMD
+    HQL -->|import len: queries declarations and state| ST
+    LEN -->|methods implemented in HQL| HQL
+    RT[len runtime] --> ST[(Knowledge state<br/>.len/)]
+    LEN --> RT
+    RT --> BE[Backends<br/>Lean, Datalog, SMT, statistics, AI evaluation]
+    BE -->|native results and artifacts| RT
+    ST -->|publication under policy| HMD
+```
+
+| Component | Responsibility |
+| --- | --- |
+| HyperMarkdown | Cards as units of reasoning: explanation, evidence write-ups, reflection, curated knowledge |
+| LEN, ontology level | Identifiable concepts, constants, relations and propositions |
+| LEN, formal level | Formal contexts, formal meaning, evidence, obligations, conclusions and revision |
+| HQL | Querying, computation, statistical analysis and methodological composition |
+| Backends | Proof checking, model finding, numerical analysis, statistical inference, AI evaluation |
+| Runtime and state | Execution, artifacts, provenance, lineage, maintenance and publication |
+
+- A standalone `.len` file MUST be meaningful without HyperMarkdown. HMD hosts
+  LEN; it does not supply LEN's semantics ([[LEN-0004]]).
+
+### Distinctions LEN preserves
+
+These pairs MUST stay distinct objects in the language and the state, because
+collapsing any of them is the characteristic error of informal reasoning.
+
+- **Verification and validation.** Verification establishes the stated
+  proposition under the stated assumptions. Validation establishes that the
+  representation is adequate to the question it was meant to answer.
+- **Claim and formalization.** A claim is what is investigated; a formal
+  representation is one mathematical reading of it. A claim may have several.
+- **Evidence, result, justification, conclusion and decision.** Registering
+  evidence is not a result; a result is not a justification; a justification is
+  not a conclusion; a conclusion is not a decision.
+- **Failure and refutation.** A failed proof attempt is not a disproof.
+- **Understanding.** Being able to explain a result and the reasoning behind
+  it is a third thing, beside verifying and validating it.
+- **Logical validity and acceptance.** A sentence is valid when it holds in
+  every admissible model; that is a property of the sentence, not a decision
+  about it.
+- **Native semantics.** Classical, constructive, Horn and paraconsistent logics
+  keep their own semantics, as do probability, estimation and fuzzy
+  membership. A shared notation such as `or` does not make them equivalent.
+- **Acceptance and truth.** Accepting a claim in a context records a decision
+  under a policy. It is not a statement of global truth.
+
+## Alternatives considered
+
+- **Keep LEN a meta-programming language with an L2 generation layer.**
+  Rejected: code generation is downstream of a specification, and the archived
+  design gave no account of evidence, revision or conclusion.
+- **Make LEN a library ontology describing formal systems.** Rejected in the
+  discussion as insufficient: describing a proof system is different from
+  asking it to prove something. Inquiry needs native constructs
+  ([[LEN-0006]]).
+- **One universal metalanguage (a universal AST or logical framework) that
+  every backend shares.** Deferred: it is a research programme, not a
+  prerequisite. LEN validates its architecture against concrete dialects first
+  ([[LEN-0005]]).
+
+## Reference Implementation
+
+None directly. This proposal frames the others; the root `README.md` is
+rewritten to state it once the proposals settle.
+
+## Test Plan
+
+The three complete inquiry cycles of the
+[design notes](../../notes/len-design/07-inquiry-cycles.md) (membership,
+ancestry and scientific model comparison) are the acceptance scenarios of the
+whole proposal set. Each becomes an example under `examples/` ([[LEN-0011]]).
+
+## Open Questions
+
+- Does the vocabulary of the inquiry loop (the seven domains) appear in the
+  language, for instance as the organisation of the standard library
+  (`std.ontology`, `std.epistemology`, …), or only in the documentation?
+- Which of the research directions named in the notes (institution theory and
+  Hets, MMT, OpenMath, LF and Isabelle/Pure, Maude) informs the first formal
+  contexts, and which stays background?
+
+## Changelog
+
+- 2026-11-29: drafted

@@ -1,0 +1,148 @@
+# LEN-0009: HQL integration: the `len` module and methods implemented in HQL
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [architecture](../../notes/len-design/01-architecture.md),
+[freshness](../../notes/len-design/06-freshness.md),
+[implementation roadmap](../../notes/len-design/08-roadmap.md)
+**Depends on**: [[LEN-0004]], [[LEN-0007]]
+
+## Abstract
+
+LEN and HQL meet in two directions. **HQL reads LEN**: an HQL extension module
+`len` exposes the declarations of a project and its knowledge state as typed
+HQL values (`len.claims()`, `len.goals()`, `len.evidence()`,
+`len.conclusions()`), so status pages, reports and maintenance queries are
+ordinary `hql#eval` cells. **LEN calls HQL**: a `method` whose `implementation`
+is `hql::<module>::<function>` runs that HQL function on the method's typed
+inputs, and its value becomes the method's native result. LEN expresses the
+inquiry and its required outputs; HQL performs the computation. The `len`
+module reads; it never writes the state. Writing is LEN's ([[LEN-0013]]).
+
+## Motivation
+
+- Every report on a knowledge base (open goals, stale conclusions, claims by
+  context) is a query. HQL is the vault's query language already; a second one
+  would split the vault.
+- Statistical methods, prediction errors, aggregations over evidence tables are
+  computation. LEN has no business reimplementing them.
+- HQL's extension mechanism (HQL-0001) and package registry (HQL-0057) exist,
+  so `len` can be an installable package rather than a change to HQL.
+
+## Goals
+
+- Every projection of the knowledge state ([[LEN-0007]]) is queryable from HQL
+  with a typed record per row.
+- Methods implemented in HQL get typed inputs and return typed results, checked
+  at both ends.
+
+## Non-goals
+
+- HQL does not mutate LEN state. A query that wants a change produces a
+  candidate (a plan, a patch) that `len` applies under policy.
+- LEN does not embed an HQL interpreter in its grammar. An HQL function is
+  referenced, not written inline.
+
+## Specification
+
+### The `len` HQL module
+
+The module is an HQL extension shipped by this repository.
+
+```hql
+import len
+
+len.goals() | filter(g => g.execution == "open")
+len.conclusions() | filter(c => c.freshness == "stale")
+len.claims() | filter(c => c.freshness == "stale") | group_by(c => c.context)
+```
+
+- `len` MUST expose one function per projection: `claims`, `goals`,
+  `contexts`, `evidence`, `runs`, `artifacts`, `justifications`,
+  `conclusions`, `dependencies`, `publications`, and `events`.
+- Each function MUST return a sequence of typed records whose fields follow the
+  projection's columns. The four status dimensions of a goal
+  ([[LEN-0006]]) are four fields, never one.
+- The module MUST open the state read-only. It MUST work while `len run` holds
+  the write lock, reading the last committed changeset.
+- The project is found the way HQL finds its project and vault: the nearest
+  `len.toml` at or above the program's file, or `--project` ([[LEN-0014]]).
+- The exact HQL syntax of these examples is illustrative until checked against
+  HQL's current release.
+
+### Methods implemented in HQL
+
+A LEN method names an HQL function; the runtime calls it.
+
+```len
+method ComparePredictions {
+    input: PhysicalModel, Evidence
+    output: PredictionError
+    implementation: hql::statistics::prediction_error
+}
+```
+
+```mermaid#show
+sequenceDiagram
+    participant R as len runtime
+    participant S as knowledge state
+    participant H as hql (library or process)
+    R->>S: read inputs by revision (model, evidence artifacts)
+    R->>H: call statistics.prediction_error(model, evidence)
+    H-->>R: value, or an error value
+    R->>R: check value against output type PredictionError
+    R->>S: record run, result, fingerprint (new changeset)
+```
+
+- The runtime MUST resolve `hql::a::b::f` to the HQL function `f` of module
+  `a.b` in the project's HQL module roots, and check its signature against the
+  method's `input` and `output` before running it.
+- LEN types MUST map to HQL types by a declared mapping: an evidence item to
+  the HQL value decoded from its artifact, a model to a record of its
+  parameters, a result type to an HQL record type. A method whose types have no
+  mapping is an error at check time.
+- An HQL error value MUST become the method's execution failure; it MUST NOT
+  become an inconclusive outcome.
+- The first implementation SHOULD call HQL as a library from Rust, since both
+  are Rust; a process boundary is the fallback.
+
+### Reports in the vault
+
+Status pages are HMD cards with `hql#eval` cells over `len`, rendered by
+`hql render`, like the pages of this repository's own `doc/status/`.
+
+## Alternatives considered
+
+- **A query language of LEN's own.** Rejected: see Motivation.
+- **HQL writes the state directly.** Rejected: it would bypass the changeset
+  lifecycle and policies of [[LEN-0013]].
+- **HQL inline in LEN methods.** Rejected: see Non-goals.
+
+## Reference Implementation
+
+- `crates/len-query`: read-only projections as an HQL extension package
+  ([[LEN-0010]]).
+- `crates/len-backend`: the `hql` method backend.
+
+## Test Plan
+
+- An HMD card in `examples/hmd/` renders a table of open goals with
+  `hql render`.
+- Once its method is specified, `examples/formal/model-comparison.len`
+  (documentation-only until then) evaluates `ComparePredictions` through an HQL
+  function on a small CSV fixture, and the result's type is checked.
+- An HQL function whose signature does not match the method is rejected at
+  `len check`.
+
+## Open Questions
+
+- Is `len` an HQL package in the `hql-extensions` registry, or a builtin of a
+  `len` build of HQL?
+- What is the exact type mapping between LEN and HQL values?
+- Does a LEN `evidence` with a CSV source decode through HQL's codecs?
+- Can an `hql#eval` cell in a card read the `len#eval` cells of the same card
+  before any run, from source alone?
+
+## Changelog
+
+- 2026-11-29: drafted

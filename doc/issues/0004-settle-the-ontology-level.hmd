@@ -1,0 +1,30 @@
+# 0004 — Settle the ontology level: constants, facts, claim instances, rules
+
+Status: todo
+Proposals: [[LEN-0003]], [[LEN-0004]]
+Related: [ontological language](../notes/len-design/02-l0-ontology.md),
+[blocking design questions](../notes/len-design/08-roadmap.md)
+
+[[LEN-0003]] cannot be accepted while its open questions stand, and the parser
+of [[0002-ontology-level-parser]] needs the answers on constants and on
+literals before it can start.
+
+## Expected
+
+A decision, recorded in [[LEN-0003]] and [[LEN-0004]], on each of:
+
+1. The list syntax for constants (`const Alice, Bob: Person`), and how a card
+   declares itself one. The keyword is settled: `const`.
+2. Literals at the ontology level: which, and of which types.
+3. Generic relation parameters (`Rel(T, T)`), for `transitive` and its peers.
+4. Claim templates and instances: is `MembershipOf(Bob, CERN)` an identity of
+   its own?
+5. Subtypes.
+6. Whether `rule` is an ontology-level construct, and with which semantics:
+   native Horn, an unevaluated schema, or context-interpreted.
+
+## Done when
+
+- [ ] Each question above is answered in its proposal, or moved to a later
+  proposal with a reason.
+- [ ] [[LEN-0003]] moves to `accepted`, or the questions that block it are named.

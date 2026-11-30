@@ -1,0 +1,18 @@
+# The example corpus (LEN-0011). Every example has an expectation file beside
+# it, unless it is listed under [fixtures]
+# Evidence sources live in examples/fixtures/. Recorded backend runs, named by
+# the [run] tables of the expectations, are added by issue 0010.
+evidence = "fixtures"
+
+[documentation_only] with a reason.
+#
+# provisional = true: the expectations were written before the parser, from the
+# proposals. The harness reports a provisional mismatch as a warning until the
+# issue named in `until` is done, then as a failure.
+
+[corpus]
+provisional = true
+until = "0002"
+
+[documentation_only]
+"formal/model-comparison.len" = "units, parameters and the statistical method are not specified yet"

@@ -1,0 +1,31 @@
+# 0002 — `len check` parses and checks the ontology level
+
+Status: todo
+Proposals: [[LEN-0002]], [[LEN-0003]]
+Related: `crates/len-syntax`, `crates/len-core`, `crates/len-elaborator`,
+`examples/ontology/`
+
+The seven ontology-level declarations of [[LEN-0003]] have a sketch grammar and
+no parser.
+
+## Expected
+
+`len check FILE.len` parses `import`, `type`, `const`, `rel` with `form`s,
+`fact` and `claim`; resolves names; matches formed atoms against the forms in
+scope; checks argument types; and reports every diagnostic with a stable rule
+identifier. `--ontology-only` reports each formal-level keyword as
+`LEN-L0-001` and keeps going.
+
+## Done when
+
+- [ ] The baseline program of [[LEN-0003]] checks clean, with and without
+  `--ontology-only`.
+- [ ] `member(Bob, CERN)`, `Bob belongs_to CERN` and `CERN contains Bob`
+  elaborate to the same canonical atom.
+- [ ] Each rejection of the [[LEN-0003]] test plan has an example under
+  `examples/reject/` with its expected diagnostic.
+- [ ] `prove C1` in an ontology-only run yields exactly one `LEN-L0-001` at the
+  keyword.
+
+Depends on [[0001-bootstrap-the-workspace]] and the decisions of
+[[0004-settle-the-ontology-level]] on constants.

@@ -1,0 +1,26 @@
+# 0001 — A Cargo workspace that builds the `len` executable
+
+Status: todo
+Proposals: [[LEN-0010]], [[LEN-0014]]
+Related: `Cargo.toml`, `crates/len-cli`, `crates/len-syntax`, `crates/len-core`,
+`crates/len-elaborator`
+
+The repository holds documentation only. There is nothing to build, so no other
+issue can land code.
+
+## Expected
+
+A Cargo workspace with the four crates the ontology level needs, and a `len`
+binary whose command line has the shape of [[LEN-0014]], even where a command
+only says it is not implemented yet. The toolchain, lints and dependency policy
+follow the stack document.
+
+## Done when
+
+- [ ] `cargo build` produces `target/debug/len`.
+- [ ] `len --help` lists the command groups of [[LEN-0014]].
+- [ ] `len check --ontology-only` and `len run --ontology-only` parse; the
+  second exits `2`.
+- [ ] CI runs `cargo fmt --check`, `cargo clippy -- -D warnings` and
+  `cargo test` on Linux and macOS.
+- [ ] `.gitignore` ignores `target/` and `.len/`.

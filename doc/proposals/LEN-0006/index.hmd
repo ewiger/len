@@ -1,0 +1,323 @@
+# LEN-0006: Inquiry: goals, evidence, methods and justification
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md);
+design discussion of 2026-11-29 on verbs for work and nouns for declarations
+**Depends on**: [[LEN-0005]]
+**Extended by**: [[LEN-0012]]
+
+## Abstract
+
+The formal level declares intellectual work as **goals**. A goal is written as
+a verb applied to a target: `prove C1 in Genealogy`, `justify Membership`,
+`validate C3 against DomainEvidence`. Declarations of things stay nouns:
+`evidence`, `method`, `context`. A goal is not an assertion that it has been
+met; a structurally valid program may be epistemically incomplete, and open
+goals are invitations to automated or human investigation. Each goal has an
+**obligation contract** (target, context, admissible inputs, allowed methods
+and backends, result type and completion criterion) that separates *what
+satisfies it* from *how a resolver tries*. A goal's progress is recorded on
+four separate dimensions (execution, outcome, acceptance and freshness), never
+on one truth scale. **Evidence** registers information with provenance;
+**methods** map typed inputs to typed native results; **evaluate** applies a
+method; **justify** produces a justification from results and evidence. Drawing
+a conclusion from justifications is reflection, specified in [[LEN-0012]].
+
+## Motivation
+
+- The user asked for native inquiry syntax instead of reducing inquiry to L0
+  relations or to embedded blocks. `supports(E1, C1)` as a relation says that
+  someone asserted support; `justify C1 using E1` asks for the work.
+- Lean's proof obligations show the value of a program that compiles with holes
+  in it. LEN generalises the hole: a proof, a body of evidence, a
+  counterexample, an explanation, a validation or a decision may be missing.
+- Collapsing "the proof attempt failed", "the claim is false", "nobody has
+  looked" and "the result is out of date" into one status is how knowledge bases
+  rot. They must be separate.
+
+## Goals
+
+- One rule for the surface: things are nouns, work is verbs, results are the
+  nouns of their verbs.
+- Every goal has a contract precise enough to say mechanically whether a result
+  satisfies it.
+- No resolver, human or automated, changes accepted knowledge merely by
+  producing a candidate result.
+
+## Non-goals
+
+- LEN does not become an imperative language. There is no sequencing, looping
+  or branching over goals; a runtime chooses the order.
+- This proposal does not define conclusions, challenges or revision
+  ([[LEN-0012]]), recurring maintenance ([[LEN-0008]]), or where results are
+  stored ([[LEN-0007]]).
+
+## Specification
+
+### Nouns and verbs
+
+The surface keeps one grammatical rule, so a reader can tell a declaration from
+a piece of work by its first word.
+
+| Kind | Keywords | Produces |
+| --- | --- | --- |
+| Declarations (nouns) | `type`, `const`, `rel`, `form`, `fact`, `claim`, `context`, `evidence`, `method`, `model`, `policy`, `query` ([[LEN-0004]]) | a declared object |
+| Meaning (verbs that complete at check time) | `define`, `formal`, `assume` | a meaning in a context |
+| Logical goals | `prove`, `disprove`, `derive`, `verify` | a proof, a refutation, consequences, a check |
+| Epistemic goals | `justify`, `validate`, `discover`, `explain`, `estimate`, `compare`, `evaluate`, `observe` | a justification, a validation, a discovery, an explanation, an estimate, a comparison, a result, an observation |
+| Reflection ([[LEN-0012]]) | `conclude`, `challenge`, `review`, `revise`, `resolve` | a conclusion, a challenge, a review, a revision |
+| Decision and praxis | `decide`, `act` | a decision, an action record |
+| Maintenance ([[LEN-0007]]) | `accept`, `reject`, `retract` | a state transition |
+| Desired state ([[LEN-0013]]) | `publish … to T` | what a target should contain |
+
+- A goal keyword MUST be a verb. The object a goal produces is named by the
+  verb's noun (`justify` → justification, `conclude` → conclusion) and is a
+  record in the knowledge state, never a declaration in source.
+- `define`, `formal`, `assume` and `publish` are verbs that declare rather
+  than open a goal: they say what something means, or what a target should
+  contain, and complete when the program is checked.
+- Every keyword of the formal level MUST also be reserved at the ontology
+  level. An L0 program that named a constant `prove` would otherwise stop
+  parsing at L1, breaking the subset relation of [[LEN-0002]]. An ontology-only
+  run reports such a keyword as a formal-level construct, not as an identifier.
+- The list is not final. Adding a keyword later is a breaking change for any
+  program that used the word as a name, so the first release reserves the whole
+  list even where a verb is not yet implemented.
+
+### Goals
+
+A goal is a verb, a target, and optional constraints.
+
+```len
+prove C1
+prove C1 in Genealogy
+prove C1 in Genealogy {
+    using Deduction
+    backend lean
+    budget 10m
+}
+justify Membership in MembershipReview using Register, Termination
+validate C3 against DomainEvidence
+```
+
+- A goal MUST have a target: a claim, a model, a definition, a context, or
+  another knowledge object.
+- A goal MAY be named (`prove P1: C1 in Genealogy`). An unnamed goal's identity
+  is its module, verb, target and context.
+- Constraints narrow the contract: `in` fixes the context, `using` the methods
+  or inputs, `backend` the implementation, `budget` the resources.
+- A goal whose body supplies its own answer (`justify J1 for C1 { reason: "…" }`)
+  is resolved by its author. The run that records it records the author as the
+  resolver, exactly as it would record a backend.
+
+### The obligation contract
+
+What satisfies a goal is fixed by its contract, separately from how anyone
+tries.
+
+```text
+goal       = identity, verb, target
+contract   = context revision
+           + admissible inputs and assumptions
+           + allowed methods and backends
+           + result type          (from the verb and the context's logic)
+           + completion criterion (from the verb, narrowed by constraints)
+```
+
+- A result MUST satisfy the contract's result type to satisfy the goal.
+  `prove` requires a proof; a countermodel does not satisfy it, though it is a
+  result of the attempt and may satisfy a `disprove`.
+- A failed attempt MUST NOT be recorded as a refutation.
+- An investigation MAY succeed by finding counterevidence; whether it does is
+  the verb's completion criterion.
+
+### Four dimensions of progress
+
+A goal's status is four separate values, because each changes for different
+reasons.
+
+```mermaid#show
+stateDiagram-v2
+    direction LR
+    state "Execution" as X {
+        [*] --> open
+        open --> running
+        running --> finished
+        running --> failed_execution
+        failed_execution --> open : retry
+        finished --> open : reopened
+    }
+    state "Outcome (once finished)" as O {
+        [*] --> none
+        none --> satisfied
+        none --> inconclusive
+        none --> unsatisfied
+    }
+    state "Acceptance" as A {
+        [*] --> unreviewed
+        unreviewed --> accepted
+        unreviewed --> rejected
+        unreviewed --> challenged
+        accepted --> challenged
+        challenged --> accepted
+        challenged --> rejected
+    }
+    state "Freshness" as F {
+        [*] --> current
+        current --> stale
+        stale --> current : re-evaluated
+    }
+```
+
+| Dimension | Values | Changes when |
+| --- | --- | --- |
+| Execution | open, running, finished, failed execution | a resolver starts, ends or crashes |
+| Outcome | none, satisfied, inconclusive, unsatisfied | an attempt finishes |
+| Acceptance | unreviewed, accepted, rejected, challenged | a policy or a person decides ([[LEN-0007]], [[LEN-0012]]) |
+| Freshness | current, stale | an input changes ([[LEN-0008]]) |
+
+- These MUST be stored and queried as separate fields. A report MUST NOT combine
+  them into one quality score.
+- The value sets are a recommendation of the consolidation, not yet agreed.
+
+### Evidence
+
+Evidence registers information and its provenance. It asserts nothing.
+
+```len
+evidence Register for Membership {
+    source: "cern-personnel-register.csv"
+    content: member(Bob, CERN)
+    freshness: 30d
+}
+
+evidence Termination against Membership {
+    source: "employment-termination.pdf"
+    content: terminated_membership(Bob, CERN)
+}
+```
+
+- `for` and `against` record the author's stated relevance. They MUST NOT be
+  read as support established: relevance, accuracy and temporal applicability
+  are each something to justify.
+- `source` MUST name an artifact: a path in the vault, or a content address in
+  the artifact store ([[LEN-0007]]). Registering evidence digests the source.
+- `content` is an L0 atom stating what the evidence reports. It is not a fact of
+  the module.
+- `observe` is the goal of acquiring new evidence; its result is an evidence
+  item.
+
+### Methods and evaluation
+
+A method maps typed inputs to a typed result; `evaluate` applies one.
+
+```len
+method ComparePredictions {
+    input: PhysicalModel, Evidence
+    output: PredictionError
+    implementation: hql::statistics::prediction_error
+}
+
+evaluate E1 in ModelComparison {
+    method: ComparePredictions
+    using: IdealGas, Experiment1
+}
+```
+
+```mermaid#show
+flowchart LR
+    C[claim] --> EV[evaluate]
+    V[evidence] --> EV
+    M[model and context] --> EV
+    T[method] --> EV
+    EV --> R[native result]
+    R --> J[justify → justification]
+    V --> J
+    J --> K[conclude → conclusion<br/>LEN-0012]
+    K --> D[decide → decision]
+    D --> A[act / observe]
+    A --> V
+```
+
+- A method's result MUST be one of: a value of its `output` type, an
+  inconclusive outcome, or an execution failure. These are different results.
+- `implementation` names a backend: an HQL function ([[LEN-0009]]), a native
+  method, or an external adapter. A backend implements a method; it is not the
+  method's foundation.
+- An AI classifier is a method like any other. Its result is a distribution
+  over categories, not a truth value; whether that warrants anything is decided
+  by `justify` and `conclude`.
+
+### Justification
+
+A justification relates results and evidence to a claim, with a reason.
+
+```len
+justify J1 for Membership {
+    using Register
+    reason: "Bob appears in the personnel register."
+}
+
+justify J2 against Membership {
+    using Termination
+    reason: "The termination record may contradict current membership."
+}
+```
+
+- A justification MUST name what it uses. A justification using nothing is an
+  error.
+- Justifications for and against one claim coexist. Weighing them is
+  `conclude` ([[LEN-0012]]).
+
+### Bounds on resolvers
+
+Automated resolution is bounded and authorised.
+
+- A resolver MUST run within the goal's budget and the run's permissions.
+- A resolver MUST NOT accept, reject or retract anything. It records attempts
+  and results; acceptance is a separate transition under policy
+  ([[LEN-0007]]).
+
+## Alternatives considered
+
+- **Inquiry as L0 relations** (`supports(E1, C1)`). Rejected in the discussion:
+  see Motivation.
+- **An `inquire` block that sequences steps** (`collect evidence`, then
+  `evaluate`, then `compare`). Kept exploratory: it drifts towards an imperative
+  language. A composite goal may come back as a declarative grouping.
+- **Nouns for goals and results** (`judgment C1 { … }`, `proof P1 { … }`).
+  Rejected on 2026-11-29: a noun reads as a completed object, which is exactly
+  the confusion between an open goal and its result this proposal exists to
+  prevent.
+
+## Reference Implementation
+
+- `crates/len-core`: goal identities and contracts.
+- `crates/len-runtime`: resolvers, budgets, attempts.
+- `crates/len-backend`: the backend interface and native result types.
+
+## Test Plan
+
+- `examples/formal/membership-inquiry.len`: two evidence items, two
+  justifications, an open `conclude`; checks clean, and `len run` records both
+  justifications without accepting anything.
+- A `prove` goal whose backend returns a countermodel finishes with outcome
+  `unsatisfied`, not `failed execution`, and the goal is not satisfied.
+- Rejections: a goal without a target; a justification using nothing; `prove`
+  at the ontology level.
+
+## Open Questions
+
+- Which verbs are in the first release, and which stay reserved?
+- Is a named goal written `prove P1: C1`, `prove C1 as P1`, or otherwise?
+- Are `evaluate E1 { … }` and `justify J1 for C { reason: … }` goals resolved by
+  their author, or a separate "record" form of the verb?
+- What are the completion criteria of `explain`, `discover` and `validate`?
+- Is `budget` part of the contract (what satisfies the goal) or of execution
+  only?
+- Do we keep the four status dimensions and their values as written?
+
+## Changelog
+
+- 2026-11-29: drafted

@@ -1,0 +1,5 @@
+[check]
+status = "error"
+diagnostics = [
+  { rule = "LEN-CLAIM-001", line = 9, column = 5, claim = "Family" },
+]

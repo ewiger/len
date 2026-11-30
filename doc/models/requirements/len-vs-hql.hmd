@@ -1,0 +1,132 @@
+# LEN versus HQL
+
+Status: requirement recorded on 2026-11-30, from the design discussion on the
+state model of [[LEN-0013]]. Nothing here is implemented. Where a proposal as
+drafted disagrees, the difference is listed under
+[what the proposals do not yet say](#what-the-proposals-do-not-yet-say).
+
+LEN and HQL work on the same knowledge base and must not overlap. This record
+states which language does what, where the two meet, and what each may assume
+about the other.
+
+## The boundary in one sentence
+
+**HQL reads the knowledge base; LEN produces and maintains what HQL reads.**
+
+HQL is the high-level language: it browses and queries the knowledge graph.
+LEN is the low-level language, close to the reasoning itself: it declares
+facts, shapes them, works out the ones that have to be worked out, and keeps
+them true as their sources change.
+
+| | HQL | LEN |
+| --- | --- | --- |
+| Question it answers | What is in the knowledge base? | What should be in the knowledge base, and why? |
+| Works on | cards, artifacts and the facts recorded about them | declarations: types, claims, evidence, contexts, methods |
+| Reasoning | none: it reads results | all of it: inference, methods, justification, conclusions |
+| Writes the knowledge base | never | only through `len plan` and `len apply` |
+| Cost of one use | a query, cheap enough to browse with | a plan, which may run solvers and models |
+| Typical user moment | looking something up, building a report | stating something new, or revising what is stated |
+
+## Where they meet: facts persisted in the knowledge base
+
+The two languages never call into each other's memory. They meet in files.
+
+- Reasoning is **pre-calculated**. LEN works a fact out once and writes it into
+  the knowledge base. HQL finds it there as data.
+- A fact is persisted as YAML, in a **record** kept beside the card it is
+  about. Records are spread across the vault, beside what they describe; there
+  is no central database that a reader must open first.
+- HQL reads a card's record as `card.metadata.len`. This is HQL's own rule for
+  extensions: each contributes to a card's metadata under a key named after
+  itself, and none writes into the header. LEN therefore never writes the
+  frontmatter of a card a person authored.
+- What LEN writes for people is a card too, in HyperMarkDown's sense: a card
+  LEN owns, or a managed region inside an authored card ([[LEN-0013]]).
+- Each persisted fact carries a stamp saying what produced it and from which
+  inputs, so a reader can tell a current fact from a stale one without
+  recomputing anything.
+
+```mermaid#show
+flowchart LR
+    D[LEN declarations<br/>.len files, len#eval cells] -->|len plan: evaluate, reason| S[(.len/state<br/>cache, deletable)]
+    S -->|len apply| KB[(vault<br/>cards, evidence artifacts,<br/>records beside the cards)]
+    KB -->|import: stamps| S
+    KB -->|read only| H[HQL<br/>browse, query, report]
+    H -.->|a method implemented in HQL:<br/>a pure function, called by LEN| S
+```
+
+## What HQL must be able to see
+
+Browsing is only efficient if everything a reader wants is already a value in
+the knowledge base. HQL must be able to read, as typed values and without LEN
+running:
+
+- cards, as it does today;
+- evidence artifacts, and which card or claim each one supports;
+- the facts recorded about a card: its claims, the justifications for and
+  against them, the conclusions reached, and their status;
+- the lineage of a fact: what it was derived from, and whether it is current.
+
+HQL must not need `.len/state` for any of this. That directory is a cache of
+one working copy and may be deleted at any time; a report that depended on it
+would give different answers on two machines.
+
+## What each language must not do
+
+- **HQL must not reason.** A query never runs a solver, a model or a LEN
+  method to produce its answer. If a fact is missing or stale, HQL shows it as
+  missing or stale. Producing it is a LEN plan.
+- **HQL must not write facts.** HQL has no persistence and no effects. A query
+  that finds something to change produces a value that a person, or a LEN
+  declaration, acts on.
+- **LEN must not grow a query language.** Every question of the form "which
+  cards, which claims, how many" is an HQL question. LEN has no construct for
+  browsing.
+- **LEN must not hide facts.** A fact that matters to a reader lives in the
+  knowledge base, where HQL can see it, and not only in `.len/state`.
+
+## HQL also computes, and that is not reasoning
+
+HQL is a language for querying and computing. LEN may hand a computation to an
+HQL function: a statistic over an evidence table, an aggregation, a comparison
+of predictions ([[LEN-0009]]). This does not move the boundary:
+
+- the HQL function is pure: values in, a value out, nothing written;
+- LEN decides that the computation is needed, checks the types at both ends,
+  records the result as a fact, and persists it;
+- what the result means for a claim (whether it justifies it, whether a
+  conclusion follows) is decided in LEN.
+
+HQL computes a value. LEN decides what the value is evidence of.
+
+## Which language for a task
+
+| Task | Language |
+| --- | --- |
+| List the claims a card makes, with their status | HQL |
+| Find every conclusion that is stale | HQL |
+| Build a status page or a report | HQL |
+| State a new claim, or a new type of evidence | LEN |
+| Say which method may establish a claim | LEN |
+| Work out whether a claim is justified | LEN |
+| Bring the recorded facts up to date after a source changed | LEN |
+| Compute a statistic over evidence | an HQL function, called by a LEN method |
+
+## What the proposals do not yet say
+
+- [[LEN-0009]] has HQL reading the local state through a `len` module that
+  exposes one function per projection of the state. Under this requirement HQL
+  reads the persisted facts in the knowledge base. Whether a `len` module is
+  still needed, as a typed view over those YAML records, or whether HQL's own
+  card and YAML reading is enough, is open.
+- [[LEN-0007]] keeps facts in an event ledger under `.len/`. Under this
+  requirement the facts a reader needs are persisted in the knowledge base, and
+  the ledger is local.
+- [[LEN-0013]] says that records exist and that LEN writes one for every
+  computed value a card depends on. It leaves open the format of a record, the
+  name of its file, and whether it sits beside the card or under `.hmd/`.
+- HQL does not yet have a `len` extension that contributes records to
+  `card.metadata`. What a card's metadata contains before an extension declares
+  its shape is open on the HQL side too.
+- No proposal says how HQL learns that a fact is stale: from the stamp alone,
+  or from a value LEN writes when it last planned.

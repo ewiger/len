@@ -1,0 +1,261 @@
+# LEN-0007: The knowledge state: an event ledger, an artifact store and Git
+
+**Status**: drafted
+**Created**: 2026-11-29
+**Source**: [persistent knowledge state](../../notes/len-design/05-knowledge-state.md)
+**Depends on**: [[LEN-0006]]
+**Extended by**: [[LEN-0013]]
+
+## Abstract
+
+LEN runs repeatedly, not only at compilation, and what it learns persists in a
+**knowledge state** under `.len/` beside the sources. The state has three
+parts: an append-only **event ledger** of everything that happened (goals
+opened, runs started, artifacts produced, results, justifications, conclusions,
+acceptances); **projections** rebuilt from the ledger and the source revisions
+(the current objects, their relations as a graph, goals, dependencies); and an
+immutable, content-addressed **artifact store** for proofs, traces, datasets and
+reports. The ledger and projections are proposed to live in SQLite. A knowledge state is a
+projection of source revisions and committed events, `K[n+1] = apply(K[n],
+delta[n])`. The state is local to one working copy and is never committed;
+shared configuration lives in `len.toml`. Results enter the state first;
+moving knowledge into a vault is a planned, separate step that never overwrites
+authored content ([[LEN-0013]]).
+
+## Motivation
+
+- An inquiry cycle produces results that the next cycle consumes. Without a
+  persistent state, every `len run` starts from nothing and every proof is
+  redone.
+- The history of what was believed, when, on what grounds, is itself knowledge.
+  Current accepted knowledge is revisable; the record of how it got there must
+  not be.
+- Proof terms, traces and datasets are large and binary. They need an identity
+  that survives copying and a storage policy that survives Git.
+
+## Goals
+
+- Every result is traceable to its inputs, context revision, method, backend
+  version and run.
+- Nothing is erased by revision: a superseded result remains readable as
+  history.
+- The state can be rebuilt, exported, backed up and moved between machines.
+
+## Non-goals
+
+- No graph database. Relations are a projection in SQLite until measurement
+  says otherwise.
+- No execution traces line by line in the ledger. Traces are artifacts.
+- No requirement that every result becomes a card.
+
+## Specification
+
+### Layout
+
+The state lives in `.len/` at the root of the project, beside `len.toml`.
+
+```text
+project/
+  len.toml              targets, backends, policies, level default     (committed)
+  .len/                 the local state                                (never committed)
+    config.toml         machine-local overrides
+    state.db            ledger and projections, SQLite WAL
+    artifacts/sha256/   content-addressed artifacts
+    manifests/          artifact manifests, external locations
+    plans/              saved plans (LEN-0013)
+    exports/            ledger exports, for backup and transfer
+  ...cards and .len files
+```
+
+- `.len/` MUST hold LEN's runtime state, and nothing of HyperMarkdown's, which
+  lives in `.hmd/`.
+- `.len/` MUST NOT be committed ([[LEN-0013]]). A live database under
+  concurrent writes is not mergeable, and the state holds machine-local paths
+  and half-finished runs.
+
+### The ledger
+
+Every change to the state is an event; the ledger only grows.
+
+```mermaid#show
+flowchart TB
+    G[Git: cards and .len sources] --> C[len check: elaborate]
+    C --> RT[len run: inquiry runtime]
+    RT -->|events| L[(ledger<br/>state.db)]
+    RT -->|bytes| AS[(artifact store<br/>sha256)]
+    AS -->|references| L
+    L --> PJ[projections:<br/>objects, graph, goals,<br/>dependencies]
+    PJ --> Q[HQL: import len]
+    PJ --> RT
+    PJ --> PLAN[len plan / len apply<br/>LEN-0013]
+    PLAN --> V[(target vaults)]
+    L -->|len state export| EX[exports, for backup]
+```
+
+- Events MUST be append-only. A correction is a new event, never an update.
+- Each event MUST carry an identity, a timestamp, the actor (person, policy,
+  resolver), the source revision it applies to, and its payload.
+- The initial event vocabulary is: ClaimDeclared, FormalizationCreated,
+  ContextResolved, GoalOpened, EvaluationStarted, BackendInvoked,
+  ArtifactProduced, ProofVerified, EvidenceRegistered, JustificationProduced,
+  ConclusionDrawn, KnowledgeAccepted, CardPublished, DefinitionRevised,
+  DependencyChanged, EvaluationInvalidated, ConclusionChallenged, GoalReopened.
+- Debug logs and execution traces MUST be artifacts referenced from an event,
+  not events.
+
+### Projections
+
+Projections are derived, and MUST be rebuildable from preserved sources and the
+ledger.
+
+```mermaid#show
+erDiagram
+    EVENTS ||--o{ REVISIONS : produces
+    OBJECTS ||--|{ REVISIONS : has
+    OBJECTS ||--o{ RELATIONS : "subject of"
+    GOALS }o--|| OBJECTS : targets
+    GOALS }o--|| CONTEXTS : "in"
+    RUNS }o--|| GOALS : attempts
+    RUNS ||--o{ ARTIFACTS : produces
+    EVIDENCE }o--|| ARTIFACTS : "source"
+    CONCLUSIONS }o--|| OBJECTS : about
+    DEPENDENCIES }o--|| REVISIONS : from
+    DEPENDENCIES }o--|| REVISIONS : to
+    PUBLICATIONS }o--|| REVISIONS : publishes
+```
+
+| Projection | Purpose |
+| --- | --- |
+| `events` | the append-only history |
+| `objects`, `revisions` | stable identities and immutable versions |
+| `relations` | typed knowledge-graph edges |
+| `goals`, `contexts` | obligations and versioned environments |
+| `runs`, `artifacts` | attempts and the outputs they produced |
+| `evidence`, `conclusions` | epistemic objects |
+| `dependencies` | lineage and invalidation ([[LEN-0008]]) |
+| `publications` | which card revision published which state |
+
+- `len state rebuild` MUST reproduce every projection from the ledger and the
+  source revisions it names. A projection that cannot be rebuilt is a defect.
+
+### Artifacts
+
+Artifacts are immutable and content-addressed.
+
+- An artifact's identity MUST be the SHA-256 digest of its bytes, written
+  `sha256:<hex>`. The same bytes stored twice are one artifact.
+- An artifact too large for Git MUST have a manifest giving its digest, size,
+  retrieval location and retention requirement. The location may be Git LFS or
+  external object storage. The manifest of an artifact that a published article
+  references MUST be applied to the target with the article ([[LEN-0013]]), so
+  that a clone of the vault can resolve it; `.len/manifests/` holds the rest.
+- A run record names its inputs and outputs by digest:
+
+```yaml
+run: R0042
+goal: AncestryTransitivity
+context: Genealogy@3
+backend: { name: lean, version: recorded-version }
+inputs:
+  formalization: sha256:…
+  dependencies: sha256:…
+outputs:
+  proof: sha256:…
+  trace: sha256:…
+verification:
+  status: checked
+  axioms: []
+  admitted_obligations: []
+```
+
+- A checked proof is formal evidence under the recorded assumptions; a tactic
+  trace documents how it was found; a report records the check. They are three
+  artifacts with three roles.
+
+### Git
+
+Git tracks what is authored and what has been published; it never tracks the
+local state.
+
+- Authored sources and `len.toml` SHOULD be committed.
+- Knowledge reaches Git by being applied to a vault that is under version
+  control ([[LEN-0013]]): articles, and the evidence artifacts they carry.
+- Large traces, datasets and Parquet outputs SHOULD stay in the artifact store
+  or external storage behind a manifest, and be referenced by digest.
+- Secrets and sensitive evidence MUST NOT be applied to a vault. Their
+  retention and access rules are configured separately.
+
+### Acceptance and publication
+
+Results enter the state first; promotion to cards is deliberate.
+
+```len
+accept AncestryTransitivity in Genealogy {
+    require verified_proof
+    require validated_formalization
+}
+
+publish AncestryTransitivity to kb {
+    template: MathematicalProperty
+}
+```
+
+- `accept` MUST record an acceptance under a stated policy, with its actor. It
+  MUST NOT be read as global truth.
+- Cards are of three classes: *authored* (edited by people), *generated*
+  (owned by LEN, rebuildable from state), *curated* (generated, then reviewed).
+  Generated content MUST NOT overwrite authored content.
+- `publish` declares what a target should contain. Nothing is written until
+  `len plan` and `len apply` ([[LEN-0013]]).
+
+| Information | Authority |
+| --- | --- |
+| Authored declarations | LEN source revisions |
+| Authored explanation | HMD card revisions |
+| Evaluation and acceptance events | the ledger |
+| Binary outputs | the artifact store |
+| Current graph | a rebuildable projection |
+| Generated report | a derived projection |
+| Curated knowledge | version-controlled HMD cards |
+
+## Alternatives considered
+
+- **The ledger as files only (JSON Lines per event).** Mergeable and readable,
+  but every query needs an index. Kept as the export format.
+- **A graph database for relations.** Rejected initially; see Non-goals.
+- **Every result as a card.** Rejected: cards are for people. A vault drowning
+  in generated cards is unreadable.
+
+## Reference Implementation
+
+- `crates/len-state`: SQLite schema, migrations, events, projections, rebuild,
+  export and import.
+- `crates/len-artifacts` or a module of `len-state`: the content-addressed store
+  and manifests.
+- `len state` subcommands: `show`, `rebuild`, `export`, `import`, `gc`.
+
+## Test Plan
+
+- Replay: a ledger exported, deleted and imported rebuilds byte-identical
+  projections.
+- A ledger whose SQLite file is deleted is rebuilt from its last export, and
+  reports the events after the export as lost.
+- An artifact stored twice is stored once; a manifest for an external artifact
+  round-trips.
+
+## Open Questions
+
+- Two working copies each have a ledger. Is there ever a reason to merge two
+  ledgers, or do they only ever meet in a vault ([[LEN-0013]])?
+- Who may `accept`, `reject`, `retract` or `revise`, and what may an automated
+  agent do without human review?
+- What is the portable representation of a Lean proof?
+- What are the card identities, templates and publication API for generated and
+  curated cards?
+- Is the database one per project, or one per user shared by projects?
+- Is SQLite the primary record of the ledger, with JSON Lines as its export, or
+  the other way round? The notes leave this open.
+
+## Changelog
+
+- 2026-11-29: drafted
