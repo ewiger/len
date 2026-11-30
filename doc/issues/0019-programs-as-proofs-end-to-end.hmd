@@ -1,0 +1,75 @@
+# 0019 — The programs-as-proofs examples run through `len plan` and `len apply`, with nothing done by hand
+
+Status: backlog
+Proposals: [[LEN-0013]], [[LEN-0006]], [[LEN-0008]]
+Related: `crates/len-runtime`, `crates/len-sync`, `crates/len-backend-rust`,
+`crates/len-backend-lean`, `examples/formal/sorting-program.len`,
+`examples/formal/order-states.len`
+
+Every result the research on programs as proofs ([[programs-as-proofs]])
+reports was produced outside LEN, and none of it is recorded.
+
+| Step | Done by hand | Must be done by |
+| --- | --- | --- |
+| build the Rust programs | `rustc` on each fixture | a build action on the Rust backend |
+| run the sort on its cases | a script feeding the binary and comparing output | a run action on the Rust backend |
+| check the Lean term | `lean` on the fixture | a `prove` action on the Lean backend |
+| link each result to its claim, formal and context | not done | the record `apply` writes |
+| decide what to redo after a change | not done | the next plan |
+
+This issue is the wiring. It depends on the proposal on programs as results
+([[0016-propose-programs-as-results]]), on bodies reaching a backend
+([[0017-bodies-reach-a-backend-as-written]]), on the Rust backend
+([[0018-a-rust-backend]]), on plan and apply ([[0009-plan-and-apply]]) and on
+the Lean adapter of the issue on goals, evidence and justification
+([[0010-goals-evidence-and-lean]]).
+
+## Expected
+
+`len plan` on `sorting-program.len` lists what an apply would start, and starts
+nothing:
+
+```text
+Run:
+  > run      evaluate B in Impl                 backend rust   build examples/fixtures/sort.rs
+  > run      evaluate R in Impl                 backend rust   run on sort-cases.csv   after: evaluate B
+  > run      prove OneCaseSorts in Impl         from: evaluate R
+  > run      prove SortExists in Types          backend lean   examples/fixtures/Sort.lean
+
+Plan: 4 to run.
+```
+
+- The order comes from `needs` and `using`, never from the position of a line.
+- An action whose input is the result of an earlier action in the same plan
+  names the action it waits for.
+- `len apply` runs the listed actions in that order. If a build fails, the
+  actions that wait for it are not run, are reported as waiting, and stay
+  open.
+- A run records a proof for each instance it computed, and evidence for the
+  general claim. A build records that the program fits the formal it was
+  checked against, and nothing wider.
+- The Lean adapter accepts a term given by a `source` file, checks it with a
+  real Lean when one is configured, and records the Lean version.
+- A second plan on an unchanged project lists nothing to run.
+- A change to a source file, the cases, a toolchain or a formal makes stale
+  exactly the results that rest on it.
+
+## Done when
+
+- [ ] `len plan` on the sorting example lists the four actions above, with
+  their backends and their order, and invokes no backend.
+- [ ] `len apply` on it records one build, five case results, the proof of
+  `OneCaseSorts`, a justification for `SortExists`, and the Lean proof of
+  `SortExists`.
+- [ ] `len apply` on the order example records the build as the proof of
+  `PaidBeforeShipped`.
+- [ ] After an edit to `sort.rs`, the next plan lists the build and the run,
+  and not the Lean proof.
+- [ ] After an edit to `formal SortExists in Types`, the next plan lists the
+  Lean proof, and not the build.
+- [ ] A broken sort leaves `SortExists` with a recorded counterexample, and
+  the conclusion in `SortReview` is not `true`.
+- [ ] With real toolchains configured, one test reproduces what was done by
+  hand: both programs build, five of five cases pass, Lean accepts the term.
+- [ ] `examples/README.md` and [[programs-as-proofs]] no longer say that
+  anything was checked by hand.

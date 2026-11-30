@@ -1,0 +1,55 @@
+# 0018 — A Rust backend builds a program, runs it and collects the results
+
+Status: backlog
+Proposals: [[LEN-0013]], [[LEN-0006]]
+Related: `crates/len-backend`, `crates/len-backend-rust`,
+`examples/fixtures/sort.rs`, `examples/fixtures/order.rs`,
+`examples/fixtures/sort-cases.csv`
+
+The examples name two methods, a build and a run, whose `implementation` is an
+adapter that does not exist. Both steps were done by hand: `rustc` on the
+fixture, then the binary fed the recorded cases and its output compared with
+them. This issue makes them a backend. It follows the decision of the
+proposal on programs as results ([[0016-propose-programs-as-results]]).
+
+The test-runner adapter of the issue on goals, evidence and justification
+([[0010-goals-evidence-and-lean]]) runs the unit tests of a crate. This backend
+is a different one: it builds the program an `implement` obligation names, and
+runs it on evidence.
+
+## Expected
+
+A backend declared in `.len/config.toml` with its toolchain. It executes two
+kinds of run action.
+
+| Action | Reads | Returns |
+| --- | --- | --- |
+| build | the program's source, the context's toolchain and dependencies | a binary as an artifact, or the compiler's diagnostics |
+| run | a binary, and an evidence source of cases | one outcome for each case: the input, the output, and whether it matched |
+
+- A build that the compiler rejects is a result, not a failed execution. Its
+  diagnostics are an artifact.
+- A case whose output does not match is a result, recorded as a
+  counterexample. A crash or a time-out of the binary is a result too, and is
+  told apart from a mismatch.
+- A failed execution is only the backend failing to do its work: no toolchain,
+  no permission, the budget spent.
+- The toolchain version the build used is recorded with the result, and a
+  toolchain other than the one the context declares makes the action not
+  runnable.
+- The program runs with no network and no write access outside its working
+  directory.
+
+## Done when
+
+- [ ] A build of `sort.rs` is recorded with the digest of the source, the
+  toolchain and the binary.
+- [ ] A run on `sort-cases.csv` records five results, one for each row.
+- [ ] A sort that returns its input unchanged records a counterexample for the
+  first unsorted row, and the other rows still have results.
+- [ ] A program that ships an unpaid order records the compiler's "mismatched
+  types" diagnostic as the result of its build.
+- [ ] The backend is tested against recorded compiler and program output. One
+  test, run only on request, uses a real toolchain.
+- [ ] A context that declares a toolchain the machine lacks is shown in the
+  plan as not runnable, and `apply` skips it.

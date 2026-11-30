@@ -57,8 +57,8 @@ running is a way to prove.
 
 A logic of the usual kind assigns a sentence a truth value. Type theory does
 not. Its basic statement is a **judgment**: this term has this type. A
-proposition is established by showing a term of it, and for no other reason. A
-type that has a term is called **inhabited**.
+proposition is established by showing a term of it, and for no other reason.
+The term is its **witness**.
 
 Three consequences matter for LEN.
 
@@ -66,8 +66,8 @@ Three consequences matter for LEN.
   `Sigma (o : Seq), sorts i o` is an output together with the proof that it
   sorts the input. A proof of "every input has a sorted output" is therefore a
   sorting function.
-- **Not proved is not false.** An uninhabited-looking type may only be waiting
-  for its term. This is the reading LEN already gives an open obligation
+- **Not proved is not false.** A type with no known term may only be waiting
+  for one. This is the reading LEN already gives an open obligation
   ([[LEN-0006]]): a failed attempt is not a refutation.
 - **Running proves small statements.** For particular values, a statement such
   as "sorting 3, 1, 2 gives 1, 2, 3" is settled by computing both sides. The
@@ -77,7 +77,7 @@ Three consequences matter for LEN.
 ```mermaid#show
 flowchart LR
     S[sentence<br/>forall i exists o: sorts i o] -->|read as a type| T[type<br/>i : Seq -> Sigma o, sorts i o]
-    T -->|inhabit| M[term<br/>a function and its proof]
+    T -->|witness| M[term<br/>a function and its proof]
     M -->|erase the proof| P[program<br/>a function]
     T -->|erase the proof| G[signature<br/>Seq -> Seq]
     P -->|compile| G
@@ -97,8 +97,29 @@ What is dropped is what the compiler no longer checks.
 | Haskell | as Rust without ownership, plus purity: a signature also says what a function cannot do | the same, and that a function has no effects its type omits |
 | Haskell with refinement types | properties of values, discharged by a solver | the stated properties |
 | Agda, Idris, Lean, Rocq | any statement of the logic | the whole statement |
+| Bend 2, Tauto | any statement of the logic, with the program compiled to run | the whole statement, for the program that actually runs |
 
-Two cautions apply to every row above the last.
+Bend 2 and Tauto are placed by what their READMEs say, and were not tried for
+this card. Both are written for the case this card is about: a program and its
+proof produced together, the proof checked by a machine.
+
+- **Bend 2** describes dependent types, laws stated in one file and proofs of
+  them in another, recursion that must terminate unless a function is marked
+  unsafe, and compilation to C, Metal, CUDA and JavaScript. Its README says the
+  checker itself is unproven.
+- **Tauto** describes a pure core derived from the calculus of constructions,
+  with every accepted declaration rechecked by a second, independent kernel,
+  no way to leave a proof unfinished in accepted code, and a command that
+  lists the axioms a proof uses. Programs have effects and ownership, and
+  build to Rust, JavaScript and WebAssembly. Its README says the checker skips
+  executable bodies, so a proof is about the pure part of a program, and that
+  the release is experimental.
+
+If these hold, each is a language where the type context and the code context
+are one: the term that is checked is the program that is built, and less of
+the step from one to the other has to be taken on trust.
+
+Two cautions apply to every row above the last two.
 
 - **A general programming language proves only up to failure.** A function that
   loops forever or panics has any type at all, so read as a logic such a
@@ -148,13 +169,12 @@ flowchart TB
 | `witnessed` | value of `truth` | `boolean` | a statement is either witnessed, by an artifact that was checked against it, or open; there is no value for "false" |
 | `implement` | verb of work | `prove` | a program of the formal's type is wanted; its result is a program artifact |
 
-The word is `witnessed` and not the type theorist's "inhabited" for a reason.
-In a general programming language every type is inhabited, by a function that
-never returns, so the word would say nothing about a code context. What a
-result records is narrower and holds in both kinds of context: this artifact
+`witnessed` says what a result records, in both kinds of context: this artifact
 was checked against this statement. A term witnesses a type, a body witnesses
-a signature, and a run witnesses an assertion. A refutation is not a second
-value: it is a witness of a different statement, the one `disprove` names.
+a signature, and a run witnesses an assertion. It does not say that a type has
+some term or other, which in a general programming language is true of every
+type, by a function that never returns. A refutation is not a second value: it
+is a witness of a different statement, the one `disprove` names.
 
 ### The wiring
 
@@ -349,6 +369,9 @@ from memory and not checked against the sources.
 
 - Computerphile, ["Propositions as Types"](https://www.youtube.com/watch?v=SknxggwRPzU)
   (video).
+- The [Bend README](https://github.com/HigherOrderCO/Bend) and the
+  [Tauto README](https://github.com/Hihaheho/tauto), read on 2026-11-30, for
+  the row on those two languages.
 - Per Martin-Löf, *Intuitionistic Type Theory* (1984), and "Constructive
   mathematics and computer programming" (1982).
 - Bengt Nordström, Kent Petersson and Jan Smith, *Programming in Martin-Löf's

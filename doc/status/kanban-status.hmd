@@ -50,7 +50,7 @@ then the archive.
 <!-- hql:output hash=e7b6bed1f529 status=ok -->
 | lane    | issues |
 | ------- | ------ |
-| backlog | 10     |
+| backlog | 16     |
 | todo    | 2      |
 | doing   | 1      |
 | done    | 0      |
@@ -82,18 +82,24 @@ range(0, depth)
 | format(as = Markdown)
 ```
 <!-- hql:output hash=fc2c6467e9c1 status=ok -->
-| backlog                                                                       | todo                                                                     | doing                                                   | done |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------- | ---- |
-| 0015 `len lint` warns about sources that are valid but suspect                | 0011 Specify reflection: `conclude`, `challenge`, `review`, `revise`     | 0001 A Cargo workspace that builds the `len` executable |      |
-| 0014 Lineage, fingerprints and staleness                                      | 0004 Settle the ontology level: constants, facts, claim instances, rules |                                                         |      |
-| 0013 The root README states the reasoning vision                              |                                                                          |                                                         |      |
-| 0012 The `len` HQL module reads the records in the knowledge base             |                                                                          |                                                         |      |
-| 0010 Goals, evidence and justification, with a Lean and a test-runner backend |                                                                          |                                                         |      |
-| 0009 `len plan` and `len apply` against an `hmd` target                       |                                                                          |                                                         |      |
-| 0008 The local state: a deletable cache, and the artifact store               |                                                                          |                                                         |      |
-| 0007 Formal contexts, and the `fol` and `horn` frontends                      |                                                                          |                                                         |      |
-| 0006 HyperMarkdown knows `len#eval` as a cell kind                            |                                                                          |                                                         |      |
-| 0005 `len#eval` cells: the card module and `len render`                       |                                                                          |                                                         |      |
+| backlog                                                                                                | todo                                                                     | doing                                                   | done |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------- | ---- |
+| 0021 A Tauto backend checks proofs, and builds and runs the program they are about                     | 0011 Specify reflection: `conclude`, `challenge`, `review`, `revise`     | 0001 A Cargo workspace that builds the `len` executable |      |
+| 0020 A Bend backend checks laws and proofs, and builds the program they are about                      | 0004 Settle the ontology level: constants, facts, claim instances, rules |                                                         |      |
+| 0019 The programs-as-proofs examples run through `len plan` and `len apply`, with nothing done by hand |                                                                          |                                                         |      |
+| 0018 A Rust backend builds a program, runs it and collects the results                                 |                                                                          |                                                         |      |
+| 0017 A formal-level body reaches its backend exactly as written                                        |                                                                          |                                                         |      |
+| 0016 A proposal decides code contexts, `witnessed`, `implement`, and when a program is built and run   |                                                                          |                                                         |      |
+| 0015 `len lint` warns about sources that are valid but suspect                                         |                                                                          |                                                         |      |
+| 0014 Lineage, fingerprints and staleness                                                               |                                                                          |                                                         |      |
+| 0013 The root README states the reasoning vision                                                       |                                                                          |                                                         |      |
+| 0012 The `len` HQL module reads the records in the knowledge base                                      |                                                                          |                                                         |      |
+| 0010 Goals, evidence and justification, with a Lean and a test-runner backend                          |                                                                          |                                                         |      |
+| 0009 `len plan` and `len apply` against an `hmd` target                                                |                                                                          |                                                         |      |
+| 0008 The local state: a deletable cache, and the artifact store                                        |                                                                          |                                                         |      |
+| 0007 Formal contexts, and the `fol` and `horn` frontends                                               |                                                                          |                                                         |      |
+| 0006 HyperMarkdown knows `len#eval` as a cell kind                                                     |                                                                          |                                                         |      |
+| 0005 `len#eval` cells: the card module and `len render`                                                |                                                                          |                                                         |      |
 <!-- /hql:output -->
 
 ## Archive

@@ -17,7 +17,7 @@ board:
     { name: "doing", description: "Issues that are currently being worked on." },
     { name: "done", description: "Issues that have been completed." }
   ]
-  last_id: 15 # to be incremented when adding a new issue card
+  last_id: 21 # to be incremented when adding a new issue card
   items:
     backlog:
       - id: "0005"
@@ -38,6 +38,24 @@ board:
       - id: "0010"
         title: "Goals, evidence and justification, with a Lean and a test-runner backend"
         file: 0010-goals-evidence-and-lean.hmd
+      - id: "0016"
+        title: "A proposal decides code contexts, `witnessed`, `implement`, and when a program is built and run"
+        file: 0016-propose-programs-as-results.hmd
+      - id: "0017"
+        title: "A formal-level body reaches its backend exactly as written"
+        file: 0017-bodies-reach-a-backend-as-written.hmd
+      - id: "0018"
+        title: "A Rust backend builds a program, runs it and collects the results"
+        file: 0018-a-rust-backend.hmd
+      - id: "0020"
+        title: "A Bend backend checks laws and proofs, and builds the program they are about"
+        file: 0020-a-bend-backend.hmd
+      - id: "0021"
+        title: "A Tauto backend checks proofs, and builds and runs the program they are about"
+        file: 0021-a-tauto-backend.hmd
+      - id: "0019"
+        title: "The programs-as-proofs examples run through `len plan` and `len apply`, with nothing done by hand"
+        file: 0019-programs-as-proofs-end-to-end.hmd
       - id: "0014"
         title: "Lineage, fingerprints and staleness"
         file: 0014-lineage-and-staleness.hmd

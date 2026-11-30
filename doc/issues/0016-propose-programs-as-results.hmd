@@ -1,0 +1,56 @@
+# 0016 — A proposal decides code contexts, `witnessed`, `implement`, and when a program is built and run
+
+Status: backlog
+Proposals: [[LEN-0001]], [[LEN-0005]], [[LEN-0006]], [[LEN-0013]]
+Related: `doc/models/research/programs-as-proofs.hmd`,
+`examples/formal/sorting-program.len`, `examples/formal/order-states.len`
+
+The research on programs as proofs ([[programs-as-proofs]]) uses three words
+no proposal specifies, and the examples that use them were carried out by hand:
+the programs were built, run and proved outside LEN. Before any of that is
+automated, the words and the lifecycle need a decision.
+
+## Expected
+
+A drafted proposal that settles the following, and amends the four proposals
+named above where it disagrees with them.
+
+- The context field `code`, and what a code context must declare: language,
+  toolchain, dependencies, whether its public surface is closed, whether its
+  functions are taken to terminate.
+- The truth value set `witnessed`, and whether type contexts and code contexts
+  share it.
+- The verb `implement`, its result type, and who may resolve it.
+- What a build and a run each establish, and which verb each may satisfy.
+- Erasure as a translation from a type context to a code context.
+- The lifecycle, command by command:
+
+| Command | Does | Does not |
+| --- | --- | --- |
+| `len check` | reads the declarations, resolves names, checks that every `source` exists | start a toolchain, or read a body in its own language |
+| `len plan` | lists one run action for each build, run and proof that has no current result, with its backend, its inputs and its budget, in the order `needs` and `using` give; shows what waits on a run as known after apply | start a toolchain, or write anything |
+| `len apply` | runs the listed actions in that order, stores each artifact, records one result for each instance a run computed | run anything the plan did not list |
+
+- Errors in foreign code are found late, and that is accepted for the first
+  release. A mistake in a Rust, Lean, Bend or Tauto body is not looked for by
+  `len check` or `len plan`. It surfaces in `len apply`, as the result of the
+  action that met it. Earlier detection is a later improvement, not a
+  requirement.
+- What a plan shows for an action whose input is the result of an earlier
+  action in the same plan: a run of a binary that is not built yet.
+- What makes a result stale: the source file, the cases, the toolchain, the
+  dependencies, the formal it was checked against.
+- Which backends are supported: Rust, Lean, Bend and Tauto.
+- How a context is written for a language that is a logic and a programming
+  language at once, as Bend and Tauto are: whether it declares `logic`, `code`
+  or both.
+
+## Done when
+
+- [ ] The proposal is drafted from the template, and listed in the proposal
+  index.
+- [ ] Every item of "what the proposals do not yet say" in
+  [[programs-as-proofs]] is decided, deferred with a reason, or moved to the
+  proposal's open questions.
+- [ ] The non-goal on generating application code in [[LEN-0001]] is restated.
+- [ ] The three examples agree with the proposal, or are changed to.

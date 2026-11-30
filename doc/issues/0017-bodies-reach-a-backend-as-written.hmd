@@ -1,0 +1,41 @@
+# 0017 — A formal-level body reaches its backend exactly as written
+
+Status: backlog
+Proposals: [[LEN-0005]]
+Related: `crates/len-syntax`, `examples/formal/sorting-program.len`,
+`examples/fixtures/Sort.lean`
+
+The parser skips a formal-level construct by counting braces and parentheses,
+discards its tokens, and keeps only the keyword. Nothing downstream can receive
+a body. The skipping also reads foreign code by LEN's own lexical rules, so
+ordinary Rust and Lean break it: `//` in Lean's subtype notation starts a LEN
+comment and swallows the closing brace, a brace in a character literal is
+counted as a block, and block comments and raw strings are not recognised. The
+sorting example avoids the Lean notation for this reason.
+
+## Expected
+
+The syntax tree keeps each formal-level construct with its header (keyword,
+target, context, fields) and its body as the exact source text, with the
+position of its first character. A body is delimited without being read as
+LEN: the rule for where it ends is stated in [[LEN-0005]] and is the same for
+every object language. A body that the rule cannot delimit is written as a
+reference to a file, and the reference is checked.
+
+The body itself is not checked here. Whether it is valid Rust, Lean, Bend or
+Tauto is
+found out when a backend receives it, during `len apply`.
+
+## Done when
+
+- [ ] A `formal` whose body holds Lean's `{ o // P o }` checks clean, and the
+  body text handed on is byte for byte what the source holds.
+- [ ] A body holding a brace inside a string or a character literal is
+  delimited correctly, or rejected with a diagnostic that names the rule and
+  suggests a file reference. It is never silently cut short.
+- [ ] A diagnostic a backend reports inside a body is positioned in the LEN
+  source.
+- [ ] A `source` or `from` reference to a missing file is an error at
+  `len check`.
+- [ ] The snapshot of an example lists each formal-level construct with its
+  target and context, not only its keyword.

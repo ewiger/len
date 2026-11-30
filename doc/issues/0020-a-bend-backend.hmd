@@ -1,0 +1,56 @@
+# 0020 — A Bend backend checks laws and proofs, and builds the program they are about
+
+Status: backlog
+Proposals: [[LEN-0013]], [[LEN-0006]]
+Related: `crates/len-backend`, `crates/len-backend-bend`,
+`doc/models/research/programs-as-proofs.hmd`
+
+Bend is one of the four languages LEN supports for programs as results, with
+Rust, Lean and Tauto ([[0021-a-tauto-backend]]). By its README, Bend 2 has dependent types, keeps the laws a program
+must obey in one file and their proofs in another, requires recursion to
+terminate, and compiles to C, Metal, CUDA and JavaScript. That makes it the
+case the research on programs as proofs ([[programs-as-proofs]]) has no example
+of: the term that is checked is the program that is built, so a claim can be
+proved and run in one context.
+
+Nothing here has been tried. No Bend toolchain was installed when this issue
+was written, and every statement about Bend comes from its README as read on
+2026-11-30. The first task is to confirm them.
+
+This issue follows the decision of the proposal on programs as results
+([[0016-propose-programs-as-results]]) and reuses the action kinds of the Rust
+backend ([[0018-a-rust-backend]]).
+
+## Expected
+
+A backend declared in `.len/config.toml` with its toolchain. It executes three
+kinds of run action.
+
+| Action | Reads | Returns |
+| --- | --- | --- |
+| prove | a law and its proof | a checked proof, or the checker's diagnostics |
+| build | the program's source and a target | a binary or a script as an artifact, or the compiler's diagnostics |
+| run | a build, and an evidence source of cases | one outcome for each case |
+
+- A context for Bend is one context, not a type context and a code context
+  joined by erasure. Whether it declares `logic`, `code` or both is decided by
+  the proposal.
+- A function whose termination check is turned off is recorded as an
+  assumption of every result that rests on it.
+- The checker is recorded as trusted, not proved: its README says so.
+- As for the other backends, a mistake in a Bend body surfaces during
+  `len apply`, as the result of the action that met it.
+
+## Done when
+
+- [ ] The statements about Bend above are confirmed against an installed
+  toolchain, or corrected here and in [[programs-as-proofs]].
+- [ ] The sorting claim has an example with one Bend context, in which a
+  single source file yields both the proof of `SortExists` and a program that
+  passes the recorded cases.
+- [ ] `len plan` lists the proof, the build and the run with `backend bend`,
+  and invokes nothing.
+- [ ] A law whose proof is missing is recorded as an open obligation, not as a
+  failed execution.
+- [ ] The backend is tested against recorded checker and compiler output. One
+  test, run only on request, uses a real toolchain.
