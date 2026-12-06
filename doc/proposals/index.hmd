@@ -92,6 +92,8 @@ flowchart BT
     P16[LEN-0016<br/>modules]
     P17[LEN-0017<br/>relational L1]
     P18[LEN-0018<br/>extensions]
+    P19[LEN-0019<br/>universal L1]
+    P20[LEN-0020<br/>cross-context truth]
     P2 --> P1
     P3 --> P2
     P4 --> P3
@@ -115,6 +117,10 @@ flowchart BT
     P17 --> P13
     P17 --> P16
     P18 --> P17
+    P19 --> P17
+    P19 --> P18
+    P20 --> P18
+    P20 --> P19
 ```
 
 ## Index
@@ -139,3 +145,5 @@ flowchart BT
 | [LEN-0016](LEN-0016/index.hmd) | implemented in part | Modules: files and cards under a module root, imports and visibility, as in HQL |
 | [LEN-0017](LEN-0017/index.hmd) | implemented in part | Relational L1: forms, typed rules and configured goals |
 | [LEN-0018](LEN-0018/index.hmd) | implemented in part | Extensions, compound propositions, rules and queries |
+| [LEN-0019](LEN-0019/index.hmd) | drafted | Universal L1: the ontology defines the syntax |
+| [LEN-0020](LEN-0020/index.hmd) | drafted | Cross-context truth: the evidence square |

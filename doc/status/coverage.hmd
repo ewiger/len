@@ -65,6 +65,10 @@ cards
 | [[LEN-0014]] | 0001, 0009                                                 |
 | [[LEN-0015]] | 0015                                                       |
 | [[LEN-0016]] | 0023                                                       |
+| [[LEN-0017]] |                                                            |
+| [[LEN-0018]] |                                                            |
+| [[LEN-0019]] |                                                            |
+| [[LEN-0020]] |                                                            |
 <!-- /hql:output -->
 
 ## Proposals no issue carries
@@ -82,6 +86,10 @@ cards
 | format(as = Markdown)
 ```
 <!-- hql:output hash=9a0113c97fdb status=ok -->
-| adr |
-| --- |
+| adr          |
+| ------------ |
+| [[LEN-0017]] |
+| [[LEN-0018]] |
+| [[LEN-0019]] |
+| [[LEN-0020]] |
 <!-- /hql:output -->

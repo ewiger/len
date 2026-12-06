@@ -1,0 +1,403 @@
+# LEN-0020: Cross-context truth: the evidence square
+
+**Status**: drafted
+**Created**: 2026-12-06
+**Source**: [the cross-context truth discussion notes](../../notes/cross-context-truth/README.md),
+[goals, truth and knowledge feedback](../../notes/universal-l1/04-goals-and-truth.md)
+**Depends on**: [[LEN-0018]], [[LEN-0019]]
+
+Companion cards:
+[[the-evidence-square|the evidence square]],
+[[crossing-contexts|crossing contexts]].
+
+## Abstract
+
+A truth value in LEN is a pair: how far a proposition is supported and how
+far it is refuted, each a number from 0 to 1, each independent of the other.
+The four values of the earlier design, true, false, both and neither, are
+the corners of that square. A context names its truth domain: two-valued,
+four-valued, or graded, which is the whole square. The value of a claim
+belongs to one context and is worked out from what has been recorded there:
+a checked proof gives a corner, weighed evidence gives a point inside. A new
+built-in backend, `evidence`, evaluates a proposition over the square,
+reading `not` as exchanging the pair and `and` and `or` as minimum and
+maximum. It records the pair with a new outcome, `evaluated`. A value never
+passes from one context to another by itself. It crosses through a declared
+truth mapping that a resolver selects, under the assumptions the mapping
+names, and the crossing is recorded with what it rested on. The `horn` and
+`lean` backends, their outcomes and their records are unchanged.
+
+## Motivation
+
+LEN can prove a claim in Lean and can state, in `std.knowledge.truth`, that
+a context has a truth domain and that a mapping carries values between two
+of them. Nothing connects the two. A satisfied run is a record that says
+`satisfied`. The truth vocabulary is descriptive, and no backend reads it.
+The extensions proposal leaves both ends open: whether the results of two
+realizations of one module can be compared, and how a result becomes
+knowledge.
+
+The earlier design had the right shape. Formal contexts gave a context a set
+of truth values, `boolean` or `four_valued`, and reflection gave a
+`four_valued` context a table: justifications for only, against only, both,
+none. The relational grammar removed the `context` declaration that carried
+`truth`, and the table went with `conclude`. What remained true is their
+reason: evidence for and against a claim can both be present or both absent,
+and a two-valued context has no value for either case.
+
+Four values say which sides have something. They do not say how much. A
+test suite that passes on most cases, a model that predicts well and a
+review that found one objection all support or refute to a degree. The
+discussion settled on a pair of degrees, with the four values as the extreme
+cases, and that is what this proposal adopts.
+
+## Goals
+
+- One representation of a truth value serves a proof, a refutation,
+  conflicting evidence and missing evidence, and says how strong each side
+  is.
+- The same proposition can be given a value in a classical context and in
+  one that weighs evidence, with no change to the proposition
+  ([[LEN-0019]]).
+- A value is always a value in a context, and moving it is an explicit,
+  recorded step with stated assumptions.
+- Absence stays absence. A failed proof and a missing test are not
+  refutations, and nothing is rounded to true or false.
+- Everything recorded today keeps its meaning.
+
+## Non-goals
+
+- One number for a claim. The pair is kept, per context, and LEN computes
+  no total across contexts or across the dimensions of assessment.
+- Probability. The two degrees are not required to add up to one, and LEN
+  does no probabilistic inference.
+- A policy for accepting a claim. A threshold is a decision, and it is not a
+  truth value.
+- Counting independent sources. Two pieces of evidence are combined by
+  maximum, which says what is known and not how often.
+- Evaluating quantifiers and implication over the square.
+- Turning a graded value into a premise of a proof.
+
+## Specification
+
+### A truth value is a pair
+
+Support and refutation are recorded separately.
+
+- A truth value MUST be a pair of **support** and **refutation**, each a
+  number from 0 to 1 inclusive. They are independent: any pair in that range
+  is a value, and their sum is not constrained.
+- LEN MUST keep both numbers wherever it keeps a value, and MUST NOT derive
+  one figure from them. A difference, a ratio or a confidence throws away
+  the distinction between conflict and ignorance, which is the reason for
+  having two.
+- The corners have names, which are those of the earlier four-valued design:
+
+| Name | Support | Refutation | Reads |
+| --- | --- | --- | --- |
+| `Neither` | 0 | 0 | nothing for, nothing against |
+| `True` | 1 | 0 | fully supported, not refuted |
+| `False` | 0 | 1 | fully refuted, not supported |
+| `Both` | 1 | 1 | fully supported and fully refuted |
+
+- Two orders exist on values and LEN names both. `a` is **at most as true**
+  as `b` when `a` has no more support and no less refutation. `a` is **at
+  most as informed** as `b` when `a` has no more support and no more
+  refutation. `Neither` is the least informed value and `Both` the most.
+- A value says what the recorded proofs and evidence give a claim in a
+  context. It is not a statement about the world, and not a probability.
+
+### Decimal numbers
+
+A degree is written as an exact decimal.
+
+- `Decimal` becomes a scalar type of object fields, beside `String`,
+  `Integer` and `Boolean`, and a reserved name. A value is written with
+  digits, a point and digits, `0.8`, in a `decl` and in `.len/config.toml`.
+  HQL names its exact decimal type the same.
+- A `Decimal` MUST be kept as written, as a decimal and not as a float, and
+  two decimals are equal when they denote the same number. Digests then do
+  not depend on a machine.
+- This proposal needs only comparison of decimals. Exchanging, minimum and
+  maximum never produce a number that was not declared, so no arithmetic and
+  no rounding enter.
+- Propositions still have no literals. A number reaches a proposition only
+  as the field of a named object.
+
+### The vocabulary
+
+`std.knowledge.truth` gains contents for what it already names.
+
+```len
+/// A point of the evidence square. Both fields lie between 0 and 1.
+type TruthValue { support: Decimal refutation: Decimal }
+
+decl Neither: TruthValue { support: 0.0 refutation: 0.0 }
+decl True: TruthValue { support: 1.0 refutation: 0.0 }
+decl False: TruthValue { support: 0.0 refutation: 1.0 }
+decl Both: TruthValue { support: 1.0 refutation: 1.0 }
+
+/// The domains the built-in backends know.
+const TwoValued, FourValued, Graded: TruthDomain
+
+/// This evidence gives the claim this value in the context.
+rel weighs(e: q.Evidence, c: ClaimRef, ctx: k.Context, value: TruthValue)
+/// The resolver carries values into its context through the mapping.
+rel carries(resolver: r.Resolver, mapping: TruthMapping)
+```
+
+- `TruthValue` MUST become a record type with the fields `support` and
+  `refutation`. A field outside 0 to 1 is an error where the object is
+  declared. A `const` of the type stays legal and has no contents, as for
+  every record type, so the modules that declare their own opaque values
+  keep checking.
+- `truth_domain(ctx, domain)`, which the module already declares, gives a
+  context its domain. A context MUST NOT be given two.
+- `q.supports(e, c, ctx)` MUST be read as `weighs` with `True`, and
+  `q.opposes(e, c, ctx)` as `weighs` with `False`. Evidence stated without a
+  degree counts in full, which is what those relations have meant.
+- `TruthDomain` and `TruthMapping` stay opaque, and every relation of the
+  module keeps its signature.
+
+### Truth domains
+
+A domain says which values a claim can have in a context.
+
+| Domain | Values | Backends that resolve in it |
+| --- | --- | --- |
+| `TwoValued` | `True`, `False` | `horn`, `lean` |
+| `FourValued` | the four corners | `evidence` |
+| `Graded` | the whole square | `evidence` |
+
+- A context with no `truth_domain` fact MUST be `TwoValued`. Every context
+  declared today is therefore what it was.
+- A resolver whose backend does not resolve in its context's domain MUST
+  make its goals not runnable, naming the context and the domain. A proof
+  checker has nothing to say where evidence is weighed, and an evaluator of
+  evidence proves nothing.
+- A context in which evidence is weighed MUST NOT be `TwoValued`. This is
+  the rule of the formal contexts proposal, kept.
+- A context MAY name a domain that is none of the three. It is then
+  descriptive, as today: `horn` and `lean` run in it as they do now, and
+  `evidence` does not.
+
+### The value of a claim in a context
+
+A value is worked out from current records and is not stored on the claim.
+
+- In a `TwoValued` context a claim is `True` when a current run in that
+  context is satisfied for the claim, and `False` when one is satisfied for
+  its negation. Otherwise it MUST have no value. An unsatisfied or
+  inconclusive run gives nothing: a proof that was not found is not `False`,
+  and a two-valued context has no third value to give.
+- When a `TwoValued` context has satisfied runs for a claim and for its
+  negation, the claim MUST have no value there and the plan MUST report the
+  conflict, naming both runs. Their premises are inconsistent. The context
+  does not acquire the value `Both`.
+- In a `FourValued` or `Graded` context a claim's value is the pair an
+  `evidence` run recorded for it.
+- A run "in a context" is a run by a resolver whose `context` field is that
+  context. A value from a stale record is not a value.
+
+### The `evidence` backend
+
+`evidence` evaluates a proposition over the square from selected evidence.
+
+```len
+decl Weigher: r.Backend { name: "evidence" }
+decl Review: k.Context { description: "What the tests and the review show" }
+decl Weighing: r.Resolver { backend: Weigher context: Review }
+fact t.truth_domain(Review, t.Graded)
+fact r.premises(Weighing, t.weighs)
+fact r.resolves_with(Standing, Weighing)
+
+goal Standing { Correctness and not Regression }
+```
+
+- The backend MUST read only what its resolver selects with `r.premises`:
+  the facts of `weighs`, `q.supports` and `q.opposes` whose context is the
+  resolver's context, and the facts of any other relation selected.
+- A claim's name in the goal has the value its evidence gives it: the
+  maximum support and the maximum refutation over the selected evidence for
+  that claim. With no evidence it is `Neither`. The claim's body is not
+  opened.
+- Any other atom is `True` when it is a selected fact and `Neither` when it
+  is not.
+- The three operators the backend evaluates are those of `std.logic`
+  ([[LEN-0019]]):
+
+| Proposition | Support | Refutation |
+| --- | --- | --- |
+| `not a` | refutation of `a` | support of `a` |
+| `a and b` | the smaller support | the larger refutation |
+| `a or b` | the larger support | the smaller refutation |
+
+- A goal that contains `implies`, `forall`, `exists` or a relation over
+  `Prop` other than these three MUST be not runnable, naming the operator.
+  Their meaning over the square is not settled, and guessing one would put
+  an undeclared logic into every record.
+- Combining evidence by maximum says what is known when the sources are put
+  together. It MUST NOT be read as accumulation: two sources that each
+  support to 0.6 give 0.6.
+- In a `FourValued` context every selected value MUST be a corner, and the
+  result is one. With `q.supports` and `q.opposes` alone this is the table
+  of the reflection proposal: for only, against only, both, none.
+- A completed run has the outcome **evaluated**, a fourth outcome beside
+  satisfied, unsatisfied and inconclusive. It is a result and is cached. It
+  says a value was computed, and nothing about whether the value is enough
+  for anything.
+- The record MUST state `value`, with `support` and `refutation` as decimal
+  text, and the artifact MUST show each leaf with the evidence that gave it
+  its value. The digest of the run covers the selected evidence and the
+  contents of every `TruthValue` it names.
+
+### Crossing contexts
+
+A value reaches another context only through a mapping a resolver carries.
+
+```len
+const ProofAsEvidence: t.TruthMapping
+decl Strong: t.TruthValue { support: 0.9 refutation: 0.0 }
+claim DefinitionsFaithful { k.faithful(Reading, Correctness, Mathematical) }
+
+fact t.mapping_source(ProofAsEvidence, Mathematical)
+fact t.mapping_target(ProofAsEvidence, Review)
+fact t.maps_truth(ProofAsEvidence, t.True, Strong)
+fact t.preserves_truth(ProofAsEvidence, DefinitionsFaithful)
+
+fact t.carries(Weighing, ProofAsEvidence)
+fact r.assumes(Weighing, DefinitionsFaithful)
+```
+
+- A value in one context MUST NOT be read in another unless a resolver of
+  the other context carries a mapping from the first. Naming the same claim
+  in two contexts transfers nothing.
+- A mapping is the `maps_truth` facts stated for it. For a claim in the
+  goal that has a value in the mapping's source context, the target of that
+  value is one more contribution to the claim, combined with the selected
+  evidence by maximum. A source value the mapping does not list contributes
+  nothing. LEN MUST NOT fill the gap, round to a listed value or map
+  `Neither` and `Both` to `False`.
+- The mapping's target context MUST be the resolver's context, and both
+  mapped values MUST have contents.
+- A mapping restricted with `mapping_fragment` applies only to the claims
+  its theory contains.
+- Every claim a `preserves_truth`, `preserves_falsity`,
+  `preserves_entailment` or `preserves_information` fact names for the
+  mapping is a condition of it. The carrying resolver MUST assume each with
+  `r.assumes`, and otherwise its goals are not runnable. The conditions are
+  then inputs of the run and visible in its record. LEN does not check them:
+  that a proof about Lean's intervals says something about the intended ones
+  is a claim, and stays one.
+- A carried contribution MUST name the record it came from, and the digest
+  of the run covers that record. When the source goes stale the carried
+  value does, and the plan lists the run again.
+- Carrying is one step. A value carried into a context is not carried on by
+  another mapping unless a goal there was evaluated and a second resolver
+  carries from it.
+- `horn` and `lean` carry nothing. A graded value becomes a premise of a
+  proof only if an author assumes a claim with `r.assumes`, which is a
+  decision the author states.
+
+## Alternatives considered
+
+- **Four values only**, as the earlier design had. Kept as a domain, not as
+  the limit: it cannot tell strong evidence from weak.
+- **One degree from 0 to 1**, read as a probability or a fuzzy degree. It
+  is the diagonal of the square, where the two numbers add up to one.
+  Rejected as the representation: on the diagonal, no evidence and evenly
+  conflicting evidence are the same point, and LEN's principle that absence
+  is recorded as absence cannot be kept.
+- **A truth value on every run**, replacing satisfied and unsatisfied.
+  Rejected: an outcome says what happened to an obligation, and a value says
+  what is known about a claim. Unsatisfied would have to become some value,
+  and every candidate is wrong: it is not `False`, and `Neither` would erase
+  that an attempt was made.
+- **Implicit embedding of two-valued results** into graded contexts, a
+  proof counting as support 1 everywhere. Rejected: a proof establishes the
+  proposition under an extension's definitions. Whether that bears on the
+  claim in another context is the faithfulness question, and it must be
+  answered by someone, in the source.
+- **`Both` for an inconsistent two-valued context.** Rejected: the context
+  declared two values. A classical proof of a claim and of its negation
+  means the premises are wrong, and the useful output is a report.
+- **Evaluating implication as `not a or b`.** Deferred: it is one of
+  several candidates, and the choice decides which inferences hold.
+- **Adding weights as numeric literals in facts.** Rejected for now: facts
+  apply relations to names, and a named value can be reused and revised in
+  one place.
+- **Truth mappings as functions**, such as scaling. Deferred: a mapping as
+  listed points needs no arithmetic and covers the crossing from a
+  two-valued context completely.
+
+## Reference Implementation
+
+1. **Decimals and the vocabulary.** `src/syntax.rs` reserves `Decimal` and
+   reads a decimal value; `src/objects.rs` reads one from TOML;
+   `src/core/mod.rs` gains the scalar. `lib/std/knowledge/truth.len` gains
+   the record, the corners, the three domains, `weighs` and `carries`.
+2. **Domains.** `src/core/resolution.rs` reads `truth_domain` for a
+   resolver's context, and `src/cli/plan.rs` reports a backend outside its
+   domain and a two-valued conflict.
+3. **The backend.** A module `src/evidence/` beside `src/horn/` and
+   `src/lean/`, with `Outcome::Evaluated` in `src/core/backend.rs` and
+   `value` on the record in `src/sync.rs`.
+4. **Carrying.** `src/core/resolution.rs` reads `carries` and the mapping's
+   facts; `src/cli/plan.rs` finds the source records and adds them to the
+   inputs of the run.
+
+Stage 3 needs the declared connectives of [[LEN-0019]], its first stage.
+
+## Test Plan
+
+- The suite passes unchanged after stage 1, and
+  `examples/formal/knowledge/conflict.len`, which declares its own opaque
+  truth values and domains, checks as before.
+- The algebra: each row of the operator table, at the corners and at
+  interior points; `not not a` is `a`; the Lean model on
+  [[the-evidence-square|the evidence square card]] is kept as a fixture and
+  checked.
+- A graded goal over two claims records the pair worked by hand on
+  [[crossing-contexts|the crossing contexts card]], and is cached.
+- Changing a `TruthValue`'s field, adding a `weighs` fact or selecting a
+  further relation lists the run again.
+- The same evidence in a `FourValued` context gives the four outcomes of
+  the reflection table.
+- Crossing: a claim proved in a Lean context contributes the mapped value
+  in the review context; removing `r.assumes` makes the goal not runnable;
+  editing the proof makes the evaluation stale.
+- Rejections with their real diagnostics: a `TruthValue` field above 1; two
+  domains for one context; a `lean` resolver in a `Graded` context; an
+  `evidence` resolver in a context with no domain; a non-corner value in a
+  `FourValued` context; `implies` in an evidence goal; a mapping whose
+  target is another context; a mapped value without contents.
+- A two-valued context with satisfied runs for a claim and for its negation
+  reports the conflict and gives the claim no value.
+
+## Open Questions
+
+- What does `implies` mean over the square, and which values count as
+  designated for consequence?
+- How are `forall` and `exists` evaluated: over the names in scope, over
+  the selected facts, or not at all?
+- Should a claim's value also be computed from its body, and how is that
+  combined with evidence given for the claim itself?
+- How are independent sources combined when maximum is too weak, and where
+  is that policy declared?
+- How does a value go down, when evidence is withdrawn or superseded, given
+  that maximum only goes up?
+- Is a domain restricted to the diagonal wanted, for contexts whose values
+  are probabilities?
+- How does a mapping from a graded context say what it does to every point,
+  when it cannot list them?
+- How does a recorded value become a `q.Judgment` with `t.reports_value`,
+  and who creates it?
+- How do the dimensions of assessment, verification, validation and
+  comprehension, relate to contexts: one context each, or a field of a
+  judgment?
+- Where does a person read the value of a claim in every context: in the
+  card's knowledge report through HQL, or in a `len` command?
+
+## Changelog
+
+- 2026-12-06: drafted

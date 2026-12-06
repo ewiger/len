@@ -62,4 +62,8 @@ cards
 | [[LEN-0014]] | The command-line interface                                                                            | implemented in part | partially   |
 | [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | no          |
 | [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | partially   |
+| [[LEN-0017]] | Relational L1: forms, typed rules and configured goals                                                | implemented in part | partially   |
+| [[LEN-0018]] | Extensions, compound propositions, rules and queries                                                  | implemented in part | partially   |
+| [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | drafted             | no          |
+| [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | no          |
 <!-- /hql:output -->

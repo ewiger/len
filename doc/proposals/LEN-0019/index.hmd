@@ -1,0 +1,397 @@
+# LEN-0019: Universal L1: the ontology defines the syntax
+
+**Status**: drafted
+**Created**: 2026-12-06
+**Source**: [the Universal L1 discussion notes](../../notes/universal-l1/README.md),
+[the cross-context truth discussion notes](../../notes/cross-context-truth/README.md)
+**Depends on**: [[LEN-0017]], [[LEN-0018]]
+**Extended by**: [[LEN-0020]]
+
+Companion cards:
+[[decisions-in-force|the decisions in force]],
+[[forms|forms beyond one atom]],
+[[operators-and-propositions|operators and propositions]],
+[[goals-with-outputs|goals with outputs]].
+
+## Abstract
+
+Every word of an L1 expression that carries meaning is declared at L0, and
+reaches L1 through a `form`. The fixed grammar owns structure only:
+application, scope, binding, composition, and writing a proposition as an
+argument. This proposal completes that rule in five steps, with no new
+keyword. The six connective words keep their spelling, precedence and
+grammar, and each one now denotes a relation declared in the bundled module
+`std.logic`, so a proposition is a tree of applications and binders in which
+no connective is special. A parameter of the new primitive type `Prop` takes
+a proposition as written, without asserting it, which lets a library declare
+an operator such as `possibly` or `until` as an ordinary relation with a
+form. A function may carry forms, so a term has notation as an atom does.
+Scopes nest. A form declared at module level, with its own typed parameters,
+expands to a proposition over several relations. A goal may have parameters,
+and then it requests values for them and not only an outcome. The eight
+ontology keywords, the three L1 keywords and the module keywords are
+unchanged, and so is the meaning of every module that checks today.
+
+## Motivation
+
+[The relational L1 proposal](../LEN-0017/index.hmd) states the principle: L0
+defines the vocabulary, L1 supplies universal mechanisms over it.
+[The extensions proposal](../LEN-0018/index.hmd) removed every keyword that
+named a domain concept. What is left of the compiler's own vocabulary is the
+six connective words, and they are the one place where the compiler still
+decides what a word means: `src/core/mod.rs` has a variant for each, and
+`src/lean/mod.rs` maps each variant to a Lean connective.
+
+That is the right meaning in a classical context and the wrong one elsewhere.
+[The cross-context truth proposal](../LEN-0020/index.hmd) evaluates the same
+proposition where support and refutation are weighed, and there `and` is a
+minimum and a maximum, not Lean's `∧`. A context can give `and` a meaning
+only if `and` names something a context can refer to.
+
+The mechanism that turns vocabulary into syntax is also narrower than the
+principle. Measured at commit `44f9ec2`:
+
+| Written | Today |
+| --- | --- |
+| `fn inter(a: S, b: S) -> S { form symbolic: a ∩ b }` | `LEN-SYNTAX-001`: expected a declaration |
+| `claim K { surely p(A) }`, with `rel q(x: T) { form pre: surely x }` | `LEN-ATOM-001`: matches no form in scope |
+| `claim K { at(A) { at(B) { C } } }` | `LEN-FORM-004`: scope and rows match no declared scoped form |
+| `goal G(w: T) { p(A, B, w) }` | `LEN-SYNTAX-001`: expected `{` |
+
+A form can rearrange the arguments of one relation, and no more. It cannot
+give a function notation, take a proposition, or stand for two relations at
+once. A goal can ask whether, and cannot ask which.
+
+## Goals
+
+- A library can add a logical operator without a change to the compiler.
+- One proposition has one structure in every context. What its operators
+  mean is chosen by the context that reads it.
+- Forms cover terms, operators and conjunctions of relations with the one
+  mechanism of pattern, capture and expansion.
+- A goal can request an object and record which one it was given.
+- Nothing that checks today changes its meaning, its diagnostics or the
+  digest of its recorded runs.
+
+## Non-goals
+
+- New keywords. `theory`, `witness`, `judgment` and the other words
+  [the extensions proposal](../LEN-0018/index.hmd) lists stay ordinary names.
+- Removing `rule` or `query`, or moving `claim` to L0. Those are decided;
+  see [[decisions-in-force|the decisions in force]].
+- Making the six connective words redefinable. They stay reserved.
+- Truth values and what an operator means outside a classical context. That
+  is [the cross-context truth proposal](../LEN-0020/index.hmd).
+- A Rust backend, value terms and literals. They stay with the open question
+  on Rust in [the extensions proposal](../LEN-0018/index.hmd).
+- Declared binders, such as a library's own quantifier.
+- Precedence declarations for forms.
+
+## Specification
+
+### The rule
+
+One rule decides what belongs to the grammar and what belongs to a module.
+
+- A word in an L1 expression MUST be one of three things: a token of the
+  fixed grammar, a name declared at L0, or a literal token of a form declared
+  at L0. The compiler therefore never learns a word for a domain concept.
+- The fixed grammar MUST own only application, scope, binding, composition
+  and the writing of a proposition as an argument. These are structure: they
+  say how expressions fit together and nothing about what holds.
+- A form MUST NOT assert, select a backend or admit a premise. It changes
+  notation. Which of `fact`, `rule`, `claim`, `goal` or `query` an expression
+  stands in decides its intention, as before.
+
+### Keywords and reserved names
+
+The keyword inventory of [the extensions proposal](../LEN-0018/index.hmd)
+stands.
+
+- LEN MUST keep `type`, `rel`, `fn`, `const`, `decl`, `fact`, `rule` and
+  `query` at L0, `form`, `claim` and `goal` at L1, and the module keywords.
+  This proposal adds none and removes none.
+- `and`, `or`, `not`, `implies`, `forall` and `exists` MUST stay reserved,
+  with the grammar and precedence they have. A module that uses them without
+  importing anything keeps working.
+- `Prop` becomes a reserved type name, beside `ClaimRef`, `RuleRef`,
+  `TypeRef`, `GoalRef` and `RelationRef`. This is the only word this proposal
+  takes from authors. The notes call the type `Formula`; that name is a
+  constant in `examples/formal/knowledge/inline.len` and
+  `examples/formal/knowledge/configured.len`, and `Prop` is used nowhere in
+  the corpus.
+
+### Connectives denote declarations
+
+Each connective word stands for a relation of a bundled module.
+
+```len
+/// The operators of propositions. The six reserved words denote these.
+module std.logic
+
+rel negation(p: Prop)
+rel conjunction(a: Prop, b: Prop)
+rel disjunction(a: Prop, b: Prop)
+rel implication(premise: Prop, conclusion: Prop)
+rel universal(body: Prop)
+rel existential(body: Prop)
+```
+
+- `not p` MUST denote `std.logic.negation(p)`, and likewise `and`
+  `conjunction`, `or` `disjunction`, `implies` `implication`, `forall`
+  `universal` and `exists` `existential`. A chain `a and b and c` denotes the
+  conjunction of its members in the order written.
+- A module MUST NOT need to import `std.logic` to write the six words, and
+  MUST NOT be able to bind them to anything else. The parser stays unaware of
+  the library, as it is of `std.resolution`; the elaborator supplies the
+  identities.
+- A checked proposition MUST be built from four shapes only: an application
+  of a relation, an application of a function, a name, and a binder with
+  typed variables and a body. There MUST be no shape per connective.
+  `forall x: T { p }` is `universal` applied to a binder of `x: T` over `p`.
+- The canonical text of a proposition MUST NOT change. The run digest covers
+  that text, so every recorded run stays current across this change.
+- `std.logic` declares the operators and gives them no meaning. `horn` reads
+  the clause shape it reads today, and `lean` translates the six as the table
+  in [the extensions proposal](../LEN-0018/index.hmd) says. Both are the
+  classical reading, which a context has when it says nothing else
+  ([[LEN-0020]]).
+
+### Propositions as arguments
+
+A parameter of type `Prop` takes a proposition.
+
+```len
+rel possibility(p: Prop) { form prefix: possibly p }
+rel until(a: Prop, b: Prop) { form infix: a until b }
+
+claim Recovery {
+    forall d: Database { possibly (recovering(d) until available(d)) }
+}
+```
+
+- An argument at a `Prop` parameter MUST be read as a proposition, with the
+  forms in scope, and typed as one. It is not asserted and not requested: it
+  is the proposition, as an object of the enclosing application.
+- A `Prop` argument differs from a `ClaimRef` argument. A `ClaimRef` names a
+  declaration and its identity. A `Prop` is content written in place and has
+  no identity of its own. A claim's bare name at a `Prop` parameter stands
+  for the claim's proposition, as it does in a goal.
+- A formed application is a `unary` of the proposition grammar, and each of
+  its `Prop` captures MUST be one `unary`: an atom, a negation, a quantified
+  proposition, another formed application, or a proposition in parentheses.
+  So `possibly a and b` is `(possibly a) and b`. One rule replaces a
+  precedence table.
+- A `fact` MUST NOT apply a relation to a `Prop` argument (`LEN-SPEC-001`).
+  A fact applies a relation to names, and that rule stands.
+- A query's pattern MUST NOT contain one (`LEN-QUERY-001`), and `horn` does
+  not read a rule or a claim that does, exactly as with any proposition
+  outside its clause shape.
+- `lean` translates an application of such a relation through its binding,
+  like any other relation. An extension binds `possibility` to a native
+  symbol that takes a `Prop`.
+
+### Forms on functions
+
+A function carries forms as a relation does.
+
+```len
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ∩ b
+}
+
+claim MeetIsLower {
+    forall a, b: Interval, x: Number {
+        x ∈ (a ∩ b) implies x ∈ a
+    }
+}
+```
+
+- A form on a `fn` MUST mention every parameter exactly once and MUST have
+  no row pattern. It produces a term, of the function's result type.
+- A formed term MAY stand wherever a term may. As an argument of another
+  form it MUST be written in parentheses, so nesting is visible and no
+  precedence is needed.
+- Matching, visibility and ambiguity follow the rules for relation forms: a
+  local form wins over an imported one, and two matches at the winning scope
+  are an error.
+
+### Scopes nest
+
+The row pattern of a scoped form may itself be a header with rows.
+
+```len
+rel route(start: Place, via: Place, end: Place) {
+    form legs: leaving(start) { through(via) { end } }
+}
+
+fact leaving(Zurich) {
+    through(Olten) { Bern and Basel }
+    through(Baden) { Brugg }
+}
+```
+
+```text
+form        := [private] form Name ':' pattern [ '{' row-pattern '}' ]
+row-pattern := pattern [ '{' row-pattern '}' ]
+```
+
+- A form MUST still mention every parameter exactly once, now across its
+  header, its inner headers and its innermost row pattern. One form declares
+  the whole nesting, so no rule is needed for combining the headers of two
+  forms.
+- Each level MAY be written several times under the level above it, and
+  every innermost row MUST complete one atom. The fact above asserts three.
+- Nesting stays within one relation. Sharing an argument across relations
+  is what a composite form is for, below.
+- A scope still asserts nothing. The declaration it stands in decides.
+
+### Composite forms
+
+A form declared at module level has its own parameters and expands to a
+proposition.
+
+```len
+form faithful_reading(i: k.Interpretation, c: ClaimRef, ctx: k.Context):
+    i faithfully interprets c in ctx
+{
+    k.interprets(i, c, ctx) and k.faithful(i, c, ctx)
+}
+```
+
+```text
+composite-form := [private] form Name '(' typed-parameters ')' ':' pattern '{' prop '}'
+```
+
+- A module-level form MUST state its parameters with their types, and its
+  pattern MUST mention each exactly once. Its body MUST be one proposition
+  whose only variables are those parameters.
+- The names in the body MUST resolve where the form is declared, not where
+  it is used. An importing module cannot change what the form means.
+- Using the form MUST be the same as writing its body with the arguments in
+  place. It introduces no relation, no identity and no record of its own.
+- The expansions of composite forms MUST form no cycle.
+- In a `fact`, the expansion MUST be a conjunction of atoms over names, and
+  each atom is asserted. Any other expansion in a fact is `LEN-SPEC-001`.
+- A form of a relation is the special case whose body is that relation
+  applied to its parameters. The two declarations are one mechanism.
+
+### Goals with outputs
+
+A goal with parameters requests values for them.
+
+```len
+goal FindWitness(w: q.Witness) {
+    q.establishes(w, Meaning, Review)
+}
+```
+
+- The parameters of a goal are unknowns its resolver is asked to supply.
+  This differs from a claim, whose parameters are universally closed, and
+  from `exists`, which asks whether a value exists and not which one.
+- A value is a name of the parameter's type, as an answer to a query is.
+  LEN has no other terms yet.
+- A run is **satisfied** when it supplies at least one tuple of values. The
+  record MUST hold every tuple supplied, under `answers`, with the
+  proposition and inputs it already holds.
+- `horn` supplies answers with the engine that answers queries, from the
+  premises its resolver selects and nothing else. `lean` checks proofs and
+  finds no values, so a goal with parameters routed to it is not runnable.
+- Answers are recorded and never asserted. No fact, claim or object comes
+  into being because a goal was answered.
+- A goal with parameters and a query differ as before. A query is asked of
+  everything in scope at L0 and leaves nothing. A goal is attempted by a
+  selected resolver from selected premises and leaves a record that goes
+  stale when an input changes.
+
+## Alternatives considered
+
+- **Un-reserving the six words and declaring them with `form`.** This is
+  what the cross-context notes propose. Rejected for now: every module would
+  need an import to write `and`, two libraries could give the word two
+  grammars, and precedence would have to become declarable. Keeping the
+  words and giving them declared identities gets what the idea is for, a
+  context choosing their meaning, without changing any source.
+- **Twelve keywords without `rule`.** The cross-context notes list them.
+  Rejected again: [the extensions proposal](../LEN-0018/index.hmd) tried it
+  and restored `rule`, because a rule's identity is not a claim's.
+- **A precedence and associativity block on a form.** Rejected: the block
+  after a form's pattern is already the row pattern of a scope, and a
+  declared precedence makes the parse of one line depend on every import.
+  Operands are single unaries, and parentheses do the rest.
+- **`Formula` and `Binder` as library types in a `std.syntax` module.**
+  Rejected: a parameter that takes a proposition changes how its argument is
+  parsed, which a library type cannot do. It is a compiler primitive, like
+  `ClaimRef`. `Binder` waits for declared binders.
+- **A separate keyword for goals that produce something**, such as `find`
+  or `solve`. Rejected: it would bring back the goal verbs
+  [the relational L1 proposal](../LEN-0017/index.hmd) removed. Parameters
+  say the same thing.
+- **A composite form as a relation with a rule.** A relation
+  `faithfully_interprets` derived by a rule is new vocabulary with its own
+  identity, and holds only where a resolver selects the rule. A composite
+  form is notation and holds wherever its parts do. Both exist; they are
+  not the same thing.
+
+## Reference Implementation
+
+The work lands in four stages, each of which leaves the suite passing.
+
+1. **Declared connectives.** Add `lib/std/logic.len` and list it in
+   `src/library.rs`. Replace the connective variants of `Prop` in
+   `src/core/mod.rs` with application and binder, and adapt
+   `src/elaborator/mod.rs`, `src/horn/` and `src/lean/mod.rs`. No source
+   changes meaning, and no digest changes.
+2. **`Prop` parameters and function forms.** `src/syntax.rs` reserves `Prop`
+   and lets a `fn` carry forms; `src/elaborator/relational.rs` reads a `Prop`
+   capture as a proposition and a function form as a term.
+3. **Nested scopes and composite forms.** `src/syntax.rs` reads a form at
+   module level; `src/elaborator/relational.rs` expands it and nests scopes.
+4. **Goals with outputs.** `src/syntax.rs` reads goal parameters;
+   `src/horn/backend.rs` answers them with `src/horn/query.rs`; `src/sync.rs`
+   records `answers`; `src/cli/plan.rs` reports a `lean` route as not
+   runnable.
+
+## Test Plan
+
+- Stage 1: the whole suite and every snapshot under `examples/snapshots/`
+  pass unchanged, and a project applied before the change plans no run after
+  it.
+- The four lines in the table under Motivation check, each in an example
+  under `examples/formal/`.
+- A relation `possibility(p: Prop)` with a form is declared, used in a claim,
+  bound in an extension and proved by `lean`, with no change to
+  `src/syntax.rs` between declaring it and using it.
+- `x ∈ (a ∩ b)` and `contains(intersection(a, b), x)` give one checked
+  proposition.
+- A composite form in a claim gives the same checked proposition as its
+  body written out.
+- Rejections, each under `examples/reject/` with its real diagnostic: a
+  `Prop` argument in a fact; a `Prop` argument in a query; a function form
+  with a row pattern; a formed term nested without parentheses; a nested
+  form that mentions a parameter at two levels; a composite form whose body has a free name;
+  two composite forms that expand into each other; a composite form in a
+  fact whose expansion has `or`; a goal with parameters routed to `lean`.
+- A goal with one parameter over the ancestry example records the same
+  names a query over the same premises answers.
+
+## Open Questions
+
+- Can a library declare a binder, such as "exactly one", and what does its
+  capture look like?
+- Does a `Prop` argument need an identity, so that two occurrences of one
+  proposition can be told to be the same?
+- May a fact ever hold a `Prop` argument, for a context whose facts are
+  modal or temporal?
+- Does a scope that shares an argument across several relations need its
+  own notation, or is a composite form enough?
+- Can a later goal name the answers of an earlier one, and how does the
+  plan order them?
+- Which backends other than `horn` supply answers, and what is an answer
+  once LEN has terms other than names?
+- Does a module-level form need a qualified spelling when two imports
+  offer the same pattern?
+
+## Changelog
+
+- 2026-12-06: drafted

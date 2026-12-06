@@ -1,0 +1,141 @@
+# Crossing contexts
+
+A companion card of [[LEN-0020]]: one claim in two contexts, worked through,
+and the states the proposal keeps apart. The LEN source here is proposed
+syntax; none of it runs yet.
+
+## One claim, two contexts
+
+A sorting routine has a claim about it and a second claim about a
+regression. One context proves, and one weighs.
+
+```len
+module sorting.standing
+import std.knowledge as k
+import std.knowledge.inquiry as q
+import std.knowledge.truth as t
+import std.resolution as r
+
+claim Correctness { sorts(Routine) }
+claim Regression { slower_than(Routine, Baseline) }
+
+// The context that proves: two-valued, because it says nothing else.
+decl Lean: r.Backend { name: "lean" }
+decl Mathematical: k.Context { description: "Lists of integers, as Lean defines them" }
+decl Proofs: r.Resolver { backend: Lean context: Mathematical }
+goal Proved { Correctness }
+
+// The context that weighs.
+decl Weigher: r.Backend { name: "evidence" }
+decl Review: k.Context { description: "What the tests and the review show" }
+decl Weighing: r.Resolver { backend: Weigher context: Review }
+fact t.truth_domain(Review, t.Graded)
+fact r.premises(Weighing, t.weighs)
+
+const PropertyTests, ReviewNote, Benchmark: q.Evidence
+decl Moderate: t.TruthValue { support: 0.6 refutation: 0.0 }
+decl Objection: t.TruthValue { support: 0.0 refutation: 0.3 }
+decl MostlyNot: t.TruthValue { support: 0.2 refutation: 0.7 }
+fact t.weighs(PropertyTests, Correctness, Review, Moderate)
+fact t.weighs(ReviewNote, Correctness, Review, Objection)
+fact t.weighs(Benchmark, Regression, Review, MostlyNot)
+
+goal Standing { Correctness and not Regression }
+fact r.resolves_with(Standing, Weighing)
+```
+
+The declarations of `sorts`, `slower_than`, `Routine` and `Baseline`, and
+the routing facts for `Proofs` and its extension, are left out; the latter are as
+in [the interval investigation](../../../../examples/mathematics/investigation.len).
+
+## Within the review context
+
+| Step | Support | Refutation |
+| --- | --- | --- |
+| `Correctness` from `PropertyTests` | 0.6 | 0.0 |
+| `Correctness` from `ReviewNote` | 0.0 | 0.3 |
+| `Correctness`, combined | 0.6 | 0.3 |
+| `Regression` from `Benchmark` | 0.2 | 0.7 |
+| `not Regression` | 0.7 | 0.2 |
+| `Correctness and not Regression` | 0.6 | 0.3 |
+
+`Standing` is evaluated at support 0.6, refutation 0.3. The proof in the
+other context has played no part: `Proved` being satisfied changes nothing
+here.
+
+## Carrying the proof across
+
+The author decides that a checked proof counts as strong support in the
+review, on the condition that Lean's definitions are faithful to the
+routine, and says so.
+
+```len
+const Reading: k.Interpretation
+claim DefinitionsFaithful { k.faithful(Reading, Correctness, Mathematical) }
+
+const ProofAsEvidence: t.TruthMapping
+decl Strong: t.TruthValue { support: 0.9 refutation: 0.0 }
+fact t.mapping_source(ProofAsEvidence, Mathematical)
+fact t.mapping_target(ProofAsEvidence, Review)
+fact t.maps_truth(ProofAsEvidence, t.True, Strong)
+fact t.preserves_truth(ProofAsEvidence, DefinitionsFaithful)
+
+fact t.carries(Weighing, ProofAsEvidence)
+fact r.assumes(Weighing, DefinitionsFaithful)
+```
+
+| Step | Support | Refutation |
+| --- | --- | --- |
+| `Correctness` in `Mathematical`, from the satisfied run `Proved` | 1.0 | 0.0 |
+| carried through `ProofAsEvidence` | 0.9 | 0.0 |
+| `Correctness` in `Review`, combined with its evidence | 0.9 | 0.3 |
+| `not Regression` | 0.7 | 0.2 |
+| `Correctness and not Regression` | 0.7 | 0.3 |
+
+Three things to read off:
+
+- The objection is still there. A proof raised the support and left the
+  refutation at 0.3, because the review note is about something the proof
+  does not address. One number would have hidden that.
+- The mapping lists `True` only. If `Proved` were unsatisfied, `Correctness`
+  would have no value in `Mathematical`, nothing would be carried, and the
+  review would stand at 0.6 and 0.3. A proof that was not found subtracts
+  nothing.
+- The condition is in the record. `DefinitionsFaithful` is an assumed claim
+  of the run; a reader sees that the result rests on it, and a goal can put
+  it up for judgment separately.
+
+## States that stay apart
+
+| What happened | In its context | Carried through a mapping that lists `True` and `False` |
+| --- | --- | --- |
+| a proof of the claim was checked | `True` | the target of `True` |
+| a proof of its negation was checked | `False` | the target of `False` |
+| both were checked | no value; the plan reports inconsistent premises | nothing |
+| the proof was rejected | no value; the run is unsatisfied | nothing |
+| no proof was supplied, or it used `sorry` | no value; the run is inconclusive | nothing |
+| a symbol is unbound, or Lean is absent | no value; the goal is not runnable | nothing |
+| the record is stale | no value until it is run again | nothing, and the evaluation is listed again |
+| evidence was weighed | the recorded pair | whatever the mapping lists for that pair |
+
+## What crossing does not do
+
+- It does not make the two contexts agree. `Correctness` is `True` in one
+  and (0.9, 0.3) in the other, and both are current.
+- It does not prove faithfulness, or check that a mapping preserves truth.
+  Those are claims with their own goals.
+- It does not go backwards. Nothing here turns the review's value into a
+  hypothesis of a proof.
+- It does not chain. A third context needs its own mapping, its own
+  resolver and its own assumptions.
+
+## The same square, three ways in
+
+| Context | Domain | Where its values come from | Values that occur |
+| --- | --- | --- | --- |
+| a proof context | `TwoValued` | satisfied runs of `horn` and `lean` | `True`, `False` |
+| a review that only notes sides | `FourValued` | `q.supports` and `q.opposes` | the four corners |
+| a review that weighs | `Graded` | `t.weighs`, and values carried in | any pair |
+
+The proposition is the same in all three ([[LEN-0019]]). What differs is the
+domain the context names, and so what its operators do to values.
