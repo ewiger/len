@@ -1,8 +1,11 @@
 {#-
   Every page. Adds what a site needs to show a shared link as a card: Open
-  Graph tags and their Twitter counterparts. A page's own `title` and
-  `description` front matter, when it has them, take the place of its heading
-  and the site's description. There is no card image yet.
+  Graph tags (LinkedIn, Facebook, Slack, Discord, Mastodon) and their Twitter
+  counterparts (X). The image is the one card of the site,
+  `assets/social-card.png`, drawn from `contrib/mkdocs/social/card.svg`. It is
+  addressed in full from `site_url`, because those sites do not resolve a
+  relative address. A page's own `title` and `description` front matter, when
+  it has them, take the place of its heading and the site's description.
 -#}
 {% extends "base.html" %}
 
@@ -15,11 +18,21 @@
     {%- set og_title = config.site_name ~ ": a declarative language for reasoning about knowledge" -%}
   {%- endif -%}
   {%- set og_description = (page.meta.description if page.meta and page.meta.description else config.site_description) -%}
+  {%- set og_image = config.site_url ~ "assets/social-card.png" -%}
   <meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}">
   <meta property="og:site_name" content="{{ config.site_name }}">
   <meta property="og:title" content="{{ og_title }}">
   <meta property="og:description" content="{{ og_description }}">
-  <meta name="twitter:card" content="summary">
+  {%- if page.canonical_url %}
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  {%- endif %}
+  <meta property="og:image" content="{{ og_image }}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LEN: a declarative language for reasoning about knowledge. len-lang.org">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ og_title }}">
   <meta name="twitter:description" content="{{ og_description }}">
+  <meta name="twitter:image" content="{{ og_image }}">
 {% endblock %}

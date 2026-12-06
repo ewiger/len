@@ -1,0 +1,65 @@
+<!--
+  The link-preview card of len-lang.org: the image LinkedIn, X, Slack and
+  others show for a shared link (`og:image`; see
+  `contrib/mkdocs/overrides/main.html`). It is the front page's hero in dark:
+  the dot grid, the acid light from the upper right, the lava glow from below
+  and the tagline's gradient from `doc/public/assets/len.css`. 1200 by 630 is
+  the size those sites crop to.
+
+  The published file is the PNG, `doc/public/assets/social-card.png`. After an
+  edit, render it again with `render.py` beside this file.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.4" fill="#e4ead9" fill-opacity="0.08"/>
+    </pattern>
+    <radialGradient id="acid" gradientUnits="userSpaceOnUse" cx="1020" cy="40" r="780"
+                    gradientTransform="translate(1020 40) scale(1 0.7) translate(-1020 -40)">
+      <stop offset="0" stop-color="#b9ff2c" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#b9ff2c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lava" gradientUnits="userSpaceOnUse" cx="100" cy="640" r="620"
+                    gradientTransform="translate(100 640) scale(1 0.6) translate(-100 -640)">
+      <stop offset="0" stop-color="#ff5b2e" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ff5b2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tagline" gradientUnits="userSpaceOnUse" x1="80" y1="0" x2="940" y2="150">
+      <stop offset="0.3" stop-color="#e4ead9"/>
+      <stop offset="0.75" stop-color="#b9ff2c"/>
+      <stop offset="1" stop-color="#ff6a3d"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="#0a0c09"/>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+  <rect width="1200" height="630" fill="url(#acid)"/>
+  <rect width="1200" height="630" fill="url(#lava)"/>
+
+  <!-- Corner ticks, as on the card of the sibling HQL site. -->
+  <g fill="none" stroke="#b9ff2c" stroke-width="3" stroke-linecap="square">
+    <path d="M40 76V40H76"/>
+    <path d="M1124 40H1160V76"/>
+    <path d="M40 554V590H76"/>
+    <path d="M1124 590H1160V554"/>
+  </g>
+
+  <!-- The logo, `doc/public/assets/logo.svg`, at 6 times its 24-unit box. -->
+  <g transform="translate(52 118) scale(6)" fill="#b9ff2c">
+    <path opacity="0.45" d="M9 5.5 22.5 12 9 18.5z"/>
+    <path d="M8 2c4.5 4.5 4.5 15.500 0 20C3.500 17.500 3.500 6.500 8 2z"/>
+  </g>
+  <text x="216" y="252" font-family="Inter" font-weight="800" font-size="168"
+        letter-spacing="-8" fill="#e4ead9">LEN</text>
+
+  <g font-family="Inter" font-weight="600" font-size="56" letter-spacing="-0.8" fill="url(#tagline)">
+    <text x="80" y="378">A declarative language</text>
+    <text x="80" y="446">for reasoning about knowledge.</text>
+  </g>
+
+  <line x1="80" y1="500" x2="1120" y2="500" stroke="#b9ff2c" stroke-opacity="0.4" stroke-width="2"/>
+  <text x="80" y="550" font-family="JetBrains Mono" font-weight="600" font-size="30"
+        fill="#b9ff2c">len-lang.org</text>
+  <text x="1120" y="550" text-anchor="end" font-family="JetBrains Mono" font-weight="500"
+        font-size="28" fill="#e4ead9" fill-opacity="0.6">$ cargo install len-lang</text>
+</svg>
