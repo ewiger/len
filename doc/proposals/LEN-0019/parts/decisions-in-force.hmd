@@ -1,0 +1,59 @@
+# The decisions in force
+
+A companion card of [[LEN-0019]]. The two sets of discussion notes behind the
+proposal were written partly without the repository, and some of their
+sketches would undo decisions the code has taken since. This card lists those
+decisions, where each was taken, and what the proposal does with the sketch.
+It is the check against regressions: a change that carries the proposal out
+MUST leave every row of the first table true.
+
+Checked on 2026-12-06 at commit `44f9ec2`, where `cargo test` passes 118
+tests with Lean 4.36.0.
+
+## Decided, and kept
+
+| Decision | Taken in | Sketch in the notes that would undo it | The proposal |
+| --- | --- | --- | --- |
+| `rule` is an ontology keyword with its own identity, `RuleRef` | [the extensions proposal](../../LEN-0018/index.hmd), "Alternatives considered" | twelve keywords with no `rule`: "an assumed claim is a rule" | keeps `rule` |
+| `query` and `?-` ask at L0, with no resolver | the extensions proposal, "Queries" | not mentioned | keeps both; a goal with parameters is not a query |
+| `claim` is L1, atomic claims included | the extensions proposal, "Keywords" | `claim` listed among the L0 categories | keeps `claim` at L1 |
+| `const` is an identity, `decl` supplies contents | [object supply](../../../notes/knowledge-ontology/configuration.md) | "precise distinction from const unresolved" | unchanged |
+| The six connective words are reserved, with the precedence `not`, `and`, `or`, `implies` | the extensions proposal, "Propositions" | connectives "arise from forms, not reserved logical keywords" | keeps the words and grammar; adds a declaration behind each |
+| A form mentions every parameter exactly once; local forms win; two matches are an error; canonical calls keep their meaning | [the relational L1 proposal](../../LEN-0017/index.hmd), "Grammar implemented" | none | extends the same rules to functions and module-level forms |
+| The block after a form's pattern is its row pattern | the relational L1 proposal | `form infix: a and b { precedence: 60 associativity: left }` | no precedence block |
+| A fact applies a relation to names | the extensions proposal, "Propositions" | `fact A \|-> B` is fine; a fact with a proposition inside is not | a `Prop` argument in a fact is `LEN-SPEC-001` |
+| A goal is `goal Name { proposition }`, its propositions conjoined | the extensions proposal | `goal SortCorrect` on its own line | keeps the body; adds optional parameters |
+| A claim is translated and never implemented by an extension; its proof is listed under `[proofs]` | the extensions proposal, "Extensions" | a `[bindings]` entry from a claim to a theorem | unchanged |
+| Bindings sit under `[modules."name".types]`, `.functions`, `.relations`, `.constants` | the extensions proposal | a flat `[bindings]` table | unchanged |
+| An extension loads only when `.len/config.toml` allows it and the ontology selects it | the extensions proposal | consistent | unchanged |
+| A resolver takes a claim as a premise with `r.assumes`, a rule with `r.uses_rule`, facts with `r.premises` | `lib/std/resolution.len` | `assumes(ctx, claim)` admits a premise to a context | unchanged; a context does not admit premises |
+| A run is satisfied, unsatisfied or inconclusive. Unsatisfied is never a refutation; a refutation is a satisfied goal for `not C` | the extensions proposal, "The `lean` backend" | a backend result of `Proved`, `Refuted`, `Evaluated`, `Executed`, `Unknown` | unchanged here; the truth proposal adds `evaluated` |
+| A record is not a fact and not a judgment | [the relational L1 assessment](../../../notes/knowledge-ontology/relational-l1.md) | consistent | answers are recorded, never asserted |
+| Documentation is `///` and selects nothing | the extensions proposal | `#` and `##` proposed once | unchanged |
+| LEN is one crate, `len-lang` | changelog, 0.1.1 | fourteen crates | no new crate |
+| A composition is an ordinary LEN module | the extensions proposal | a separate composition file, weighed and dropped | unchanged |
+
+## Proposed in the notes, and taken up
+
+| Idea | Note | Where it is decided |
+| --- | --- | --- |
+| A relation's forms give it syntax, with any argument order | [relations become syntax](../../../notes/universal-l1/03-universal-forms.md) | built; see [[forms|forms beyond one atom]] |
+| A scope is relational specialization | the same note | built for one level; nested in the proposal |
+| A composite form expands to several relations | the same note | "Composite forms" |
+| Logical operators originate in an ontology | [ontology-driven syntax](../../../notes/cross-context-truth/02-ontology-and-forms.md) | "Connectives denote declarations" |
+| A formula as an argument, unasserted | the same note, under the object and meta boundary | "Propositions as arguments" |
+| Forms on functions | the same note | "Forms on functions" |
+| No connective variants in the checked representation | [IR and implementation](../../../notes/cross-context-truth/05-ir-and-implementation.md) | "Connectives denote declarations" |
+| A goal that requests an object | [goals, truth and knowledge feedback](../../../notes/universal-l1/04-goals-and-truth.md) | "Goals with outputs" |
+| The pair of support and refutation in the unit square | [cross-context truth and evidence](../../../notes/cross-context-truth/03-cross-context-semantics.md) | [[LEN-0020]] |
+
+## Proposed in the notes, and left
+
+| Idea | Why it waits |
+| --- | --- |
+| Declared binders and a `Binder` type | hygiene and the capture grammar are unspecified; `forall` and `exists` cover every example so far |
+| Declared precedence | one rule for operands is enough until an example needs more |
+| Native Rust functions and predicates | needs value terms; stays with the open question on Rust in the extensions proposal |
+| A portable serialized representation and stable identifiers across renames | no second process reads propositions yet |
+| Signature export, effective-route inspection and editor support | discoverability; not a language decision |
+| Record-to-relation projection, collections and literals | each waits for an experiment that needs it |

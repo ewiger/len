@@ -1,0 +1,64 @@
+# Goals with outputs
+
+A companion card of [[LEN-0019]]: what it means for a goal to request an
+object, and how that differs from the three things it resembles.
+
+## Whether and which
+
+A goal today asks whether its proposition can be established.
+
+```len
+goal VerifyProof { q.establishes(Proof, Meaning, Review) }
+```
+
+With a parameter it asks which objects establish it.
+
+```len
+goal FindProof(w: q.Witness) { q.establishes(w, Meaning, Review) }
+```
+
+The notes list the tasks this covers: checking a ground proposition,
+searching for bindings, producing an artifact, discovering a proof. They ask
+for one generic goal and not a verb for each. Parameters give that. A goal
+without parameters is a check, and a goal with parameters is a search; what
+is searched for is the parameter's type.
+
+## Four things that look alike
+
+| Written | Reads | Result |
+| --- | --- | --- |
+| `claim C(x: T) { p(x) }` | `p` holds of every `x` | a proposition, put up for judgment |
+| `claim C { exists x: T { p(x) } }` | some `x` has `p` | a proposition; a proof need not name the `x` |
+| `?- p(x: T)` | which `x` have `p`, by everything in scope | printed answers, nothing kept |
+| `goal G(x: T) { p(x) }` | which `x` have `p`, by this resolver's premises | a record with the answers and what they rested on |
+
+A proof that a sorted output exists does not hand over a sorting program.
+The difference between the second row and the fourth is that difference.
+
+## What is recorded
+
+A satisfied run of a goal with parameters adds `answers` to its record: one
+entry per tuple, each parameter with the name it was given. The rest of the
+record is unchanged, so the answers have the resolver, the backend and its
+version, the input digest and the artifact beside them. When a premise
+changes, the record is stale and the plan lists the goal again.
+
+An unsatisfied run supplied no answer from those premises. It does not say
+that no object exists.
+
+## What is not done
+
+- Answers are not asserted. `FindProof` being answered with `Proof` does not
+  add `q.establishes(Proof, Meaning, Review)` as a fact.
+- An answer is a name. A goal cannot yet be answered with a new object, a
+  program or a number, because LEN has no terms but names and function
+  applications. That waits for value terms, with the Rust backend.
+- A second goal cannot name the answers of the first. The two-step example
+  of the notes, request a witness and then verify it, needs that, and it is
+  an open question of the proposal.
+- `lean` does not answer. It checks a proof it is given.
+
+The first backend is `horn`, because it already answers queries with the
+same engine. A goal with parameters over the ancestry example is the first
+test: its recorded answers are the names the matching query prints, when the
+resolver selects the same facts and rules.

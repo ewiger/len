@@ -1,0 +1,142 @@
+# Forms beyond one atom
+
+A companion card of [[LEN-0019]]: what a form does today, and what each
+extension in the proposal adds, by example. The rules are in the proposal;
+this card shows them at work.
+
+## One mechanism
+
+A form is a pattern, its captures and an expansion. Everything on this card
+is that mechanism with a different expansion.
+
+| Form | Declared in | Captures | Expands to | State |
+| --- | --- | --- | --- | --- |
+| relation form | a `rel` | the relation's parameters | one atom | built |
+| scoped form | a `rel` | header and row parameters | one atom per row | built, one level |
+| nested scoped form | a `rel` | parameters at each level | one atom per innermost row | proposed |
+| function form | a `fn` | the function's parameters | one term | proposed |
+| operator form | a `rel` with `Prop` parameters | propositions | one atom over propositions | proposed |
+| composite form | a module | its own typed parameters | one proposition | proposed |
+
+## What is built
+
+A relation gets any number of notations, in words or symbols, with its
+arguments in any order.
+
+```len
+rel member(x: Element, s: Set) {
+    form symbolic: x ∈ s
+    form arrow: x |-> s
+}
+fact X ∈ U
+fact X |-> U
+```
+
+`len check` answers `LEN-FACT-001: fact member(X, U) is declared twice`,
+which shows that both lines are the one atom. A header fixes some positions
+and rows supply the rest:
+
+```len
+rel ancestor(x: Person, y: Person) {
+    form statement: x is ancestor of y
+    form scoped: ancestors_of(y) { x }
+}
+```
+
+That is [examples/formal/contexts.len](../../../../examples/formal/contexts.len).
+The three notations the notes sketch for `interprets` are all valid today,
+in a module that declares them:
+
+```len
+rel interprets(i: Interpretation, c: ClaimRef, ctx: Context) {
+    form statement: i interprets c in ctx
+    form imperative: interpret c as i in ctx
+    form scoped: interpret(ctx) { c as i }
+}
+```
+
+`interpret` is an ordinary word here. The bundled `std.knowledge.interprets`
+declares no forms, and whether the library should offer these is a question
+for the library, not for the grammar.
+
+## Notation for terms
+
+A function has only its call notation today, so `contains(intersection(a, b), x)`
+cannot be written the way it is read. With a form on the function:
+
+```len
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ∩ b
+}
+rel contains(i: Interval, x: Number) {
+    form symbolic: x ∈ i
+}
+
+claim MeetIsLower {
+    forall a, b: Interval, x: Number { x ∈ (a ∩ b) implies x ∈ a }
+}
+```
+
+The parentheses are required. Without declared precedence, `x ∈ a ∩ b` has
+no single reading, and the proposal chooses to reject it over guessing.
+
+## Nesting
+
+One form declares every level, so a reader sees the whole shape where the
+relation is declared.
+
+```len
+rel route(start: Place, via: Place, end: Place) {
+    form legs: leaving(start) { through(via) { end } }
+}
+
+claim Reachable {
+    leaving(Zurich) {
+        through(Olten) { Bern }
+    }
+}
+```
+
+The claim names `route(Zurich, Olten, Bern)`. In a fact the same block
+asserts it; in a goal it requests it. The scope decides neither.
+
+## Several relations at once
+
+The notes' example is an interpretation that is also faithful. Written out,
+it is two atoms that share three arguments:
+
+```len
+claim Sound {
+    k.interprets(Reading, Correctness, Lean) and k.faithful(Reading, Correctness, Lean)
+}
+```
+
+A composite form names the pair:
+
+```len
+form faithful_reading(i: k.Interpretation, c: ClaimRef, ctx: k.Context):
+    i faithfully interprets c in ctx
+{
+    k.interprets(i, c, ctx) and k.faithful(i, c, ctx)
+}
+
+claim Sound { Reading faithfully interprets Correctness in Lean }
+```
+
+Both claims have the same checked proposition. The form adds no relation: a
+resolver that handles `k.interprets` and `k.faithful` handles the claim, and
+nothing has to select a rule. A fact written with the form asserts both
+atoms.
+
+A composite form is the answer to the five meanings a "context scope" could
+have, which the notes warn against merging. It binds arguments. It does not
+select an interpretation, admit premises, choose a backend or change what is
+visible: those stay with `r.Resolver`, `r.assumes`, `r.Backend` and
+`import`.
+
+## What a form never does
+
+- It never asserts. `fact`, `rule`, `claim`, `goal` and `query` do.
+- It never disambiguates by type. Matching is structural and comes first.
+- It never reaches a backend. A backend sees the expansion.
+- It never changes what a canonical call means.

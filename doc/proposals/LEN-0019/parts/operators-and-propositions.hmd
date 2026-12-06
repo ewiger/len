@@ -1,0 +1,111 @@
+# Operators and propositions
+
+A companion card of [[LEN-0019]]: why the connectives get declarations, what
+a checked proposition looks like afterwards, and what each reader of it does.
+
+## The boundary today
+
+`src/syntax.rs` reserves six words and parses them. `src/core/mod.rs` has a
+variant of `Prop` for each: `Not`, `And`, `Or`, `Implies`, `Forall`,
+`Exists`. `src/lean/mod.rs` turns each variant into a Lean connective, and
+`src/horn/` accepts the one shape `forall xs { p1 and ... and pn implies q }`.
+So the compiler owns six words and their one meaning, and a library can add
+none.
+
+The cross-context notes ask for the opposite end: nothing reserved, every
+operator declared with `form`, precedence included. That would change every
+module that writes `and`.
+
+## The boundary proposed
+
+The words and their grammar stay with the compiler. Their identity moves to
+a module.
+
+| Layer | Owns |
+| --- | --- |
+| `src/syntax.rs` | the six words, their precedence, braces and binders |
+| `std.logic` | the six relations the words denote |
+| a library | further operators, as relations with `Prop` parameters and forms |
+| a context | what each operator means when a proposition is read in it |
+| a backend | carrying that meaning out |
+
+This passes the test the notes set: add `possibly` through a relation and a
+form, without editing the compiler's operators or its precedence.
+
+```len
+rel possibility(p: Prop) { form prefix: possibly p }
+claim MayRecover { possibly available(Database) }
+```
+
+## One structure
+
+After the change a checked proposition has four shapes: a relation applied,
+a function applied, a name, and a binder.
+
+```len
+claim SubsetPreservesMembership {
+    forall a, b: Interval, x: Number {
+        subset(a, b) and contains(a, x) implies contains(b, x)
+    }
+}
+```
+
+```text
+apply std.logic.universal
+  binder a: Interval, b: Interval, x: Number
+    apply std.logic.implication
+      apply std.logic.conjunction
+        apply mathematics.interval.subset    a b
+        apply mathematics.interval.contains  a x
+      apply mathematics.interval.contains    b x
+```
+
+The text of the proposition, which a record stores and a digest covers, is
+what it was. Only the representation in memory changes, so stage 1 of the
+proposal can be checked by the suite alone.
+
+Binding is structure and stays in the grammar: a binder introduces typed
+variables for its body, an inner binder shadows an outer one, and a variable
+outside every binder is an error, as today. What the bound proposition is
+quantified *by* is the relation applied to the binder, and that is a
+declaration.
+
+## A proposition is not asserted by being an argument
+
+`possibly available(Database)` applies `possibility` to a proposition. It
+does not say the database is available. This is the one place where the
+difference between using a proposition and mentioning it shows in the
+grammar, and the type `Prop` marks it.
+
+| Argument type | The argument is | Has an identity |
+| --- | --- | --- |
+| `ClaimRef` | the name of a declared claim | yes, the claim's |
+| `Prop` | a proposition written in place, or a claim's name standing for its proposition | no |
+| `Rel(A, B)` | the name of a relation with that signature | yes, the relation's |
+
+The six relations of `std.logic` take `Prop` parameters, so they are
+ordinary in this respect too: `a and b` mentions `a` and `b`, and it is the
+declaration around the whole proposition that asserts, proposes or requests
+it.
+
+## Who reads what
+
+| Reader | The six of `std.logic` | Another relation over `Prop` |
+| --- | --- | --- |
+| `horn` | the clause shape only, as today | not read: the run is not runnable, the rule is not applied to a query |
+| `lean` | `¬`, `∧`, `∨`, `→`, `∀`, `∃`, as today | its binding in the extension |
+| the evidence backend of [[LEN-0020]] | minimum, maximum and exchange of the pair | not read |
+
+One proposition, one structure, three readings. That is the sense in which
+the proposition keeps its identity across contexts, and it is what
+[[LEN-0020]] builds on: a context there chooses a truth domain, and the
+domain says what `std.logic.conjunction` does to two values.
+
+## What this does not claim
+
+- LEN is not neutral towards every logic. Application and binding are a
+  structural vocabulary, and a logic that needs another kind of structure
+  needs a change to the grammar.
+- A declaration in `std.logic` is not a definition. It says the operator
+  exists and what it takes.
+- Declaring `possibility` does not make any backend able to decide it.
