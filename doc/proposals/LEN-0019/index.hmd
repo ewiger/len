@@ -379,6 +379,9 @@ written as a call is `LEN-NAME-001`: a form is written with its pattern.
   the order declared.
 - Every open question below.
 
+The fourth chapter of the book, under `doc/public/book/04-notation/`,
+teaches what is built.
+
 ## Test Plan
 
 - Stage 1: the whole suite and every snapshot under `examples/snapshots/`

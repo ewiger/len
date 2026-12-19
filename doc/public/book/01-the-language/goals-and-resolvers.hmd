@@ -27,7 +27,7 @@ what they may use, and what came of it.
 | | A query, `?-` | A goal |
 | --- | --- | --- |
 | Level | L0 | L1 |
-| Asks | a conjunction of atoms, with variables | any proposition, with no variables to fill |
+| Asks | a conjunction of atoms, with variables | any proposition; in this card, with no variables to fill |
 | Answered by | `len check`, at once | a resolver, at `len apply` |
 | From | every fact and rule in scope | the premises and rules the resolver names |
 | Leaves | a line of output | a record and an artifact |
@@ -420,5 +420,9 @@ person has to look.
 | `r.handles`, `r.resolves_with` | which goals a resolver attempts |
 | `len plan` | what would run and what would be written |
 | `len apply` | run it, keep the artifact, write the record |
+
+A goal may also have parameters, and then it asks which names satisfy its
+proposition and records them:
+[[/book/04-notation/goals-that-ask-which|goals that ask which]].
 
 Next: [[what-horn-cannot-say|what Horn cannot say]].

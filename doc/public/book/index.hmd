@@ -58,8 +58,8 @@ LEN is layered, and the layers are small.
 | Level | Says | Words |
 | --- | --- | --- |
 | **L0**, the ontology level | what exists, what is asserted, how more is derived, and it asks | `type` `const` `rel` `fn` `decl` `fact` `rule` `query` `?-` |
-| **L1**, the mechanisms | other ways to write a relation, propositions put up for judgment, and requests | `form` `claim` `goal` |
-| Propositions | how atoms are composed, in a rule at L0 and in a claim or a goal at L1 | `and` `or` `not` `implies` `forall` `exists` |
+| **L1**, the mechanisms | other ways to write a relation, a term or a proposition, propositions put up for judgment, and requests | `form` `claim` `goal` |
+| Propositions | how atoms are composed, in a rule at L0 and in a claim or a goal at L1 | `and` `or` `not` `implies` `forall` `exists`, and operators a module declares |
 | The library | resolvers, backends, contexts, evidence, judgments | no words: these are types and relations declared in LEN |
 | Extensions | what the vocabulary is in Lean, natively | no words: an `extension.toml` beside native sources |
 
@@ -80,7 +80,7 @@ A command that finds nothing wrong prints nothing and exits with 0. Every
 program in the book was run through `len`, and the output shown is what the
 command printed.
 
-## The three chapters
+## The four chapters
 
 1. [[01-the-language/index|The language]]. L0 and L1, from a first fact to a
    recorded proof: types and relations, forms, modules, rules and queries,
@@ -94,16 +94,21 @@ command printed.
    knowledge: contexts, evidence, witnesses and judgments as ordinary
    vocabulary, claims about claims, and the life of a result in a knowledge
    base.
+4. [[04-notation/index|The ontology defines the syntax]]. Notation as
+   vocabulary: forms on functions, tables within tables, the patterns of a
+   graph query language, a form that stands for a proposition, operators a
+   library declares and Lean proves, and goals that ask which.
 
 ## What works today
 
 Each card says at its head whether it describes what is built. On
-2026-11-30:
+2026-12-19:
 
 | Chapter | State |
 | --- | --- |
 | 1. The language | built: checked, planned, applied and recorded, with the `horn` backend |
 | 2. Verification by design | intervals are proved in Lean today; the program examples are stated and checked, and wait for their extensions |
 | 3. Advanced reasoning | the vocabulary is checked and one policy is derived; judging evidence and the knowledge base are design |
+| 4. The ontology defines the syntax | built, after release 0.2.0: checked, and where a goal is requested, planned, applied and recorded with `horn` and `lean` |
 
 [[/status|What works today]] has the full table.

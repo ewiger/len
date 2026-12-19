@@ -292,7 +292,7 @@ a goal. See [configuration objects](doc/notes/knowledge-ontology/configuration.m
 | Where | What |
 | --- | --- |
 | [len-lang.org](https://len-lang.org/) | The website: install, the Book and the state of the language. |
-| [The LEN Book](https://len-lang.org/book/) | The LEN Book, in three chapters: the language, verification by design, advanced reasoning. Mostly outline so far. |
+| [The LEN Book](https://len-lang.org/book/) | The LEN Book, in four chapters: the language, verification by design, advanced reasoning, and notation declared by the ontology. |
 | [examples/](examples/README.md) | The example corpus. The tests run every example. |
 | [doc/proposals/](doc/proposals/index.hmd) | The design, one proposal for each decision. |
 | [doc/issues/](doc/issues/index.hmd) | The work in flight, as a Kanban board. |

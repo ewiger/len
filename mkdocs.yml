@@ -123,6 +123,12 @@ nav:
           - 3. Advanced reasoning:
               - book/03-advanced-reasoning.md
               - Knowledge as vocabulary: book/03-advanced-reasoning/knowledge-as-vocabulary.md
+          - 4. The ontology defines the syntax:
+              - book/04-notation.md
+              - Terms, tables and patterns: book/04-notation/terms-tables-and-patterns.md
+              - Notation for a proposition: book/04-notation/notation-for-a-proposition.md
+              - Operators a library declares: book/04-notation/operators-a-library-declares.md
+              - Goals that ask which: book/04-notation/goals-that-ask-which.md
       - Examples: https://github.com/ewiger/len/tree/main/examples
   - Status: status.md
   - Design: https://github.com/ewiger/len/tree/main/doc/proposals

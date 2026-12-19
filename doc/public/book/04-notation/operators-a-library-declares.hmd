@@ -1,0 +1,336 @@
+# Operators a library declares
+
+This card describes the language as built, after release 0.2.0. The main
+program is
+[modality.len](https://github.com/ewiger/len/blob/main/examples/formal/modality.len)
+with the
+[modal extension](https://github.com/ewiger/len/tree/main/examples/extensions/modal)
+of the repository. The output is what `len` printed, with Lean 4.37.1 on
+the path.
+
+Six words join propositions in LEN: `not`, `and`, `or`, `implies`, `forall`
+and `exists`. A logician needs more. "Possibly", "necessarily", "until",
+"it is known that", "it is permitted that" are all operators: each takes a
+sentence and makes a sentence. A language can add them one keyword at a
+time, and then every logic is a release of the compiler.
+
+LEN adds none. It lets a module declare them.
+
+## The six words are declared too
+
+The library module `std.logic` is short enough to read whole:
+
+```len
+module std.logic
+
+rel negation(p: Prop)
+/// A chain `a and b and c` is this relation applied to its members in the
+/// order written.
+rel conjunction(a: Prop, b: Prop)
+/// As for a conjunction, a chain is one application.
+rel disjunction(a: Prop, b: Prop)
+rel implication(premise: Prop, conclusion: Prop)
+/// Applied to a binder: typed variables over a body.
+rel universal(body: Prop)
+/// As `universal`.
+rel existential(body: Prop)
+```
+
+Each of the six words denotes one of these relations. The words stay
+reserved: a module writes `and` without importing anything, and cannot give
+the word another meaning. But what `and` builds is now an application of a
+declared relation, like any other atom. The word and the call are one
+proposition:
+
+```len
+import std.logic as l
+
+claim Spelled { up(Api) and down(Api) }
+claim Called { l.conjunction(up(Api), down(Api)) }
+```
+
+```text
+"Called": "up(Api) and down(Api)",
+"Spelled": "up(Api) and down(Api)",
+```
+
+The declarations say that the operators exist and what they take. They give
+no meaning. In Lean `and` is `∧`. In a context that weighs evidence it may
+be a minimum. Because `and` names something, a context can say which.
+Nothing that checked before reads differently.
+
+## A place for a proposition
+
+`Prop` in those declarations is a type the compiler provides, beside
+`ClaimRef` and `RuleRef`. A place of type `ClaimRef` holds the name of a
+claim. A place of type `Prop` holds a proposition, as written, and does not
+assert it.
+
+That is all a library needs to declare an operator:
+
+```len
+module watch
+
+type Service
+const Api: Service
+rel up(s: Service)
+rel down(s: Service)
+
+rel possibility(p: Prop) {
+    form prefix: possibly p
+}
+rel until(a: Prop, b: Prop) {
+    form infix: a until b
+}
+
+claim Healthy { up(Api) }
+claim Maybe { possibly Healthy }
+claim First { (possibly down(Api)) until up(Api) }
+claim Second { possibly (down(Api) until up(Api)) }
+claim Third { possibly up(Api) and down(Api) }
+```
+
+```text
+"First": "until(possibility(down(Api)), up(Api))",
+"Healthy": "up(Api)",
+"Maybe": "possibility(up(Api))",
+"Second": "possibility(until(down(Api), up(Api)))",
+"Third": "possibility(up(Api)) and down(Api)"
+```
+
+Three things to read off.
+
+`Maybe` names a claim where a proposition is wanted, and the claim's name
+stands for its proposition, as it does in a goal.
+
+`First` and `Second` differ only in their parentheses, and they are two
+propositions. A form has no precedence, so the author says which is meant.
+Without parentheses the checker finds both readings and takes neither:
+
+```len
+claim Unclear { possibly down(Api) until up(Api) }
+```
+
+```text
+reject/operators-without-parentheses.len:18:17: error[LEN-ATOM-002]: `possibly down ( Api ) until up ( Api )` matches more than one form: possibility.prefix, until.infix
+```
+
+`Third` shows the one rule there is. What a form captures ends at a
+connective, so `possibly up(Api) and down(Api)` is "possibly up, and down".
+A declared operator binds as tightly as `not` does. To put a conjunction
+under `possibly`, write the parentheses.
+
+In Prolog the same operators are `op/3` declarations, and what they build
+is a term that a meta-interpreter walks. LEN's version is typed: `possibly`
+takes a proposition and nothing else, and `possibly Api` is an error.
+
+## Where an operator may stand
+
+A proposition as an argument is part of a proposition, so it belongs to L1:
+to claims and goals. A fact applies a relation to names, and a query asks
+atoms, and both say so:
+
+```len
+fact possibly up(Api)
+```
+
+```text
+reject/proposition-in-fact.len:13:6: error[LEN-SPEC-001]: a proposition as an argument is part of a proposition, and a fact applies a relation to names: this says `possibility(up(Api))`, which is not a conjunction of atoms over names
+```
+
+```len
+?- possibly up(which: Service)
+```
+
+```text
+reject/proposition-in-query.len:13:4: error[LEN-QUERY-001]: a query is a conjunction of atoms over names and its variables, and this asks `possibility(up(which))`: state it as a claim and request it with a goal
+```
+
+This is the boundary the first chapter drew, in the same place. L0 states
+and derives atoms. What is built from propositions is put up for
+judgment.
+
+## What an operator means
+
+So far `possibly` is a word that typechecks. It means nothing, in the same
+way `contains` meant nothing in
+[[/book/02-verification-by-design/intervals-in-lean|the chapter on intervals]]
+until an extension implemented it. The same method applies. The vocabulary
+is one file:
+
+```len
+module formal.modality
+import std.knowledge as k
+import std.resolution as r
+
+type Service
+rel up(s: Service)
+
+/// It is not ruled out that `p`.
+rel possibility(p: Prop) {
+    form prefix: possibly p
+}
+/// `p`, whatever else is the case.
+rel necessity(p: Prop) {
+    form prefix: necessarily p
+}
+
+/// What holds is possible.
+claim WhatHoldsIsPossible {
+    forall s: Service { up(s) implies possibly up(s) }
+}
+/// What is necessary cannot possibly fail.
+claim NecessityExcludesFailure {
+    forall s: Service { necessarily up(s) implies not possibly (not up(s)) }
+}
+```
+
+An extension gives each operator a definition in Lean. An operator takes a
+proposition, so its definition is a function on `Prop`:
+
+```lean
+namespace Modal
+
+abbrev Service := Nat
+
+/-- A service is up when its number is positive. -/
+def up (s : Service) : Prop :=
+  0 < s
+
+/-- Not refuted. -/
+def Possibly (p : Prop) : Prop :=
+  ¬¬p
+
+def Necessarily (p : Prop) : Prop :=
+  p
+
+end Modal
+```
+
+```toml
+[modules."formal.modality".relations]
+up = "Modal.up"
+possibility = "Modal.Possibly"
+necessity = "Modal.Necessarily"
+
+[proofs]
+"formal.modality.WhatHoldsIsPossible" = { file = "proofs/WhatHoldsIsPossible.lean" }
+"formal.modality.NecessityExcludesFailure" = { file = "proofs/NecessityExcludesFailure.lean" }
+```
+
+"Possibly" is read here as "not refuted". That is one reading among many,
+and it is the extension's choice, not the language's. A second extension
+could bind the same relation to possibility in a Kripke model, and the
+claims would be judged again there.
+
+The file adds a third operator that nothing binds, a resolver, and three
+goals:
+
+```len
+/// Nothing binds this operator, so no backend can read the claim.
+rel eventually(p: Prop) {
+    form prefix: eventually p
+}
+claim Recovers {
+    forall s: Service { eventually up(s) }
+}
+
+decl Lean: r.Backend { name: "lean" }
+decl Operations: k.Context { description: "Services, with possibility read as not being refuted" }
+decl Modal: r.Extension { name: "modal" }
+decl Checker: r.Resolver { backend: Lean context: Operations }
+fact r.uses(Checker, Modal)
+
+goal Possible { WhatHoldsIsPossible }
+goal Excluded { NecessityExcludesFailure }
+goal Recovery { Recovers }
+fact r.resolves_with(Possible, Checker)
+fact r.resolves_with(Excluded, Checker)
+fact r.resolves_with(Recovery, Checker)
+```
+
+```sh
+len plan
+```
+
+```text
+Run:
+  > run       resolve Possible in Checker   backend lean
+  > run       resolve Excluded in Checker   backend lean
+  x no run    resolve Recovery in Checker   not runnable: the relation `formal.modality.eventually` has no Lean binding in the extensions resolver `Checker` uses
+  = 0 results current
+```
+
+An operator without a meaning is found by the plan, before anything runs.
+`eventually` is declared, and a claim may use it; nobody can judge the
+claim until somebody says what the word is.
+
+```sh
+len apply
+```
+
+```text
+Ran:
+  > resolve Possible in Checker   backend lean   satisfied: proved in Lean, using no axioms
+                                  lean sha256:7030a7cb421f7da7024b257fb1e0b4a2fbcd715fadc58b1a2075b2ef0cf1457e
+  > resolve Excluded in Checker   backend lean   satisfied: proved in Lean, using no axioms
+                                  lean sha256:f6041c141c69380bdaa82dd0568be15407263da5629cd2a08a79a005c52f21d6
+
+Wrote:
+  created   len/goals/formal/modality/Possible.record.yaml   record goal/formal.modality.Possible
+  created   len/goals/formal/modality/Excluded.record.yaml   record goal/formal.modality.Excluded
+
+Apply: 2 run, 2 written, 0 skipped, 0 failed.
+```
+
+The artifact of the second run is the Lean source that was checked. The
+operators took their arguments as propositions, and the six words became
+Lean's own connectives:
+
+```lean
+import Modal
+
+namespace LenGoal
+
+theorem Excluded :
+    ∀ (s : Modal.Service), ((Modal.Necessarily (Modal.up s)) → (¬(Modal.Possibly (¬(Modal.up s))))) := by
+  intro s h possible
+  exact possible (fun failing => failing h)
+
+end LenGoal
+```
+
+Between declaring `possibly` and proving a theorem about it, the compiler
+was not touched. That is the claim of this chapter, carried out once.
+
+## What each reader does with an operator
+
+| Reader | The six words | A declared operator |
+| --- | --- | --- |
+| `len check` | types every operand as a proposition | the same: it is a relation with `Prop` places |
+| a `?-` query and `horn` | read the one shape `forall xs { p and q implies r }` | do not read it: such a rule is not a Horn clause |
+| `lean` | `¬`, `∧`, `∨`, `→`, `∀`, `∃` | the definition its extension binds |
+
+`horn` derives atoms from atoms. A proposition inside an atom is outside
+what a Horn clause can say, so a resolver that routes such a rule to `horn`
+is told by the plan:
+
+```len
+rule Weaken { forall s: Service { up(s) implies possibly up(s) } }
+```
+
+```text
+  x no run    resolve G in Plain   not runnable: rule `Weaken` applies `possibility` to a proposition, which a Horn clause cannot
+```
+
+## What we have
+
+| Written | Says |
+| --- | --- |
+| `Prop` as the type of a place | this place holds a proposition, unasserted |
+| a `rel` with `Prop` places and a form | an operator |
+| a claim's name at a `Prop` place | the proposition of that claim |
+| parentheses around an operand | where the operator ends |
+| `std.logic` | the relations the six words denote |
+
+Next: [[goals-that-ask-which|goals that ask which]].

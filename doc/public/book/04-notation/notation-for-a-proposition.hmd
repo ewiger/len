@@ -1,0 +1,283 @@
+# Notation for a proposition
+
+This card describes the language as built, after release 0.2.0. The main
+program is
+[kinship.len](https://github.com/ewiger/len/blob/main/examples/ontology/kinship.len)
+of the repository, and the output is what `len check` printed.
+
+A form of a relation says one atom. Some things people say in one breath
+are two atoms that share a name: "Ada raised Ben and Cleo" is two facts of
+`parent` with one elder. No form of `parent` can say that, because a form of
+a relation fills the places of that relation once.
+
+A **composite form** is declared at module level. It has its own typed
+parameters, a pattern, and a body of one proposition:
+
+```len
+type Person
+
+const Ada, Ben, Cleo, Dov, Eli: Person
+
+rel parent(elder: Person, child: Person) {
+    form of: elder is a parent of child
+}
+rel sibling(a: Person, b: Person)
+
+// Two atoms that share the elder.
+form raised(elder: Person, first: Person, second: Person):
+    elder raised first and_also second
+{
+    (elder is a parent of first) and (elder is a parent of second)
+}
+```
+
+Using the form is writing its body with the arguments in place. Nothing
+else happens: no relation called `raised` exists, and nothing can be asked
+about one.
+
+## In a fact, a rule and a query
+
+A second form uses a third, which is written below it. The order does not
+matter:
+
+```len
+form line(top: Person, middle: Person, bottom: Person):
+    top > middle > bottom
+{
+    link(top, middle) and link(middle, bottom)
+}
+form step(elder: Person, child: Person): link(elder, child) {
+    elder is a parent of child
+}
+```
+
+In a fact, every atom of the expansion is asserted. These two lines assert
+four facts of `parent`:
+
+```len
+fact Ada raised Ben and_also Cleo
+fact Ben > Dov > Eli
+```
+
+In a rule the expansion is the body. This rule has two premises, and they
+share `p`:
+
+```len
+rule SharedParent {
+    forall p, x, y: Person { (p raised x and_also y) implies sibling(x, y) }
+}
+```
+
+A query asks the expansion, and the answer is printed in the exact
+spelling, so the form and what it stands for give the same line:
+
+```len
+?- Ada raised Ben and_also Cleo
+?- parent(Ada, Ben) and parent(Ada, Cleo)
+// Whose grandparent is Ada, and through whom.
+?- Ada > through: Person > grandchild: Person
+// Who is a sibling of Ben.
+?- sibling(Ben, who: Person)
+```
+
+```text
+ontology/kinship.len:46: parent(Ada, Ben) and parent(Ada, Cleo): yes
+ontology/kinship.len:47: parent(Ada, Ben) and parent(Ada, Cleo): yes
+ontology/kinship.len:49: parent(Ada, through) and parent(through, grandchild): through = Ben, grandchild = Dov
+ontology/kinship.len:51: sibling(Ben, who): who = Ben
+ontology/kinship.len:51: sibling(Ben, who): who = Cleo
+```
+
+The last answer is worth a look. `Ben` is his own sibling, because the rule
+says so: `Ada raised Ben and_also Ben` is true of the facts. The notation
+did not hide that. The rule is wrong about siblings in the way the same
+rule would be wrong in Prolog, and it would take a way of saying "a
+different person" to put it right.
+
+All of this is L0. `len check --ontology-only` gives the same answers.
+
+## Why not a relation and a rule?
+
+A Prolog programmer would write `raised/3` as a predicate:
+
+```prolog
+raised(E, A, B) :- parent(E, A), parent(E, B).
+```
+
+LEN can do that too, with a `rel` and a `rule`, and it is a different
+thing.
+
+| | A relation with a rule | A composite form |
+| --- | --- | --- |
+| Adds to the vocabulary | a relation, with an identity | nothing |
+| `raised(Ada, Ben, Cleo)` holds | where somebody applies the rule | never: there is no such atom |
+| In a fact | asserts one atom of the new relation | asserts the atoms of the body |
+| A resolver must | select the rule | do nothing |
+| Works in the other direction | no: the rule derives `raised` from `parent`, not back | yes: it is the body |
+
+The fourth row is the one that matters in practice. A rule is an inference
+principle, and a resolver applies only the rules it selects. A form is
+notation, and notation is not something a resolver can decline. Use a
+relation when the new word names something that can hold or fail. Use a
+form when it only says several things at once.
+
+## A form is checked where it is declared
+
+A macro in most languages is text, and is understood only where it lands.
+A composite form is a proposition, and it is checked once, in its own
+module. Three things follow.
+
+The body may speak only of the form's parameters and of what it binds
+itself. A name it leaves free has no argument to stand for it:
+
+```len
+form grandparent(top: Person, bottom: Person): top over bottom {
+    parent(top, middle) and parent(middle, bottom)
+}
+```
+
+```text
+reject/form-body-free-name.len:10:17: error[LEN-NAME-001]: `middle` is not declared
+reject/form-body-free-name.len:10:36: error[LEN-NAME-001]: `middle` is not declared
+```
+
+To mean "some person in the middle", the body binds one. This small module
+does, and the rest of the card uses it:
+
+```len
+module kin
+
+type Person
+const Ada, Ben: Person
+
+rel parent(elder: Person, child: Person) {
+    form of: elder is a parent of child
+}
+rel happy(p: Person)
+
+form siblings(x: Person, y: Person): x ~ y {
+    exists p: Person { (p is a parent of x) and (p is a parent of y) }
+}
+form unless(a: Prop, b: Prop): a unless b { (not b) implies a }
+
+claim Formed { Ada ~ Ben }
+claim Written { exists p: Person { parent(p, Ada) and parent(p, Ben) } }
+claim Lonely { forall p: Person { (p ~ Ben) implies happy(p) } }
+claim OnlyChild { happy(Ada) unless (Ada ~ Ben) }
+```
+
+The envelope of `len check` lists the forms of a module with what each
+stands for, and each claim as it was read:
+
+```text
+"forms": {
+  "siblings": {
+    "expands": "exists p: Person { parent(p, x) and parent(p, y) }",
+    "pattern": "x ~ y"
+  },
+  "unless": {
+    "expands": "not b implies a",
+    "pattern": "a unless b"
+  }
+},
+"claims": {
+  "Formed": "exists p: Person { parent(p, Ada) and parent(p, Ben) }",
+  "Lonely": "forall p: Person { exists p_1: Person { parent(p_1, p) and parent(p_1, Ben) } implies happy(p) }",
+  "OnlyChild": "not exists p: Person { parent(p, Ada) and parent(p, Ben) } implies happy(Ada)",
+  "Written": "exists p: Person { parent(p, Ada) and parent(p, Ben) }"
+}
+```
+
+`Formed` and `Written` are one proposition. `Lonely` shows the second
+thing. The claim has a variable `p` of its own and passes it to a form whose
+body also binds a `p`. Pasting the text would give
+`exists p { parent(p, p) and … }`, which says something else. The checker
+renames the variable the body binds, to `p_1`, and the meaning is kept.
+Lisp calls a macro that gets this right hygienic.
+
+`unless` takes two propositions. The type `Prop` is the subject of the
+[[operators-a-library-declares|next card]]; here it is enough that a form
+may stand for a way of combining sentences, and not only for sentences
+about people.
+
+The third thing is about imports. The names in a body were resolved in the
+module that declares the form, and an importer cannot change them. This
+module imports the form and not the relation, and has a `parent` of its
+own:
+
+```len
+module reunion
+from kin import Person, siblings
+
+// This module's own `parent`, which is not the library's.
+rel parent(p: Person)
+const Cy, Di: Person
+
+claim Twins { Cy ~ Di }
+```
+
+```text
+"Twins": "exists p: kin.Person { kin.parent(p, Cy) and kin.parent(p, Di) }"
+```
+
+The form still means the library's `parent`. For the same reason a public
+form may not stand for a relation its importers cannot name: a form over a
+`private` relation must be `private` too.
+
+## What a form may not do
+
+A form is written with its pattern. It is not a relation, so it has no call
+spelling:
+
+```len
+claim Called { siblings(Cy, Di) }
+```
+
+```text
+reunion.len:9:16: error[LEN-NAME-001]: `siblings` is a form, which is written with its pattern: `x ~ y`
+```
+
+Forms may use each other, and may not use each other in a circle, since
+replacing one by its body would never end:
+
+```len
+form above(a: Person, b: Person): a above b { b below a }
+form below(a: Person, b: Person): a below b { b above a }
+```
+
+```text
+reject/forms-expand-into-each-other.len:10:47: error[LEN-FORM-006]: form `above` expands into itself: `above` uses `below` uses `above`
+```
+
+So a form is never recursive. Recursion is inference, and inference is what
+a `rule` is for.
+
+A fact asserts atoms. A form that stands for a choice asserts neither side,
+and the checker says what the line would have stated:
+
+```len
+form related(a: Person, b: Person): a related_to b {
+    parent(a, b) or parent(b, a)
+}
+
+fact Ada related_to Ben
+```
+
+```text
+reject/form-expansion-not-a-fact.len:14:6: error[LEN-SPEC-001]: a fact asserts atoms: this says `parent(Ada, Ben) or parent(Ben, Ada)`, which is not a conjunction of atoms over names
+```
+
+A claim may state it, because a claim is put up for judgment and asserts
+nothing. A query has the same limit as a fact, for the same reason: it asks
+a conjunction of atoms.
+
+## What we have
+
+| Written | Says |
+| --- | --- |
+| `form name(params): pattern { body }` at module level | this pattern stands for this proposition |
+| the form in a `fact` | assert every atom of the body |
+| the form in a `rule`, a `?-`, a `claim` or a `goal` | the body, with the arguments in place |
+| `private form` | notation for this module only |
+
+Next: [[operators-a-library-declares|operators a library declares]].
