@@ -1,0 +1,218 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Alice": "Person",
+      "Bare": "std.resolution.Resolver",
+      "Bob": "Person",
+      "Carol": "Person",
+      "Checker": "std.resolution.Resolver",
+      "Dan": "Person",
+      "Family": "std.resolution.Resolver",
+      "Horn": "std.resolution.Backend",
+      "Lean": "std.resolution.Backend",
+      "World": "std.knowledge.Context"
+    },
+    "facts": [
+      "parent(Alice, Bob)",
+      "parent(Bob, Carol)",
+      "parent(Carol, Dan)",
+      "std.resolution.premises(Family, parent)",
+      "std.resolution.uses_rule(Family, Direct)",
+      "std.resolution.uses_rule(Family, Transitive)",
+      "std.resolution.premises(Bare, parent)",
+      "std.resolution.resolves_with(IsDescendant, Family)",
+      "std.resolution.resolves_with(Descendants, Family)",
+      "std.resolution.resolves_with(Grandparents, Family)",
+      "std.resolution.resolves_with(Forebears, Family)",
+      "std.resolution.resolves_with(WithoutRules, Bare)",
+      "std.resolution.resolves_with(ByProof, Checker)"
+    ],
+    "goals": [
+      {
+        "claim": null,
+        "name": "IsDescendant",
+        "proposition": "ancestor(Alice, Dan)"
+      },
+      {
+        "claim": null,
+        "name": "Descendants",
+        "parameters": [
+          {
+            "name": "who",
+            "type": "Person"
+          }
+        ],
+        "proposition": "ancestor(Alice, who)"
+      },
+      {
+        "claim": null,
+        "name": "Grandparents",
+        "parameters": [
+          {
+            "name": "elder",
+            "type": "Person"
+          },
+          {
+            "name": "child",
+            "type": "Person"
+          },
+          {
+            "name": "between",
+            "type": "Person"
+          }
+        ],
+        "proposition": "parent(elder, between) and parent(between, child)"
+      },
+      {
+        "claim": null,
+        "name": "Forebears",
+        "parameters": [
+          {
+            "name": "who",
+            "type": "Person"
+          }
+        ],
+        "proposition": "ancestor(who, Alice)"
+      },
+      {
+        "claim": null,
+        "name": "WithoutRules",
+        "parameters": [
+          {
+            "name": "who",
+            "type": "Person"
+          }
+        ],
+        "proposition": "ancestor(Alice, who)"
+      },
+      {
+        "claim": null,
+        "name": "ByProof",
+        "parameters": [
+          {
+            "name": "who",
+            "type": "Person"
+          }
+        ],
+        "proposition": "ancestor(Alice, who)"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Horn",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
+          }
+        }
+      },
+      {
+        "name": "Lean",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "lean"
+          }
+        }
+      },
+      {
+        "name": "World",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Family relationships"
+          }
+        }
+      },
+      {
+        "name": "Family",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "World"
+          }
+        }
+      },
+      {
+        "name": "Bare",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "World"
+          }
+        }
+      },
+      {
+        "name": "Checker",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Lean"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "World"
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "parent(x: Person, y: Person)"
+      },
+      {
+        "forms": {
+          "statement": "x is ancestor of y"
+        },
+        "relation": "ancestor(x: Person, y: Person)"
+      }
+    ],
+    "rules": {
+      "Direct": "forall x: Person, y: Person { parent(x, y) implies ancestor(x, y) }",
+      "Transitive": "forall x: Person, y: Person, z: Person { (parent(x, y) and ancestor(y, z)) implies ancestor(x, z) }"
+    },
+    "types": [
+      "Person"
+    ]
+  },
+  "module": "formal.descendants",
+  "path": "formal/descendants.len",
+  "queries": [
+    {
+      "answers": [
+        {
+          "who": "Bob"
+        },
+        {
+          "who": "Carol"
+        },
+        {
+          "who": "Dan"
+        }
+      ],
+      "holds": true,
+      "line": 69,
+      "name": "?1",
+      "query": "ancestor(Alice, who)"
+    }
+  ],
+  "status": "ok"
+}

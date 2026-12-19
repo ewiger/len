@@ -318,6 +318,8 @@ pub enum Item {
     },
     Goal {
         name: Name,
+        /// The unknowns a resolver is asked to supply (LEN-0019).
+        params: Vec<Param>,
         /// The requested propositions, conjoined.
         body: Vec<Prop>,
     },
@@ -1368,11 +1370,17 @@ impl Parser {
         Some(binders)
     }
 
+    /// `goal Name { .. }` asks whether; `goal Name(params) { .. }` asks which.
     fn relational_goal(&mut self) -> Option<Item> {
         self.at += 1;
         let name = self.declared_name("a goal")?;
+        let params = if self.peek().is_some_and(|t| t.is("(")) {
+            self.params()?
+        } else {
+            Vec::new()
+        };
         let body = self.propositions("goal")?;
-        Some(Item::Goal { name, body })
+        Some(Item::Goal { name, params, body })
     }
 
     fn rule(&mut self, private: bool) -> Option<Item> {

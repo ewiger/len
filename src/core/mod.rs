@@ -879,9 +879,13 @@ impl Clause {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
     pub name: String,
+    /// The unknowns the goal asks its resolver to supply. A goal without
+    /// any asks whether its proposition is established.
+    pub params: Vec<(String, Type)>,
     /// The requested proposition, with named claims replaced by theirs.
     pub prop: Prop,
-    /// The ground atoms, when the proposition is a conjunction of them.
+    /// The atoms, when the proposition is a conjunction of them over names
+    /// and the parameters.
     pub atoms: Vec<Atom>,
     /// The claim requested, when the goal requests exactly one.
     pub claim: Option<String>,

@@ -1,0 +1,69 @@
+// A goal with parameters asks which, where a goal without asks whether. Its
+// parameters are unknowns the resolver is asked to supply, and the record of
+// a satisfied run holds every tuple of names it supplied, under `answers`.
+//
+// It differs from the query at the end, which is asked of every fact and
+// rule in scope and leaves nothing: the goals are answered from the premises
+// their resolver selects, and `Bare` selects no rule. It differs from an
+// `exists`, which asks whether a value exists and not which one.
+//
+// Answers are recorded and never asserted: no fact comes of them.
+module formal.descendants
+import std.knowledge as k
+import std.resolution as r
+
+type Person
+const Alice, Bob, Carol, Dan: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person) {
+    form statement: x is ancestor of y
+}
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+fact parent(Carol, Dan)
+
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+rule Transitive {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+
+decl Horn: r.Backend { name: "horn" }
+decl Lean: r.Backend { name: "lean" }
+decl World: k.Context { description: "Family relationships" }
+decl Family: r.Resolver { backend: Horn context: World }
+decl Bare: r.Resolver { backend: Horn context: World }
+decl Checker: r.Resolver { backend: Lean context: World }
+fact r.premises(Family, parent)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Transitive)
+fact r.premises(Bare, parent)
+
+// Whether: one derivation.
+goal IsDescendant { Alice is ancestor of Dan }
+// Which: three answers, each with its derivation.
+goal Descendants(who: Person) { Alice is ancestor of who }
+// Two unknowns that share a name between two atoms: the grandparents.
+goal Grandparents(elder: Person, child: Person, between: Person) {
+    parent(elder, between) and parent(between, child)
+}
+// No answer from these premises: an unsatisfied run, not a refutation.
+goal Forebears(who: Person) { who is ancestor of Alice }
+// The same question of a resolver that selects no rule: nothing derives
+// `ancestor`, so it has no answer either.
+goal WithoutRules(who: Person) { Alice is ancestor of who }
+// `lean` checks a proof and finds no values: not runnable.
+goal ByProof(who: Person) { Alice is ancestor of who }
+
+fact r.resolves_with(IsDescendant, Family)
+fact r.resolves_with(Descendants, Family)
+fact r.resolves_with(Grandparents, Family)
+fact r.resolves_with(Forebears, Family)
+fact r.resolves_with(WithoutRules, Bare)
+fact r.resolves_with(ByProof, Checker)
+
+// The query that matches `Descendants`, asked of everything in scope.
+?- Alice is ancestor of who: Person

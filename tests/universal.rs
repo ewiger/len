@@ -651,3 +651,150 @@ fn an_operator_a_module_declares_is_bound_by_an_extension_and_proved_by_lean() {
     );
     assert_eq!(envelope(&dir, &["plan"])["plan"]["summary"]["run"], 0);
 }
+
+#[test]
+fn a_goal_with_parameters_is_checked_as_a_proposition_over_them() {
+    let m = checked(&format!(
+        "{KIN}goal Whether {{ Ann parent_of Bob }}\n\
+         goal Which(who: Person) {{ Ann parent_of who }}\n\
+         goal Shared(x: Person, y: Person) {{ x ~ y }}\n"
+    ));
+    let [whether, which, shared] = &m.requests[..] else {
+        panic!("three goals: {:?}", m.requests)
+    };
+    assert!(whether.params.is_empty());
+    assert_eq!(which.params[0].0, "who");
+    assert_eq!(which.prop.to_string(), "parent(Ann, who)");
+    assert_eq!(which.atoms.len(), 1);
+    // A composite form expands in a goal as anywhere else.
+    assert_eq!(
+        shared.prop.to_string(),
+        "exists p: Person { parent(p, x) and parent(p, y) }"
+    );
+    // A parameter is typed, and declared once.
+    assert_eq!(
+        rules(&format!(
+            "{KIN}type City\ngoal G(c: City) {{ Ann parent_of c }}\n"
+        )),
+        ["LEN-TYPE-001"]
+    );
+    assert_eq!(
+        rules(&format!(
+            "{KIN}goal G(a: Person, a: Person) {{ Ann parent_of a }}\n"
+        )),
+        ["LEN-NAME-002"]
+    );
+}
+
+#[test]
+fn a_goal_with_parameters_records_the_answers_its_resolver_supplies() {
+    let dir = project("descendants", &["formal/descendants.len"], &[]);
+    let plan = envelope(&dir, &["plan"]);
+    // `lean` finds no values, whether or not it is installed.
+    assert_eq!(
+        reasons(&plan),
+        ["`lean` checks a proof and finds no values, and goal `ByProof` asks for `who`"],
+        "{plan}"
+    );
+    assert_eq!(plan["plan"]["summary"]["run"], 5, "{plan}");
+    let applied = envelope(&dir, &["apply", "--yes"]);
+    assert_eq!(applied["exit"], 0, "{applied}");
+    let ran = |goal: &str| {
+        applied["ran"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .find(|ran| {
+                ran["obligation"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .contains(goal)
+            })
+            .unwrap_or_else(|| panic!("`{goal}` ran: {applied}"))
+            .clone()
+    };
+    // A goal without parameters is settled as before, and records no answer.
+    let whether = ran("IsDescendant");
+    assert_eq!(whether["kind"], "derivation");
+    assert!(whether.get("answers").is_none(), "{whether}");
+    // The answers are those the matching query prints, since the resolver
+    // selects every fact and rule the query sees.
+    let checked = envelope(&dir, &["check", "formal/descendants.len"]);
+    let query = &checked["files"][0]["queries"][0];
+    let printed: Vec<&str> = query["answers"]
+        .as_array()
+        .expect("answers")
+        .iter()
+        .map(|answer| answer["who"].as_str().expect("a name"))
+        .collect();
+    let which = ran("Descendants");
+    let recorded: Vec<&str> = which["answers"]
+        .as_array()
+        .expect("answers")
+        .iter()
+        .map(|answer| answer["who"].as_str().expect("a name"))
+        .collect();
+    assert_eq!(recorded, ["Bob", "Carol", "Dan"]);
+    assert_eq!(recorded, printed, "{query}");
+    assert_eq!(which["outcome"], "satisfied");
+    assert_eq!(which["kind"], "answers");
+    assert_eq!(
+        ran("Grandparents")["answers"],
+        serde_json::json!([
+            { "elder": "Alice", "between": "Bob", "child": "Carol" },
+            { "elder": "Bob", "between": "Carol", "child": "Dan" }
+        ])
+    );
+    // No answer is an unsatisfied run; a resolver that selects no rule
+    // derives no `ancestor`, whatever the query in scope answers.
+    for goal in ["Forebears", "WithoutRules"] {
+        assert_eq!(ran(goal)["outcome"], "unsatisfied", "{goal}");
+        assert!(ran(goal).get("answers").is_none(), "{goal}");
+    }
+    // The record holds the answers, and each answer has its derivation in
+    // the artifact.
+    let record =
+        fs::read_to_string(dir.join("len/goals/formal/descendants/Descendants.record.yaml"))
+            .expect("the record");
+    assert!(
+        record.contains("  answers:\n  - who: Bob\n  - who: Carol\n  - who: Dan\n"),
+        "{record}"
+    );
+    let digest = which["artifact"].as_str().expect("a digest");
+    let hex = digest.strip_prefix("sha256:").expect("a sha256 digest");
+    let artifact: Value = serde_json::from_str(
+        &fs::read_to_string(dir.join(format!("len/artifacts/sha256/{}/{}", &hex[..2], &hex[2..])))
+            .expect("the artifact"),
+    )
+    .expect("JSON");
+    let entries = artifact["answers"].as_array().expect("answers");
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[2]["values"]["who"], "Dan");
+    assert_eq!(entries[2]["derivation"]["by"], "clause");
+    // Answers are recorded and never asserted.
+    let facts = checked["files"][0]["elaborated"]["facts"]
+        .as_array()
+        .expect("facts")
+        .len();
+    let after = envelope(&dir, &["check", "formal/descendants.len"]);
+    assert_eq!(
+        after["files"][0]["elaborated"]["facts"]
+            .as_array()
+            .expect("facts")
+            .len(),
+        facts
+    );
+    // The record is current until an input changes.
+    assert_eq!(envelope(&dir, &["plan"])["plan"]["summary"]["run"], 0);
+    let path = dir.join("formal/descendants.len");
+    let source = fs::read_to_string(&path).expect("the example");
+    fs::write(
+        &path,
+        source.replace(
+            "fact parent(Carol, Dan)\n",
+            "fact parent(Carol, Dan)\nfact parent(Dan, Alice)\n",
+        ),
+    )
+    .expect("the example");
+    assert_eq!(envelope(&dir, &["plan"])["plan"]["summary"]["run"], 5);
+}

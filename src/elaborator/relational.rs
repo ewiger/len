@@ -382,12 +382,15 @@ impl Elaborator {
     pub(super) fn relational_level(&mut self, syntax: &crate::syntax::Module) {
         self.in_goal = true;
         for item in &syntax.items {
-            let Item::Goal { name, body } = item else {
+            let Item::Goal { name, params, body } = item else {
+                continue;
+            };
+            let Some(params) = self.params(params) else {
                 continue;
             };
             let props = body
                 .iter()
-                .map(|p| self.proposition(p, &[], true))
+                .map(|p| self.proposition(p, &params, true))
                 .collect::<Vec<_>>();
             let Some(mut props) = props.into_iter().collect::<Option<Vec<_>>>() else {
                 continue;
@@ -416,7 +419,12 @@ impl Elaborator {
             }
             self.module.requests.push(Request {
                 name: name.text.clone(),
-                atoms: prop.ground_atoms().unwrap_or_default(),
+                atoms: if params.is_empty() {
+                    prop.ground_atoms().unwrap_or_default()
+                } else {
+                    prop.atoms().unwrap_or_default()
+                },
+                params,
                 prop,
                 claim,
             });

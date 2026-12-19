@@ -392,8 +392,16 @@ fn report(
             "relations": relations,
             "facts": module.facts.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "claims": claims,
-            "goals": module.requests.iter().map(|r| json!({ "name": r.name, "claim": r.claim,
-                "proposition": r.prop.to_string() })).collect::<Vec<_>>(),
+            "goals": module.requests.iter().map(|r| {
+                let mut goal = json!({ "name": r.name, "claim": r.claim,
+                    "proposition": r.prop.to_string() });
+                if !r.params.is_empty() {
+                    goal["parameters"] = r.params.iter()
+                        .map(|(name, ty)| json!({ "name": name, "type": ty.to_string() }))
+                        .collect();
+                }
+                goal
+            }).collect::<Vec<_>>(),
         },
     });
     if !module.rules.is_empty() {

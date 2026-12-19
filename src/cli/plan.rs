@@ -311,6 +311,7 @@ pub fn compute(paths: &[PathBuf], target: Option<&str>) -> Result<Plan, Refused>
                             artifact: pending.artifact,
                             kind: pending.kind,
                             summary: pending.summary,
+                            answers: pending.answers,
                         }))
                     } else {
                         runs.push(RunAction {

@@ -286,6 +286,11 @@ pub fn inputs(module: &Module, goal: &str, registry: &dyn Registry) -> Result<In
         resolver: resolver_id,
         context: context.name.clone(),
         backend: engine.to_string(),
+        parameters: request
+            .params
+            .iter()
+            .map(|(name, ty)| (name.clone(), ty.to_string()))
+            .collect(),
         proposition: request.prop.clone(),
         requested: request.atoms.clone(),
         fields,
