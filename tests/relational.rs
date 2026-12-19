@@ -620,6 +620,29 @@ fn imported_claims_forms_resolvers_and_premises_keep_their_identities() {
     assert!(found.assumed.is_empty());
     assert_eq!(found.rules.len(), 2);
     assert!(found.rules.iter().all(|(id, _)| id.starts_with("family.")));
+    // Without the `from` statement the scope matches no form, and the
+    // diagnostic names the form that was not taken.
+    let missing = check(
+        "import family as f\ngoal Rows { children_of(f.Alice) { f.Bob } }",
+        "example",
+        Level::Formal,
+        &host,
+    );
+    let [diagnostic] = &missing.diagnostics[..] else {
+        panic!("expected one diagnostic: {:?}", missing.diagnostics);
+    };
+    assert_eq!(diagnostic.rule, "LEN-FORM-004");
+    assert!(
+        diagnostic
+            .message
+            .ends_with("write `from family import parent.scope`"),
+        "{}",
+        diagnostic.message
+    );
+    assert_eq!(
+        diagnostic.fields,
+        [("form", "family.parent.scope".to_string())]
+    );
     assert_eq!(
         found.rules[0].1.to_string(),
         "forall x: family.Person, y: family.Person { family.parent(x, y) implies family.ancestor(x, y) }"

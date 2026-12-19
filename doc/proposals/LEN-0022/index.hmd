@@ -51,6 +51,9 @@ and `from m import a` puts `a` there and nothing else.
 - No change to `private`. A private form is offered to no importer.
 - No change to how a canonical call is written: `m.r(a, b)` and, after
   `from m import r`, `r(a, b)` need no form.
+- No change to a card's imports. They bind for the whole card
+  ([[LEN-0004]], [[LEN-0016]]), and so does the notation they bring: a card
+  is one module, and its cells are not scopes of their own.
 
 ## Specification
 
@@ -116,6 +119,9 @@ from ontology.membership import * except (member.*, Alice)
 - When an atom matches no form in scope and matches a public form of a
   declaration the module reaches through an import, the diagnostic
   (`LEN-ATOM-001`) MUST name that form and the statement that takes it.
+- A scope with rows that matches no scoped form MUST be reported the same
+  way (`LEN-FORM-004`): the diagnostic names the scoped form that was not
+  taken and the statement that takes it.
 
 ```text
 reject/import-no-notation.len:9:6: error[LEN-ATOM-001]: `membership . Bob belongs_to membership . CERN` matches no form in scope: the form `ontology.membership.member.english` matches and is not imported; write `from ontology.membership import member.english`
@@ -150,8 +156,8 @@ reject/import-no-notation.len:9:6: error[LEN-ATOM-001]: `membership . Bob belong
 - `src/elaborator/mod.rs`: `know` records an imported declaration,
   `notation` brings forms into scope and reports a shared pattern, and the
   three kinds of import say which forms they take.
-- `src/elaborator/relational.rs`: `not_taken` finds the form an atom would
-  have matched.
+- `src/elaborator/relational.rs`: `not_taken` finds the form an atom or a
+  scope would have matched.
 
 ## Test Plan
 
@@ -164,14 +170,18 @@ reject/import-no-notation.len:9:6: error[LEN-ATOM-001]: `membership . Bob belong
 - Rejected: `examples/reject/import-form-clash.len` (`LEN-IMPORT-011`) and
   `examples/reject/import-no-notation.len` (`LEN-ATOM-001` with the form
   named).
+- `tests/relational.rs`,
+  `imported_claims_forms_resolvers_and_premises_keep_their_identities`: a
+  scoped form taken by its identity, and `LEN-FORM-004` naming it when it is
+  not.
 
 ## Open Questions
 
-- Should a scope that matches no scoped form (`LEN-FORM-004`) name the form
-  that was not taken, as an atom does?
-- A card's cells share the card's imports ([[LEN-0004]]). Is that still right
-  when an import brings notation into every cell?
+None.
 
 ## Changelog
 
 - 2026-12-19: drafted and implemented
+- 2026-12-19: both open questions answered with yes. A scope that matches
+  no scoped form names the form that was not taken, and a card's imports
+  bring their notation to every cell of the card.

@@ -28,8 +28,9 @@ the form added to its import.
 - Two different imported forms with one pattern are an error at the import
   that brings the second (`LEN-IMPORT-011`), and no longer at the atom that
   matches both.
-- `LEN-ATOM-001` names the form that would have matched, and the statement
-  that takes it, when an import reaches the form's declaration.
+- `LEN-ATOM-001` and `LEN-FORM-004` name the form that would have matched,
+  and the statement that takes it, when an import reaches the form's
+  declaration.
 
 ### Added
 
