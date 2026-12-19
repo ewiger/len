@@ -1,0 +1,17 @@
+// Forms declare no precedence, so a formed term inside another form is
+// written in parentheses: `x ∈ (a ∩ b)`.
+
+module reject.formed_term_without_parentheses
+
+type Interval
+type Number
+const A, B: Interval
+const X: Number
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ∩ b
+}
+rel contains(i: Interval, x: Number) {
+    form symbolic: x ∈ i
+}
+
+claim Unclear { X ∈ A ∩ B }

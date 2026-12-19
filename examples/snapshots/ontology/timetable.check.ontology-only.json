@@ -1,0 +1,92 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Aarau": "Station",
+      "Baden": "Station",
+      "Brugg": "Station",
+      "Olten": "Station",
+      "S3": "Line",
+      "S9": "Line",
+      "T0800": "Time",
+      "T0815": "Time",
+      "T0822": "Time",
+      "T0830": "Time",
+      "T0845": "Time",
+      "T0858": "Time",
+      "Zurich": "Station"
+    },
+    "facts": [
+      "arrives(S3, T0800, Baden, T0815)",
+      "arrives(S3, T0800, Brugg, T0822)",
+      "arrives(S3, T0830, Baden, T0845)",
+      "arrives(S3, T0830, Brugg, T0858)",
+      "arrives(S9, T0800, Olten, T0830)",
+      "arrives(S9, T0800, Aarau, T0845)"
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "statement": "service leaving at departure reaches stop at arrival",
+          "table": "line ( service ) { leaving ( departure ) { stop at arrival } }"
+        },
+        "relation": "arrives(service: Line, departure: Time, stop: Station, arrival: Time)"
+      }
+    ],
+    "types": [
+      "Line",
+      "Station",
+      "Time"
+    ]
+  },
+  "module": "ontology.timetable",
+  "path": "ontology/timetable.len",
+  "queries": [
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 37,
+      "name": "?1",
+      "query": "arrives(S3, T0800, Brugg, T0822)"
+    },
+    {
+      "answers": [
+        {
+          "when": "T0815",
+          "where": "Baden"
+        },
+        {
+          "when": "T0822",
+          "where": "Brugg"
+        }
+      ],
+      "holds": true,
+      "line": 39,
+      "name": "?2",
+      "query": "arrives(S3, T0800, where, when)"
+    },
+    {
+      "answers": [
+        {
+          "arrives_at": "T0815",
+          "departs": "T0800",
+          "which": "S3"
+        },
+        {
+          "arrives_at": "T0845",
+          "departs": "T0830",
+          "which": "S3"
+        }
+      ],
+      "holds": true,
+      "line": 41,
+      "name": "?3",
+      "query": "arrives(which, departs, Baden, arrives_at)"
+    }
+  ],
+  "status": "ok"
+}

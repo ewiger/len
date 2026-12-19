@@ -3,7 +3,7 @@ check:
   diagnostics:
     - rule: LEN-TYPE-001
       line: 18
-      column: 25
+      column: 26
       name: Bo
       expected: City
       found: Person

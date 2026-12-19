@@ -4,8 +4,9 @@
 // does. `horn` is the type checker: the resolver selects the rule and the
 // three relations as its premises.
 //
-// A form's slots take names, so a function type and an application are named
-// (`NatToNat = Nat → Nat`). Forms on functions are proposed in LEN-0019.
+// A function type and an application are named here (`NatToNat = Nat → Nat`)
+// and not built as terms, because `horn` reads atoms over names. Terms with
+// their own notation are in formal/interval-algebra.len.
 module formal.typing_judgment
 import std.knowledge as k
 import std.resolution as r

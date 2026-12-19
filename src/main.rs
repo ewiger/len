@@ -433,7 +433,17 @@ fn report(
             .functions
             .iter()
             .map(|function| {
-                json!({ "name": function.name, "signature": function.signature().to_string() })
+                let mut entry =
+                    json!({ "name": function.name, "signature": function.signature().to_string() });
+                if !function.forms.is_empty() {
+                    let forms: Map<String, Value> = function
+                        .forms
+                        .iter()
+                        .map(|form| (form.name.clone(), json!(form.text(&function.params))))
+                        .collect();
+                    entry["forms"] = Value::Object(forms);
+                }
+                entry
             })
             .collect::<Vec<_>>());
     }

@@ -11,8 +11,8 @@ const Ada, Bo: Person
 const Minsk: City
 
 rel lives_in(person: Person, city: City) {
-    form edge: person -[:LIVES_IN]-> city
+    form edge: (person)-[:LIVES_IN]->(city)
 }
 
-fact Ada -[:LIVES_IN]-> Minsk
-fact Ada -[:LIVES_IN]-> Bo
+fact (Ada)-[:LIVES_IN]->(Minsk)
+fact (Ada)-[:LIVES_IN]->(Bo)

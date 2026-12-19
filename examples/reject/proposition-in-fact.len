@@ -1,0 +1,13 @@
+// A fact applies a relation to names. A proposition written as an argument
+// is part of a proposition, so it belongs in a claim or a rule.
+
+module reject.proposition_in_fact
+
+type Service
+const Api: Service
+rel up(s: Service)
+rel possibility(p: Prop) {
+    form prefix: possibly p
+}
+
+fact possibly up(Api)

@@ -83,42 +83,90 @@ pub enum Piece {
     Word(String),
 }
 
-/// A named notation for applying a relation.
+/// What a form is notation for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormKind {
+    /// A relation applied: the form spells an atom.
+    Relation,
+    /// A function applied: the form spells a term (LEN-0019).
+    Function,
+    /// A proposition a module names: the form spells its expansion
+    /// (LEN-0019).
+    Composite,
+}
+
+/// A named notation. Its pattern, its captures and an expansion: a relation
+/// applied, a function applied, or the body of a composite form.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Form {
+    /// The identity of what the form applies: a relation, a function, or
+    /// the composite form itself.
     pub relation: String,
     pub name: String,
     pub pattern: Vec<Piece>,
-    pub scope: Option<Vec<Piece>>,
+    /// The row patterns of a scoped form, outermost first. Each but the last
+    /// is the header of the level below it. Empty when the form has no
+    /// scope.
+    pub scope: Vec<Vec<Piece>>,
     pub private: bool,
+    pub kind: FormKind,
+}
+
+fn shape_of(pieces: &[Piece]) -> Vec<Option<&str>> {
+    pieces
+        .iter()
+        .map(|piece| match piece {
+            Piece::Param(_) => None,
+            Piece::Word(word) => Some(word.as_str()),
+        })
+        .collect()
 }
 
 impl Form {
-    /// `relation.form`, the name a diagnostic uses.
+    /// `relation.form`, the name a diagnostic uses. A composite form has
+    /// one name.
     pub fn qualified(&self) -> String {
-        format!("{}.{}", self.relation, self.name)
+        match self.kind {
+            FormKind::Composite => self.relation.clone(),
+            _ => format!("{}.{}", self.relation, self.name),
+        }
     }
 
-    pub fn scope_shape(&self) -> Option<Vec<Option<&str>>> {
-        self.scope.as_ref().map(|row| {
-            row.iter()
-                .map(|piece| match piece {
-                    Piece::Param(_) => None,
-                    Piece::Word(word) => Some(word.as_str()),
-                })
-                .collect()
-        })
+    /// Whether the form spells a term. Terms and propositions are read in
+    /// different places, so a pattern may be used once for each.
+    pub fn spells_term(&self) -> bool {
+        self.kind == FormKind::Function
+    }
+
+    pub fn scope_shape(&self) -> Vec<Vec<Option<&str>>> {
+        self.scope.iter().map(|row| shape_of(row)).collect()
     }
 
     /// The pattern with parameters as slots, for comparing two forms.
     pub fn shape(&self) -> Vec<Option<&str>> {
-        self.pattern
-            .iter()
-            .map(|piece| match piece {
-                Piece::Param(_) => None,
-                Piece::Word(word) => Some(word.as_str()),
-            })
-            .collect()
+        shape_of(&self.pattern)
+    }
+
+    /// The pattern as written, with parameter names in the slots.
+    pub fn text(&self, params: &[(String, Type)]) -> String {
+        let render = |pieces: &[Piece]| {
+            pieces
+                .iter()
+                .map(|piece| match piece {
+                    Piece::Param(index) => params[*index].0.as_str(),
+                    Piece::Word(word) => word.as_str(),
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let mut text = render(&self.pattern);
+        for row in &self.scope {
+            text.push_str(&format!(" {{ {}", render(row)));
+        }
+        for _ in &self.scope {
+            text.push_str(" }");
+        }
+        text
     }
 }
 
@@ -147,21 +195,7 @@ impl Relation {
 
     /// A form's pattern as written, with parameter names in the slots.
     pub fn pattern_text(&self, form: &Form) -> String {
-        let render = |pieces: &[Piece]| {
-            pieces
-                .iter()
-                .map(|piece| match piece {
-                    Piece::Param(index) => self.params[*index].0.as_str(),
-                    Piece::Word(word) => word.as_str(),
-                })
-                .collect::<Vec<_>>()
-                .join(" ")
-        };
-        let header = render(&form.pattern);
-        match &form.scope {
-            Some(row) => format!("{header} {{ {} }}", render(row)),
-            None => header,
-        }
+        form.text(&self.params)
     }
 }
 
@@ -632,6 +666,9 @@ pub struct Function {
     pub name: String,
     pub params: Vec<(String, Type)>,
     pub result: Type,
+    /// Notations for applying the function, each of which spells a term
+    /// (LEN-0019).
+    pub forms: Vec<Form>,
     pub private: bool,
 }
 

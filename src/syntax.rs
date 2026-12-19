@@ -233,7 +233,10 @@ pub struct FormDecl {
     pub pos: Pos,
     pub name: Name,
     pub pattern: Vec<Token>,
-    pub scope: Option<Vec<Token>>,
+    /// The row patterns of a scoped form, outermost first: each but the
+    /// last is the header of the level below it. Empty when the form has no
+    /// scope.
+    pub scope: Vec<Vec<Token>>,
     pub private: bool,
 }
 
@@ -266,6 +269,7 @@ pub enum Item {
         name: Name,
         params: Vec<Param>,
         result: TypeRef,
+        forms: Vec<FormDecl>,
         private: bool,
     },
     /// The tokens of the atom, to be read after name resolution, because the
@@ -438,6 +442,39 @@ pub fn parse(source: &str, level: Level) -> (Module, Vec<Diagnostic>) {
         first = false;
     }
     (module, parser.diagnostics)
+}
+
+/// Reads the tokens of an argument as a proposition (LEN-0019). An argument
+/// of a canonical call is any proposition. A capture of a form is one
+/// `unary`: an atom, a negation, a quantified proposition, or a proposition
+/// in parentheses, so that no precedence between forms is ever needed.
+pub fn parse_argument(tokens: &[Token], unary: bool) -> Result<Prop, Diagnostic> {
+    let mut parser = Parser {
+        tokens: tokens.to_vec(),
+        at: 0,
+        level: Level::Formal,
+        diagnostics: Vec::new(),
+    };
+    let prop = if unary {
+        parser.unary()
+    } else {
+        parser.proposition()
+    };
+    if let Some(diagnostic) = parser.diagnostics.into_iter().next() {
+        return Err(diagnostic);
+    }
+    match (prop, parser.tokens.get(parser.at)) {
+        (Some(prop), None) => Ok(prop),
+        (_, rest) => {
+            let pos = rest.or(tokens.first()).map(|t| t.pos).unwrap_or_default();
+            Err(Diagnostic::error(
+                "LEN-ATOM-004",
+                pos,
+                "a proposition written as an argument of a form is one proposition: put a \
+                 compound one in parentheses",
+            ))
+        }
+    }
 }
 
 struct Parser {
@@ -954,10 +991,12 @@ impl Parser {
             return None;
         }
         let result = self.type_ref()?;
+        let forms = self.forms("function")?;
         Some(Item::Fn {
             name,
             params,
             result,
+            forms,
             private,
         })
     }
@@ -997,55 +1036,64 @@ impl Parser {
         self.at += 1;
         let name = self.declared_name("a relation")?;
         let params = self.params()?;
-        let mut forms = Vec::new();
-        if self.eat("{") {
-            while !self.peek_is("}") {
-                let Some(start) = self.peek().cloned() else {
-                    self.syntax("expected `}` to close the relation");
-                    return None;
-                };
-                let form_private = self.eat("private");
-                if !form_private && self.internal() {
-                    self.at += 1;
-                }
-                if !self.eat("form") {
-                    self.syntax("expected `form`");
-                    self.skip_item(start.pos.line);
-                    continue;
-                }
-                let form_name = self.declared_name("a form")?;
-                if !self.expect(":") {
-                    self.skip_item(start.pos.line);
-                    continue;
-                }
-                let expression = self.expression()?;
-                let scope = match expression.rows {
-                    Some(rows) if rows.len() == 1 && rows[0].rows.is_none() => {
-                        Some(rows[0].tokens.clone())
-                    }
-                    Some(_) => {
-                        self.syntax("a scoped form has exactly one row pattern");
-                        return None;
-                    }
-                    None => None,
-                };
-                let pattern = expression.tokens;
-                forms.push(FormDecl {
-                    pos: start.pos,
-                    name: form_name,
-                    pattern,
-                    scope,
-                    private: form_private,
-                });
-            }
-            self.at += 1;
-        }
+        let forms = self.forms("relation")?;
         Some(Item::Rel {
             name,
             params,
             forms,
             private,
         })
+    }
+
+    /// The forms of a relation or of a function: an optional brace block of
+    /// `form name: pattern`, each with the row patterns of its scope.
+    fn forms(&mut self, what: &str) -> Option<Vec<FormDecl>> {
+        let mut forms = Vec::new();
+        if !self.eat("{") {
+            return Some(forms);
+        }
+        while !self.peek_is("}") {
+            let Some(start) = self.peek().cloned() else {
+                self.syntax(format!("expected `}}` to close the {what}"));
+                return None;
+            };
+            let form_private = self.eat("private");
+            if !form_private && self.internal() {
+                self.at += 1;
+            }
+            if !self.eat("form") {
+                self.syntax("expected `form`");
+                self.skip_item(start.pos.line);
+                continue;
+            }
+            let form_name = self.declared_name("a form")?;
+            if !self.expect(":") {
+                self.skip_item(start.pos.line);
+                continue;
+            }
+            let expression = self.expression()?;
+            // One form declares every level of its scope: each level has
+            // exactly one row pattern, which may be the header of the next.
+            let mut scope = Vec::new();
+            let mut rows = expression.rows;
+            while let Some(level) = rows {
+                let [row] = &level[..] else {
+                    self.syntax("a scoped form has exactly one row pattern at each level");
+                    return None;
+                };
+                scope.push(row.tokens.clone());
+                rows = row.rows.clone();
+            }
+            forms.push(FormDecl {
+                pos: start.pos,
+                name: form_name,
+                pattern: expression.tokens,
+                scope,
+                private: form_private,
+            });
+        }
+        self.at += 1;
+        Some(forms)
     }
 
     fn expression(&mut self) -> Option<Expression> {
@@ -1176,7 +1224,7 @@ impl Parser {
         if self.eat("not") {
             return Some(Prop::Not(pos, Box::new(self.unary()?)));
         }
-        if self.peek_is("(") {
+        if self.peek_is("(") && !self.parenthesised_term() {
             self.at += 1;
             let inner = self.proposition()?;
             if !self.expect(")") {
@@ -1217,6 +1265,33 @@ impl Parser {
             return None;
         }
         Some(Prop::Leaf(self.expression()?))
+    }
+
+    /// Whether the parenthesis here opens a term that begins a formed
+    /// expression, `(a ∩ b) ⊆ c`, and not a proposition in parentheses. It
+    /// does when its closing parenthesis is followed, on the same line, by
+    /// something that continues an expression.
+    fn parenthesised_term(&self) -> bool {
+        let mut depth = 0i32;
+        let mut at = self.at;
+        while let Some(t) = self.tokens.get(at) {
+            if t.is("(") {
+                depth += 1;
+            } else if t.is(")") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            at += 1;
+        }
+        let (Some(close), Some(next)) = (self.tokens.get(at), self.tokens.get(at + 1)) else {
+            return false;
+        };
+        next.pos.line == close.pos.line
+            && !["and", "or", "implies", ")", "}", "{", ","]
+                .iter()
+                .any(|word| next.is(word))
     }
 
     /// `a, b: T, x: U`: names, each group with the type that follows it.

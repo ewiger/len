@@ -1,0 +1,50 @@
+/// Two operators a library declares, with no word added to the language.
+/// `possibly` and `necessarily` are forms of relations whose parameter is a
+/// proposition; the compiler knows neither. The `modal` extension binds them
+/// to Lean definitions, and Lean checks the two claims under those
+/// definitions. What the operators mean is the extension's choice: here
+/// "possibly" is "not refuted", which is one reading among many.
+module formal.modality
+import std.knowledge as k
+import std.resolution as r
+
+type Service
+rel up(s: Service)
+
+/// It is not ruled out that `p`.
+rel possibility(p: Prop) {
+    form prefix: possibly p
+}
+/// `p`, whatever else is the case.
+rel necessity(p: Prop) {
+    form prefix: necessarily p
+}
+
+/// What holds is possible.
+claim WhatHoldsIsPossible {
+    forall s: Service { up(s) implies possibly up(s) }
+}
+/// What is necessary cannot possibly fail.
+claim NecessityExcludesFailure {
+    forall s: Service { necessarily up(s) implies not possibly (not up(s)) }
+}
+/// Nothing binds this operator, so no backend can read the claim.
+rel eventually(p: Prop) {
+    form prefix: eventually p
+}
+claim Recovers {
+    forall s: Service { eventually up(s) }
+}
+
+decl Lean: r.Backend { name: "lean" }
+decl Operations: k.Context { description: "Services, with possibility read as not being refuted" }
+decl Modal: r.Extension { name: "modal" }
+decl Checker: r.Resolver { backend: Lean context: Operations }
+fact r.uses(Checker, Modal)
+
+goal Possible { WhatHoldsIsPossible }
+goal Excluded { NecessityExcludesFailure }
+goal Recovery { Recovers }
+fact r.resolves_with(Possible, Checker)
+fact r.resolves_with(Excluded, Checker)
+fact r.resolves_with(Recovery, Checker)

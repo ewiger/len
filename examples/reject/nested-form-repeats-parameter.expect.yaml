@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-FORM-001
+      line: 7
+      column: 5
+      name: route.legs
+      parameter: start

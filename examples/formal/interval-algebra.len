@@ -1,0 +1,59 @@
+// Notation for terms. A function carries forms as a relation does, so an
+// intersection is written `a ∩ b` and a hull `a ⊔ b`, and a claim reads as
+// the mathematics does. A formed term inside another form stands in
+// parentheses: forms declare no precedence, so nesting is always written.
+//
+// Every claim here is one checked proposition whichever way it is spelled;
+// `Spelled` and `Called` show that. Nothing is proved: the claims are the
+// questions an extension that implements intervals would answer.
+module formal.interval_algebra
+
+type Number
+type Interval
+
+const Unit, Wide: Interval
+const Zero: Number
+
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ∩ b
+}
+/// The smallest interval that includes both.
+fn hull(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ⊔ b
+}
+fn midpoint(i: Interval) -> Number {
+    form words: middle of i
+}
+
+rel contains(i: Interval, x: Number) {
+    form symbolic: x ∈ i
+}
+rel subset(a: Interval, b: Interval) {
+    form symbolic: a ⊆ b
+}
+
+/// A point of the intersection is a point of each.
+claim MeetIsLower {
+    forall a, b: Interval, x: Number {
+        x ∈ (a ∩ b) implies x ∈ a and x ∈ b
+    }
+}
+/// Each interval is included in the hull.
+claim JoinIsUpper {
+    forall a, b: Interval { a ⊆ (a ⊔ b) and b ⊆ (a ⊔ b) }
+}
+/// The intersection is included in the hull. An expression may begin with a
+/// term in parentheses.
+claim MeetBelowJoin {
+    forall a, b: Interval { (a ∩ b) ⊆ (a ⊔ b) }
+}
+/// Terms nest, and a form of words is a term like any other.
+claim MiddleOfTheMeet {
+    forall a, b: Interval { (middle of (a ∩ b)) ∈ (a ⊔ b) }
+}
+
+// One proposition, written with the forms and with the calls.
+claim Spelled { Zero ∈ (Unit ∩ Wide) }
+claim Called { contains(intersection(Unit, Wide), Zero) }
+// Between the commas of a call a formed term needs no parentheses.
+claim Mixed { contains(Unit ∩ Wide, Zero) }

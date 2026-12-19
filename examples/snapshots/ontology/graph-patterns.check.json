@@ -26,19 +26,19 @@
     "relations": [
       {
         "forms": {
-          "edge": "a - [ : FOLLOWS ] - > b"
+          "edge": "( a ) - [ : FOLLOWS ] - > ( b )"
         },
         "relation": "follows(a: Person, b: Person)"
       },
       {
         "forms": {
-          "path": "a - [ : FOLLOWS * ] - > b"
+          "path": "( a ) - [ : FOLLOWS * ] - > ( b )"
         },
         "relation": "follows_far(a: Person, b: Person)"
       },
       {
         "forms": {
-          "edge": "person - [ : LIVES_IN ] - > city"
+          "edge": "( person ) - [ : LIVES_IN ] - > ( city )"
         },
         "relation": "lives_in(person: Person, city: City)"
       }

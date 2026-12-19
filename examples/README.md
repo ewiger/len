@@ -18,7 +18,10 @@ The ontology and formal examples use the relational grammar:
 | `ontology/ancestry-queries.len` | Two rules and four queries, `?-` and named, answered by `len check` with no resolver and no goal |
 | `ontology/set-notation.len` | One relation in four notations, symbolic, English and scoped; the same query in each gets the same answer |
 | `ontology/state-machine.len` | A transition notation and a table notation declared as forms; reachability rules and queries written in them |
-| `ontology/graph-patterns.len` | A typed graph in the manner of Ladybug's Cypher dialect: the schema as types and relations, edge and path patterns as forms, four graph queries answered; `reject/graph-edge-wrong-type.len` is the edge the schema refuses (`LEN-TYPE-001`) |
+| `ontology/graph-patterns.len` | A typed graph in the manner of Ladybug's Cypher dialect: the schema as types and relations, `(a)-[:LABEL]->(b)` and path patterns as forms, four graph queries answered; `reject/graph-edge-wrong-type.len` is the edge the schema refuses (`LEN-TYPE-001`) |
+| `ontology/timetable.len` | A scope within a scope: one form declares a line, its departures and their stops; a fact asserts one atom per innermost row |
+| `formal/modality.len` | `possibly` and `necessarily` declared by a module as relations over propositions, bound in the `modal` extension and proved by `lean` |
+| `formal/interval-algebra.len` | Forms on functions: `a ∩ b` and `a ⊔ b` as terms, nested in parentheses, one proposition however it is spelled |
 | `formal/typing-judgment.len` | A type system as an ontology: the turnstile as a form, the application rule as a `rule`, and `horn` as the type checker |
 | `formal/contexts.len` | Ancestry rules a resolver selects, scoped forms and three configured resolvers: satisfied, unsatisfied and unavailable |
 | `formal/knowledge-transfer.len` | A transfer policy as a rule; explicit checking and faithfulness premises required for contextual transfer |

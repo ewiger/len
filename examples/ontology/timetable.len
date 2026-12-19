@@ -1,0 +1,41 @@
+// A scope within a scope. One form declares every level: the header fixes
+// the line, each inner header a departure, and each row a stop with its
+// arrival. A fact written with it asserts one atom per innermost row, and a
+// query written with it asks for the rows.
+
+module ontology.timetable
+
+type Line
+type Station
+type Time
+
+const S3, S9: Line
+const Zurich, Baden, Brugg, Olten, Aarau: Station
+const T0800, T0815, T0822, T0830, T0845, T0858: Time
+
+rel arrives(service: Line, departure: Time, stop: Station, arrival: Time) {
+    form statement: service leaving at departure reaches stop at arrival
+    form table: line(service) { leaving(departure) { stop at arrival } }
+}
+
+// Six atoms: one for each stop of each departure.
+fact line(S3) {
+    leaving(T0800) {
+        Baden at T0815
+        Brugg at T0822
+    }
+    leaving(T0830) {
+        Baden at T0845
+        Brugg at T0858
+    }
+}
+fact line(S9) {
+    leaving(T0800) { Olten at T0830 and Aarau at T0845 }
+}
+
+// The same atom in one line.
+?- S3 leaving at T0800 reaches Brugg at T0822
+// Where the 08:00 of the S3 stops, and when.
+?- line(S3) { leaving(T0800) { where: Station at when: Time } }
+// Every departure that reaches Baden.
+?- line(which: Line) { leaving(departs: Time) { Baden at arrives_at: Time } }

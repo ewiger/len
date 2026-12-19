@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-ATOM-002
+      line: 18
+      column: 17
+      candidates: "possibility.prefix, until.infix"

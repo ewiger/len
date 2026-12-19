@@ -1,0 +1,13 @@
+// An answer to a query is a tuple of names, so its pattern is atoms over
+// names and variables. An operator over a proposition is not one.
+
+module reject.proposition_in_query
+
+type Service
+const Api: Service
+rel up(s: Service)
+rel possibility(p: Prop) {
+    form prefix: possibly p
+}
+
+?- possibly up(which: Service)

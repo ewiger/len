@@ -8,8 +8,8 @@ mod relational;
 use std::collections::HashMap;
 
 use crate::core::{
-    Atom, Claim, Diagnostic, Form, Function, Level, Module, Object, Piece, Pos, Query, Record,
-    Relation, Rule, Type, Value,
+    Atom, Claim, Diagnostic, Form, FormKind, Function, Level, Module, Object, Piece, Pos, Query,
+    Record, Relation, Rule, Type, Value,
 };
 use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
@@ -160,6 +160,10 @@ fn check_module(
         forms: Vec::new(),
         imported_forms: Vec::new(),
         relations: HashMap::new(),
+        functions: HashMap::new(),
+        in_goal: false,
+        settling: false,
+        blocked: false,
         schemas: HashMap::new(),
         imported_claims: HashMap::new(),
         level,
@@ -278,6 +282,16 @@ struct Elaborator {
     imported_forms: Vec<Form>,
     /// The relations forms belong to, by identity.
     relations: HashMap<String, Relation>,
+    /// The functions forms belong to, by identity.
+    functions: HashMap<String, Function>,
+    /// Whether the proposition being read is a goal's.
+    in_goal: bool,
+    /// Set when a body names, as a proposition, a claim of this module
+    /// whose own body is not read yet. The body is read again later.
+    blocked: bool,
+    /// Whether the bodies still waiting are being read for the last time,
+    /// so that what blocks one is an error.
+    settling: bool,
     schemas: HashMap<String, Record>,
     /// The propositions of imported claims, by identity.
     imported_claims: HashMap<String, crate::core::Prop>,
@@ -526,10 +540,11 @@ impl Elaborator {
                 name,
                 params,
                 result,
+                forms,
                 private,
             } = item
             {
-                self.function(name, params, result, *private);
+                self.function(name, params, result, forms, *private);
             }
         }
         for item in &syntax.items {
@@ -558,6 +573,10 @@ impl Elaborator {
                 _ => {}
             }
         }
+        // A body may name another claim of the module as a proposition, at
+        // a `Prop` parameter. The order of declarations means nothing, so a
+        // body that names one not read yet waits for it.
+        let mut waiting = Vec::new();
         for item in &syntax.items {
             match item {
                 Item::Fact { pos, atom } => {
@@ -567,20 +586,36 @@ impl Elaborator {
                         }
                     }
                 }
-                Item::Claim {
-                    name,
-                    params,
-                    body,
-                    private,
-                } if claims.contains(&name.pos) => self.claim(name, params, body, *private),
-                Item::Rule {
-                    name,
-                    params,
-                    body,
-                    private,
-                } if claims.contains(&name.pos) => self.rule(name, params, body, *private),
+                Item::Claim { name, .. } | Item::Rule { name, .. }
+                    if claims.contains(&name.pos) && !self.statement_of(item) =>
+                {
+                    waiting.push(item);
+                }
                 _ => {}
             }
+        }
+        let waited = !waiting.is_empty();
+        loop {
+            let before = waiting.len();
+            waiting.retain(|item| !self.statement_of(item));
+            if waiting.is_empty() || waiting.len() == before {
+                break;
+            }
+        }
+        self.settling = true;
+        for item in waiting {
+            self.statement_of(item);
+        }
+        self.settling = false;
+        if waited {
+            let order = |name: &str| {
+                syntax.items.iter().position(|item| {
+                    matches!(item, Item::Claim { name: n, .. } | Item::Rule { name: n, .. }
+                        if n.text == name)
+                })
+            };
+            self.module.claims.sort_by_key(|claim| order(&claim.name));
+            self.module.rules.sort_by_key(|rule| order(&rule.name));
         }
         for item in &syntax.items {
             if let Item::Query {
@@ -619,6 +654,40 @@ impl Elaborator {
         }
         self.relational_level(syntax);
         self.docs(syntax);
+    }
+
+    /// Reads the body of a claim or of a rule. Returns whether it was read:
+    /// it is not when it names, as a proposition, a claim of this module
+    /// whose body is not read yet, and then nothing it did is kept.
+    fn statement_of(&mut self, item: &Item) -> bool {
+        let kept = (
+            self.diagnostics.len(),
+            self.module.claims.len(),
+            self.module.rules.len(),
+        );
+        self.blocked = false;
+        match item {
+            Item::Claim {
+                name,
+                params,
+                body,
+                private,
+            } => self.claim(name, params, body, *private),
+            Item::Rule {
+                name,
+                params,
+                body,
+                private,
+            } => self.rule(name, params, body, *private),
+            _ => {}
+        }
+        if self.blocked && !self.settling {
+            self.diagnostics.truncate(kept.0);
+            self.module.claims.truncate(kept.1);
+            self.module.rules.truncate(kept.2);
+            return false;
+        }
+        true
     }
 
     /// Attaches each `///` block to the declaration on the line below it.
@@ -859,30 +928,38 @@ impl Elaborator {
     /// Makes the public forms of an imported relation usable. A form has no
     /// qualified spelling, so it is reached whichever way its relation is.
     fn reach(&mut self, entity: &Entity) {
-        let Entity::Relation(relation) = entity else {
-            return;
+        let forms = match entity {
+            Entity::Relation(relation) => {
+                self.relations
+                    .insert(relation.name.clone(), relation.clone());
+                &relation.forms
+            }
+            Entity::Function(function) => {
+                self.functions
+                    .insert(function.name.clone(), function.clone());
+                &function.forms
+            }
+            _ => return,
         };
-        for form in &relation.forms {
+        for form in forms {
             let known = self
                 .imported_forms
                 .iter()
-                .any(|f| f.relation == form.relation && f.name == form.name);
+                .any(|f| f.relation == form.relation && f.name == form.name && f.kind == form.kind);
             if !known {
                 self.imported_forms.push(form.clone());
             }
         }
-        self.relations
-            .insert(relation.name.clone(), relation.clone());
     }
 
     /// Registers a form of the module's own unless another of its forms has
     /// the same pattern.
     fn add_form(&mut self, form: Form, pos: Pos) -> bool {
-        if let Some(existing) = self
-            .forms
-            .iter()
-            .find(|f| f.shape() == form.shape() && f.scope_shape() == form.scope_shape())
-        {
+        if let Some(existing) = self.forms.iter().find(|f| {
+            f.shape() == form.shape()
+                && f.scope_shape() == form.scope_shape()
+                && f.spells_term() == form.spells_term()
+        }) {
             let (name, conflicts) = (form.qualified(), existing.qualified());
             let message = format!("form `{name}` has the same pattern as `{conflicts}`");
             self.error("LEN-FORM-002", pos, message);
@@ -1053,7 +1130,14 @@ impl Elaborator {
             private,
         };
         for decl in forms {
-            if let Some(form) = self.form(&relation, decl) {
+            let read = self.form(
+                &relation.name,
+                &relation.params,
+                decl,
+                FormKind::Relation,
+                &relation.forms,
+            );
+            if let Some(form) = read {
                 if self.add_form(form.clone(), decl.pos) {
                     relation.forms.push(form);
                 }
@@ -1066,7 +1150,14 @@ impl Elaborator {
         }
     }
 
-    fn function(&mut self, name: &Name, params: &[Param], result: &TypeRef, private: bool) {
+    fn function(
+        &mut self,
+        name: &Name,
+        params: &[Param],
+        result: &TypeRef,
+        forms: &[FormDecl],
+        private: bool,
+    ) {
         if !private {
             let mut signature = params.to_vec();
             signature.push(Param {
@@ -1078,46 +1169,83 @@ impl Elaborator {
         let params = self.params(params);
         let result = self.resolve_type(result);
         if let (Some(params), Some(result)) = (params, result) {
-            let function = Function {
+            let mut function = Function {
                 name: name.text.clone(),
                 params,
                 result,
+                forms: Vec::new(),
                 private,
             };
+            for decl in forms {
+                if let Some(first) = decl.scope.first().and_then(|row| row.first()) {
+                    let qualified = format!("{}.{}", function.name, decl.name.text);
+                    let message = format!(
+                        "form `{qualified}` has a row pattern: a form of a function spells a \
+                         term, and a term has no rows"
+                    );
+                    self.error("LEN-FORM-005", first.pos, message);
+                    self.field("name", &qualified);
+                    continue;
+                }
+                let read = self.form(
+                    &function.name,
+                    &function.params,
+                    decl,
+                    FormKind::Function,
+                    &function.forms,
+                );
+                if let Some(form) = read {
+                    if self.add_form(form.clone(), decl.pos) {
+                        function.forms.push(form);
+                    }
+                }
+            }
             if self.bind(name, Entity::Function(function.clone())) {
+                self.functions
+                    .insert(function.name.clone(), function.clone());
                 self.module.functions.push(function);
             }
         }
     }
 
-    /// Reads a form's pattern. It must mention every parameter exactly once.
-    fn form(&mut self, relation: &Relation, decl: &FormDecl) -> Option<Form> {
-        let qualified = format!("{}.{}", relation.name, decl.name.text);
-        if relation.forms.iter().any(|f| f.name == decl.name.text) {
+    /// Reads a form's pattern. It must mention every parameter exactly
+    /// once, across its header and the row patterns of its scope.
+    fn form(
+        &mut self,
+        target: &str,
+        params: &[(String, Type)],
+        decl: &FormDecl,
+        kind: FormKind,
+        declared: &[Form],
+    ) -> Option<Form> {
+        let qualified = format!("{target}.{}", decl.name.text);
+        if declared.iter().any(|f| f.name == decl.name.text) {
             let message = format!("form `{qualified}` is declared twice");
             self.error("LEN-NAME-002", decl.name.pos, message);
             self.field("name", &qualified);
             return None;
         }
-        let mut pattern = Vec::new();
-        let mut seen = vec![0usize; relation.params.len()];
-        for token in decl.pattern.iter().chain(decl.scope.iter().flatten()) {
-            match relation
-                .params
+        let mut seen = vec![0usize; params.len()];
+        let mut pieces = |tokens: &[Token]| -> Vec<Piece> {
+            tokens
                 .iter()
-                .position(|(name, _)| *name == token.text)
-            {
-                Some(index) => {
-                    seen[index] += 1;
-                    pattern.push(Piece::Param(index));
-                }
-                None => pattern.push(Piece::Word(token.text.clone())),
-            }
-        }
+                .map(
+                    |token| match params.iter().position(|(name, _)| *name == token.text) {
+                        Some(index) => {
+                            seen[index] += 1;
+                            Piece::Param(index)
+                        }
+                        None => Piece::Word(token.text.clone()),
+                    },
+                )
+                .collect()
+        };
+        let pattern = pieces(&decl.pattern);
+        let scope: Vec<Vec<Piece>> = decl.scope.iter().map(|row| pieces(row)).collect();
         let mut complete = true;
         for (index, count) in seen.iter().enumerate() {
             if *count != 1 {
-                let parameter = relation.params[index].0.clone();
+                let parameter = params[index].0.clone();
                 let how = if *count == 0 {
                     "does not mention"
                 } else {
@@ -1130,14 +1258,13 @@ impl Elaborator {
                 complete = false;
             }
         }
-        let header_len = decl.pattern.len();
-        let scope = decl.scope.as_ref().map(|_| pattern.split_off(header_len));
         complete.then(|| Form {
-            relation: relation.name.clone(),
+            relation: target.to_string(),
             name: decl.name.text.clone(),
             pattern,
             scope,
             private: decl.private,
+            kind,
         })
     }
 
@@ -1359,19 +1486,16 @@ impl Elaborator {
         tokens: &[Token],
         params: &[(String, Type)],
     ) -> Option<crate::core::Application> {
+        use relational::Slot;
         let first = tokens.first()?;
-        let (relation, args) = match split_canonical(tokens) {
+        let (relation, args, slot) = match split_canonical(tokens) {
             Some((name, args)) if matches!(self.scope.get(&name), Some(Entity::Relation(_))) => {
                 let Some(Entity::Relation(relation)) = self.scope.get(&name).cloned() else {
                     unreachable!()
                 };
-                (relation, args)
+                (relation, args, Slot::Call)
             }
-            Some((name, _))
-                if !self.forms.iter().chain(&self.imported_forms).any(|f| {
-                    f.scope.is_none() && relational::capture(&f.pattern, tokens).is_some()
-                }) =>
-            {
+            Some((name, _)) if !self.any_form_matches(tokens) => {
                 let written = Name {
                     text: name.clone(),
                     pos: first.pos,
@@ -1386,7 +1510,11 @@ impl Elaborator {
                 }
                 return None;
             }
-            _ => self.formed(tokens)?,
+            _ => {
+                let (form, args) = self.formed(tokens, false)?;
+                let relation = self.relations.get(&form.relation).cloned()?;
+                (relation, args, Slot::Capture)
+            }
         };
         if args.len() != relation.params.len() {
             let message = format!(
@@ -1411,7 +1539,7 @@ impl Elaborator {
         let mut complete = true;
         let mut terms = Vec::new();
         for (arg, (_, expected)) in args.iter().zip(&relation.params) {
-            match self.term(arg, expected, params) {
+            match self.term(arg, expected, params, slot) {
                 Some(term) => terms.push(term),
                 None => complete = false,
             }
@@ -1420,91 +1548,6 @@ impl Elaborator {
             relation: relation.name.clone(),
             args: terms,
         })
-    }
-
-    /// Matches a formed atom against the forms in scope. Exactly one must
-    /// match; the arguments come back in signature order.
-    fn formed(&mut self, tokens: &[Token]) -> Option<(Relation, Vec<Vec<Token>>)> {
-        let first = tokens.first()?;
-        // An argument written through its module, `m.Alice`, fills one slot.
-        let mut units: Vec<Vec<Token>> = Vec::new();
-        for token in tokens {
-            let dotted = |t: &Token| t.kind == TokenKind::Symbol && t.text == ".";
-            match units.last_mut() {
-                Some(unit)
-                    if dotted(token) && unit.last().is_some_and(|t| t.kind == TokenKind::Ident) =>
-                {
-                    unit.push(token.clone());
-                }
-                Some(unit) if token.kind == TokenKind::Ident && unit.last().is_some_and(dotted) => {
-                    unit.push(token.clone());
-                }
-                _ => units.push(vec![token.clone()]),
-            }
-        }
-        let matching = |forms: &[Form]| -> Vec<Form> {
-            forms
-                .iter()
-                .filter(|form| {
-                    form.scope.is_none()
-                        && form.pattern.len() == units.len()
-                        && form.pattern.iter().zip(&units).all(|(piece, unit)| {
-                            match (piece, &unit[..]) {
-                                (Piece::Param(_), [token]) => token.kind != TokenKind::Symbol,
-                                (Piece::Param(_), dotted) => {
-                                    dotted.last().is_some_and(|t| t.kind == TokenKind::Ident)
-                                }
-                                (Piece::Word(word), [token]) => {
-                                    *word == token.text && token.kind != TokenKind::Str
-                                }
-                                (Piece::Word(_), _) => false,
-                            }
-                        })
-                })
-                .cloned()
-                .collect()
-        };
-        // A form of the module's own wins over an imported one, as a name
-        // does.
-        let mut matches = matching(&self.forms);
-        if matches.is_empty() {
-            matches = matching(&self.imported_forms);
-        }
-        let text = tokens
-            .iter()
-            .map(|t| t.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ");
-        let form = match matches.as_slice() {
-            [form] => form,
-            [] => {
-                self.error(
-                    "LEN-ATOM-001",
-                    first.pos,
-                    format!("`{text}` matches no form in scope"),
-                );
-                return None;
-            }
-            several => {
-                let candidates = several
-                    .iter()
-                    .map(Form::qualified)
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let message = format!("`{text}` matches more than one form: {candidates}");
-                self.error("LEN-ATOM-002", first.pos, message);
-                self.field("candidates", &candidates);
-                return None;
-            }
-        };
-        let relation = self.relations.get(&form.relation).cloned()?;
-        let mut args = vec![Vec::new(); relation.params.len()];
-        for (piece, unit) in form.pattern.iter().zip(units) {
-            if let Piece::Param(index) = piece {
-                args[*index] = unit;
-            }
-        }
-        Some((relation, args))
     }
 
     /// Checks one argument against its parameter's type and returns what it
@@ -1667,6 +1710,15 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
                     .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
                     .collect(),
                 result: identity_of_type(path, &function.result),
+                forms: function
+                    .forms
+                    .iter()
+                    .filter(|form| !form.private)
+                    .map(|form| Form {
+                        relation: identity(path, &function.name),
+                        ..form.clone()
+                    })
+                    .collect(),
                 private: false,
             }),
         );
@@ -1684,13 +1736,14 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
 }
 
 /// Splits `name(a, b)` into the name and its arguments, if the tokens have
-/// that shape. A dotted name (`m.member`) is one name.
+/// that shape: one name, possibly dotted (`m.member`), and one pair of
+/// parentheses that encloses everything after it. A comma separates two
+/// arguments when it is inside no further parenthesis or brace.
 pub(super) fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token>>)> {
     let open = tokens
         .iter()
         .position(|t| t.text == "(" && t.kind == TokenKind::Symbol)?;
-    let last = tokens.last()?;
-    if open == 0 || last.text != ")" || last.kind != TokenKind::Symbol {
+    if open == 0 || relational::closing(tokens, open) != Some(tokens.len()) {
         return None;
     }
     let head = &tokens[..open];
@@ -1710,14 +1763,16 @@ pub(super) fn split_canonical(tokens: &[Token]) -> Option<(String, Vec<Vec<Token
     let mut current = Vec::new();
     let mut depth = 0;
     for token in inner {
-        match token.text.as_str() {
-            "(" if token.kind == TokenKind::Symbol => depth += 1,
-            ")" if token.kind == TokenKind::Symbol => depth -= 1,
-            "," if depth == 0 && token.kind == TokenKind::Symbol => {
-                args.push(std::mem::take(&mut current));
-                continue;
+        if token.kind == TokenKind::Symbol {
+            match token.text.as_str() {
+                "(" | "{" => depth += 1,
+                ")" | "}" => depth -= 1,
+                "," if depth == 0 => {
+                    args.push(std::mem::take(&mut current));
+                    continue;
+                }
+                _ => {}
             }
-            _ => {}
         }
         current.push(token.clone());
     }

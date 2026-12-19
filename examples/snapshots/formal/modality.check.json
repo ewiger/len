@@ -1,0 +1,123 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "NecessityExcludesFailure": "forall s: Service { necessity(up(s)) implies not possibility(not up(s)) }",
+      "Recovers": "forall s: Service { eventually(up(s)) }",
+      "WhatHoldsIsPossible": "forall s: Service { up(s) implies possibility(up(s)) }"
+    },
+    "constants": {
+      "Checker": "std.resolution.Resolver",
+      "Lean": "std.resolution.Backend",
+      "Modal": "std.resolution.Extension",
+      "Operations": "std.knowledge.Context"
+    },
+    "docs": {
+      "NecessityExcludesFailure": "What is necessary cannot possibly fail.",
+      "WhatHoldsIsPossible": "What holds is possible.",
+      "eventually": "Nothing binds this operator, so no backend can read the claim.",
+      "module": "Two operators a library declares, with no word added to the language.\n`possibly` and `necessarily` are forms of relations whose parameter is a\nproposition; the compiler knows neither. The `modal` extension binds them\nto Lean definitions, and Lean checks the two claims under those\ndefinitions. What the operators mean is the extension's choice: here\n\"possibly\" is \"not refuted\", which is one reading among many.",
+      "necessity": "`p`, whatever else is the case.",
+      "possibility": "It is not ruled out that `p`."
+    },
+    "facts": [
+      "std.resolution.uses(Checker, Modal)",
+      "std.resolution.resolves_with(Possible, Checker)",
+      "std.resolution.resolves_with(Excluded, Checker)",
+      "std.resolution.resolves_with(Recovery, Checker)"
+    ],
+    "goals": [
+      {
+        "claim": "WhatHoldsIsPossible",
+        "name": "Possible",
+        "proposition": "forall s: Service { up(s) implies possibility(up(s)) }"
+      },
+      {
+        "claim": "NecessityExcludesFailure",
+        "name": "Excluded",
+        "proposition": "forall s: Service { necessity(up(s)) implies not possibility(not up(s)) }"
+      },
+      {
+        "claim": "Recovers",
+        "name": "Recovery",
+        "proposition": "forall s: Service { eventually(up(s)) }"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Lean",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "lean"
+          }
+        }
+      },
+      {
+        "name": "Operations",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Services, with possibility read as not being refuted"
+          }
+        }
+      },
+      {
+        "name": "Modal",
+        "type": "std.resolution.Extension",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "modal"
+          }
+        }
+      },
+      {
+        "name": "Checker",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Lean"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "Operations"
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "forms": {},
+        "relation": "up(s: Service)"
+      },
+      {
+        "forms": {
+          "prefix": "possibly p"
+        },
+        "relation": "possibility(p: Prop)"
+      },
+      {
+        "forms": {
+          "prefix": "necessarily p"
+        },
+        "relation": "necessity(p: Prop)"
+      },
+      {
+        "forms": {
+          "prefix": "eventually p"
+        },
+        "relation": "eventually(p: Prop)"
+      }
+    ],
+    "types": [
+      "Service"
+    ]
+  },
+  "module": "formal.modality",
+  "path": "formal/modality.len",
+  "status": "ok"
+}
