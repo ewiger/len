@@ -1,0 +1,55 @@
+# 0025 — A solver backend sends a goal to the solver an extension names, and records a proof or a countermodel
+
+Status: backlog
+Proposals: [[LEN-0021]]
+Related: `src/horn/`, `src/lean/`, `src/extensions.rs`,
+`examples/formal/satisfaction.len`
+
+No backend evaluates a first-order proposition. `horn` answers ground atoms
+and has no negation, and `lean` checks a proof somebody supplies and never
+says that a goal does not follow. The proposal on solvers as extensions
+decides a third backend, `solver`, that translates a goal to SMT-LIB, runs
+the program an extension's manifest names, and maps its answer to satisfied,
+unsatisfied with a countermodel, or inconclusive.
+
+The translation has been tried by hand only. The queries on the card "a
+worked translation" of the proposal were run through Z3 5.4.1 on 2026-12-19,
+and their answers are recorded there. Nothing in `len` exists yet.
+
+The issue covers the first five stages of the proposal's reference
+implementation. TPTP and a first-order prover are a later issue.
+
+## Expected
+
+- `std.resolution` declares `distinct_names`, `closed_domain` and
+  `closed_relation`, and a run's inputs carry what its resolver closes.
+- An extension with `backend = "solver"` and a `[solver]` table loads, and
+  `len extensions` shows its command and the version the program reports.
+- `len plan` lists a goal of a `solver` resolver with `backend solver`, and
+  reports as not runnable: no `[solver]` extension or two, a program not
+  found, a goal with parameters, a `Prop` operator, a closed relation that a
+  selected rule concludes.
+- `len apply` runs the program under the limit and records the outcome, the
+  query sent, and for an unsatisfied run the counterexample in the module's
+  names.
+- Premises that cannot hold together are a failed execution, never a
+  satisfied goal.
+
+## Done when
+
+- [ ] The proposal's open questions that the first five stages depend on are
+  answered, and the proposal is accepted.
+- [ ] The translation is tested without a solver, for every row of the
+  proposal's translation table and for each closure.
+- [ ] The driver is tested against a script that prints a fixed answer, for
+  each outcome and for a run that exceeds its limit.
+- [ ] An example under `examples/formal/` states foundation and
+  extensionality as claims over the two structures of the satisfaction
+  example, with goals that are satisfied, unsatisfied with `Omega`, and
+  unsatisfied with an unnamed element when a closure is left out.
+- [ ] One suite, skipped when no solver is on `PATH`, runs that example
+  through Z3 and gets the answers the worked translation records.
+- [ ] A second `len plan` after the runs lists nothing, and editing a fact,
+  a closure, the limit or the manifest lists the run again.
+- [ ] The book says, beside what `horn` cannot say, what a solver adds and
+  what its answer rests on.

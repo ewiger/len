@@ -66,4 +66,5 @@ cards
 | [[LEN-0018]] | Extensions, compound propositions, rules and queries                                                  | implemented in part | partially   |
 | [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | implemented in part | partially   |
 | [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | no          |
+| [[LEN-0021]] | Solvers as extensions: first-order provers and SMT                                                    | drafted             | no          |
 <!-- /hql:output -->

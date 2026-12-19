@@ -1,0 +1,344 @@
+# LEN-0021: Solvers as extensions: first-order provers and SMT
+
+**Status**: drafted
+**Created**: 2026-12-19
+**Source**: [the satisfaction example](../../../examples/formal/satisfaction.len),
+whose header says what `horn` cannot state
+**Depends on**: [[LEN-0018]], [[LEN-0019]]
+**Issues**: [[0025-a-solver-backend]]
+
+Companion cards:
+[[a-worked-translation|a worked translation]].
+
+## Abstract
+
+A third backend, `solver`, sends a goal to an external first-order prover or
+SMT solver and records what it answers. `len` contains the translation and
+the process driver, and no solver. The program that is run is named by an
+extension, in a `[solver]` table of its manifest, so a project chooses its
+solver the way it chooses any extension and nothing runs that
+`.len/config.toml` does not allow. The backend asks whether the selected
+premises together with the negated goal can hold. If they cannot, the goal
+follows and the run is satisfied. If they can, the run is unsatisfied and
+its artifact is the countermodel. If the solver does not decide, the run is
+inconclusive. Three relations of `std.resolution` let a resolver state the
+closures a finite structure needs: that the names of a type are distinct,
+that they are all its elements, and that the listed facts of a relation are
+all that hold. Nothing is closed unless a resolver says so.
+
+## Motivation
+
+LEN's propositions are first-order: `not`, `implies`, `forall` and `exists`
+check today. No backend evaluates them.
+
+- `horn` answers a conjunction of ground atoms and reads rules of one shape.
+  It has no negation, and its "unsatisfied" means "not derived".
+- `lean` checks a proof that an author or a tactic supplies. A proof Lean
+  rejects says nothing about the claim, and Lean never returns a structure
+  in which the claim fails.
+
+The satisfaction example shows the cost. To ask whether a structure
+satisfies a sentence, it names every subformula as a constant and writes the
+truth definition as rules, for positive sentences only. It cannot state
+extensionality or foundation at all. With a solver those are ordinary
+claims, and "does this structure satisfy foundation" is a goal whose answer
+is yes, or no with the element that breaks it.
+
+## Goals
+
+- A goal over any first-order proposition can be attempted automatically.
+- A goal that does not follow is answered with a countermodel, in the names
+  the module declares.
+- The solver is a program the project allows, never one a fact selects.
+- The closed world is available and is always a statement of the resolver.
+- A run is reproducible from its record: the query sent, the program, its
+  version and its limits are inputs of the digest.
+
+## Non-goals
+
+- Linking a solver into `len`. The crate gains no native dependency.
+- Checking a solver's proof. A solver's answer is the solver's word; `lean`
+  remains the backend whose answer is a checked proof.
+- Values for goals with parameters. Such a goal is not runnable here.
+- Propositions as arguments. A relation with a `Prop` parameter is not
+  first-order, and a goal that applies one is not runnable.
+- Loading a backend from a native library. That waits for the extension
+  mechanism modelled on HQL's.
+
+## Specification
+
+### The backend and its extension
+
+`solver` is a backend of `len` that needs an extension to name its program.
+
+```len
+decl Solver: r.Backend { name: "solver" }
+decl Z3: r.Extension { name: "z3" }
+decl Sets: k.Context { description: "Membership in finite structures" }
+decl Checker: r.Resolver { backend: Solver context: Sets }
+fact r.uses(Checker, Z3)
+```
+
+```toml
+[extension]
+name = "z3"
+version = "0.1.0"
+backend = "solver"
+description = "Z3 over SMT-LIB"
+
+[solver]
+language = "smt-lib"
+command = ["z3", "-in", "-smt2"]
+version = ["z3", "--version"]
+logic = "ALL"
+limit = { seconds = 10 }
+```
+
+- An extension whose `backend` is `solver` MAY carry a `[solver]` table. A
+  resolver of the backend MUST use exactly one extension that carries it;
+  with none or with two, its goals are not runnable and the plan says which.
+  One program answers one run, so the record can name it.
+- `command` and `version` MUST be lists of arguments. `len` runs them
+  directly and never through a shell, so a manifest cannot smuggle a second
+  command.
+- The first argument of `command` is found on `PATH`, or at the path a
+  project gives for the extension in `.len/local.toml`. A program that is
+  not found makes the goal not runnable, as an absent Lean does.
+- The rule of [[LEN-0018]] is unchanged: an extension loads only when
+  `.len/config.toml` lists it. Selecting it in the ontology runs nothing.
+- `language` MUST be `smt-lib` or `tptp`. `logic` is passed to `set-logic`
+  and is ignored for `tptp`.
+- `limit` bounds a run. `seconds` MUST be given. A resource limit the
+  solver counts itself MAY be given beside it and is preferred where the
+  solver has one, because a count of steps does not depend on the machine.
+- A further extension of the backend, without a `[solver]` table, binds
+  declarations to symbols of a theory, as below. A resolver MAY use several.
+
+### Translation
+
+Types become sorts, and every other declaration becomes a symbol over them.
+
+| LEN | SMT-LIB | TPTP (typed first-order form) |
+| --- | --- | --- |
+| a type | `declare-sort` | a `$tType` |
+| a constant | `declare-const` | a typed constant |
+| a function | `declare-fun` | a typed function |
+| a relation | `declare-fun` into `Bool` | a typed predicate |
+| `not`, `and`, `or`, `implies` | `not`, `and`, `or`, `=>` | `~`, `&`, `\|`, `=>` |
+| `forall x: T { p }`, `exists x: T { p }` | `forall`, `exists` | `!`, `?` |
+| `Integer`, `Boolean`, `Decimal`, `String` | `Int`, `Bool`, `Real`, `String` | `$int`, `$o`, `$real`, none |
+
+- The translation reads the proposition after forms are expanded, so
+  notation costs nothing here ([[LEN-0019]]).
+- A declared name is written as its qualified name in the quoting of the
+  language. Two declarations never share a symbol.
+- A binding of an extension maps a declaration to a symbol of the solver's
+  theory, under the same manifest sections as for `lean`:
+  `[modules."m".relations] less = "<"`. A bound declaration is not declared
+  to the solver. Equality is reached this way, by binding a relation to `=`.
+- A function is total in both languages. A LEN function that is meant to be
+  partial MUST NOT be sent as it stands; the goal is not runnable until a
+  later proposal says how partiality is translated.
+- A goal is not runnable if it applies a relation with a `Prop` parameter,
+  has parameters, or uses a type the language lacks. The plan names the
+  construct.
+
+### Premises
+
+The premises are what the resolver selects, as for the other backends.
+
+- Each asserted fact of a relation selected with `premises` is one
+  assertion. Each rule selected with `uses_rule` and each claim selected
+  with `assumes` is one assertion of its proposition, of any shape.
+- Nothing else is asserted. A fact of a relation the resolver does not
+  select is unknown to the solver, not false.
+
+### Closures
+
+A resolver states which parts of its world are closed.
+
+```len
+/// Different names of the type name different things.
+rel distinct_names(resolver: Resolver, of: TypeRef)
+/// The declared constants of the type are all its elements.
+rel closed_domain(resolver: Resolver, of: TypeRef)
+/// The selected facts of the relation are all that hold of it.
+rel closed_relation(resolver: Resolver, relation: RelationRef)
+```
+
+- With none of the three, the solver may make two names equal, add
+  elements, and make any unlisted atom true. This is the default because it
+  assumes nothing, and it is why `Zero` and `One` are not provably different
+  until a resolver says names are distinct.
+- `distinct_names` asserts that the constants of the type in scope of the
+  resolver's module are pairwise different.
+- `closed_domain` asserts that every element of the type equals one of
+  those constants.
+- `closed_relation` asserts, for all arguments, that the relation holds
+  exactly when the arguments equal those of one of its selected facts. The
+  relation MUST be selected with `premises`, and no selected rule or assumed
+  claim may conclude it; otherwise the goals are not runnable.
+- The three are inputs of the run and appear in its record. A reader sees
+  that "no element is its own member" was established under them.
+- A context whose resolver closes anything assumes more than one that does
+  not. An author MAY record that with `k.narrows` ([[LEN-0020]]); this
+  proposal does not derive it.
+
+### Outcomes
+
+One run asks up to two questions and maps the answers to the existing
+outcomes.
+
+| The premises alone | The premises and the negated goal | Outcome |
+| --- | --- | --- |
+| cannot hold | not asked | failed execution: the premises are inconsistent |
+| can hold, or undecided | cannot hold | satisfied: the goal follows from the premises |
+| can hold, or undecided | can hold | unsatisfied: a countermodel is the artifact |
+| any | undecided, or the limit was reached | inconclusive |
+
+- The premises MUST be asked about first. From inconsistent premises every
+  goal follows, and reporting such a goal as satisfied would be the worst
+  answer the backend could give.
+- **Satisfied** means the solver reported that no structure satisfies the
+  premises and the negated goal. The summary names the solver and its
+  version, and says it is the solver's report. The artifact is the query and
+  the solver's output, with a proof or an unsatisfiable core where the
+  solver gives one.
+- **Unsatisfied** means the goal does not follow from the premises. It is
+  not a refutation: the goal may hold in other structures. A refutation is
+  a satisfied run of `goal { not C }`, as for `lean`.
+- **Inconclusive** is not a result, and the next plan lists the run again,
+  as for a `lean` goal without a proof. First-order consequence is not
+  decidable, so this outcome is expected and not an error.
+- For `smt-lib` the answers are `unsat`, `sat` and `unknown`. For `tptp`
+  they are the SZS statuses: `Theorem` and `Unsatisfiable` for cannot hold,
+  `CounterSatisfiable` and `Satisfiable` for can hold, and every other
+  status for undecided.
+
+### Countermodels
+
+A countermodel is reported in the module's names.
+
+- A universal quantifier at the top of a goal becomes a fresh constant in
+  the negated query, one for each variable, so the solver's model holds a
+  value for it: the counterexample.
+- A solver names elements itself. For each such constant the backend MUST
+  ask which declared constants of its type it equals, and report that name,
+  or report that the element is none of the declared ones. The second case
+  is what an open domain produces, and it tells the author which closure is
+  missing.
+- The artifact has the kind `countermodel`: the counterexample values, the
+  truth of each atom of the goal under them, and the solver's model as
+  given.
+- A solver that cannot produce a model for a query it found satisfiable
+  leaves the run unsatisfied with no counterexample, and the summary says
+  so.
+
+### The record and the digest
+
+A run of the backend is recorded as any other.
+
+- The digest covers the proposition, the premises, the closures, the
+  extension's version and `[solver]` table, the output of the `version`
+  command, and the generated query. A new solver version lists the run
+  again.
+- The query sent is kept as an artifact for every outcome, so a run can be
+  repeated by hand.
+
+### Where this stands beside the other backends
+
+| Backend | Reads | "Satisfied" rests on | Says a goal does not follow |
+| --- | --- | --- | --- |
+| `horn` | ground atoms and Horn rules | a derivation `len` built | no: "not derived" |
+| `lean` | any proposition, with a proof | a proof Lean checked | no: a rejected proof says nothing |
+| `solver` | any first-order proposition | the solver's report | yes, with a countermodel |
+
+## Alternatives considered
+
+- **Proving through `lean` with tactics.** Already possible: an extension
+  names a tactic that is tried when no proof is given. It keeps a checked
+  proof and gains no countermodel, which is the half this proposal is for.
+  The two are complements, and a goal may be routed to both.
+- **A finite model checker inside `len`.** Evaluates a proposition over the
+  declared constants with no external program. It covers only fully closed
+  finite problems, which the solver decides too once the closures are
+  stated. Not rejected: it can be a later backend that reads the same three
+  closure relations.
+- **Negation as failure in `horn`.** Small to build, and it closes the
+  world without saying so, which the book says LEN does not do.
+- **Linking a solver as a library.** Rejected: a native dependency in the
+  one crate, a build that needs a C++ toolchain, and one solver chosen for
+  every project.
+- **A backend loaded from an extension's native library.** Deferred to the
+  extension mechanism modelled on HQL's. A process and a standard language
+  need none of it, and every solver of interest reads one of the two.
+- **The program named in a fact**, as `r.Backend { name: "z3" }`. Rejected:
+  a source file would then decide what runs on the reader's machine.
+- **Closures as fields of the context.** Rejected for relations of the
+  resolver: two resolvers over one context may close different things, and
+  a selection is how a resolver already says what it reads.
+- **Unique names by default.** Rejected: `horn` treats names as distinct
+  because it only compares them, but a solver reasons about equality, and
+  an assumption it uses has to be one somebody stated.
+
+## Reference Implementation
+
+1. **Vocabulary.** `lib/std/resolution.len` gains the three closure
+   relations; `src/core/resolution.rs` reads them into the inputs of a run.
+2. **The manifest.** `src/extensions.rs` reads `[solver]` and accepts the
+   backend name; `len extensions` shows the table and the probed version.
+3. **Translation.** A module `src/solver/` beside `src/horn/` and
+   `src/lean/`, with `smtlib.rs` first: sorts, symbols, bindings, premises,
+   closures, the negated goal with its counterexample constants.
+4. **The driver.** `src/solver/backend.rs` implements `Backend`: `admits`
+   checks the constructs and the program, `run` writes the query to the
+   program's input under the limit and maps the answer.
+5. **Countermodels.** The naming queries and the `countermodel` artifact;
+   `src/cli/apply.rs` prints the counterexample under the run.
+6. **TPTP.** `tptp.rs` and the SZS statuses, against one prover.
+
+Stages 1 to 5 are one usable backend. Stage 6 is independent of them.
+
+## Test Plan
+
+- Translation is tested without a solver: each row of the translation
+  table, each closure, and the negated goal, compared with expected text.
+- The driver is tested against a recorded program: a script that prints a
+  fixed answer, for each outcome of the outcome table and for a program
+  that exceeds the limit.
+- One suite, skipped when no solver is on `PATH`, runs the queries of
+  [[a-worked-translation|the worked translation]] and expects the answers
+  recorded there.
+- `examples/formal/` gains the satisfaction example rewritten with claims:
+  foundation and extensionality as propositions, the two structures, and
+  goals that are satisfied, unsatisfied with `Omega`, and unsatisfied with
+  an unnamed element when a closure is left out.
+- Rejections: a resolver of the backend with no `[solver]` extension, with
+  two, a goal with parameters, a goal that applies a `Prop` operator, a
+  closed relation a selected rule concludes, and inconsistent premises.
+- Editing a fact, a closure, the limit or the manifest lists the run again;
+  a second plan after a satisfied or unsatisfied run lists nothing.
+
+## Open Questions
+
+- Should a satisfied `solver` run count as `True` in a two-valued context
+  of [[LEN-0020]] as a `lean` run does, or as evidence with a declared
+  weight, given that nothing checked the solver's proof?
+- Should a goal with parameters be answered: one witness, every witness of
+  a closed domain, or not at all?
+- Should a proof a solver emits be checked, by a proof checker for its
+  format or by reconstruction in Lean, and is that a second run or part of
+  the first?
+- Is inconsistency of the premises reported once for a resolver, by the
+  plan, in place of once for each of its goals?
+- How is a function that is partial in LEN sent to a language where every
+  function is total?
+- Is a limit in seconds acceptable as an input when the same run may then
+  be conclusive on one machine and not on another?
+- Which TPTP prover is the reference for the sixth stage?
+- Does `closed_domain` range over the constants in scope of the resolver's
+  module, or over those the selected facts mention?
+
+## Changelog
+
+- 2026-12-19: drafted
