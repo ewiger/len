@@ -303,8 +303,9 @@ fact r.assumes(Weighing, DefinitionsFaithful)
   wide context has that value in the narrow one only through a mapping a
   resolver carries. An author who wants that mapping states the narrowing
   as a claim and names it as the mapping's condition with
-  `preserves_truth`. A refutation reached in the narrow context, which
-  rests on the added assumptions, has no such justification going up.
+  `preserves_truth`. A conclusion reached in the narrow context has that
+  justification going up only if it used none of the added assumptions,
+  which the fact does not record.
 - `horn` and `lean` carry nothing. A graded value becomes a premise of a
   proof only if an author assumes a claim with `r.assumes`, which is a
   decision the author states.

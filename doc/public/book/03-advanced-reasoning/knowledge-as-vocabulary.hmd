@@ -170,10 +170,10 @@ fact k.narrows(ClosedDataset, OpenWorld)
 
 A narrower context assumes more, so fewer situations fit it and more
 follows in it. What holds in the open world holds on the dataset. A
-refutation found on the dataset rests on the added assumption and says
-nothing about the open world, which is how the example can hold support in
-one and a refutation in the other. The fact describes; no value moves
-because of it.
+conclusion reached on the dataset goes the other way only if it did not use
+the added assumption: "this row breaks the specification" does, and "no
+case breaks it, because no row does" does not. The fact describes; no value
+moves because of it.
 
 Prolog's negation as failure is, in these terms, a mapping from one domain
 to the other that sends *neither* to *false*. The example declares a mapping

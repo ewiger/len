@@ -1,0 +1,237 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Either": "Sentence",
+      "Founded": "Structure",
+      "Horn": "std.resolution.Backend",
+      "Looped": "Structure",
+      "Omega": "Element",
+      "OmegaInOmega": "Sentence",
+      "One": "Element",
+      "OneInOmega": "Sentence",
+      "OneInOne": "Sentence",
+      "OneInTwo": "Sentence",
+      "PairAtOmega": "Sentence",
+      "PairAtTwo": "Sentence",
+      "Paired": "Sentence",
+      "SelfMember": "Sentence",
+      "SetTheory": "std.knowledge.Context",
+      "Tarski": "std.resolution.Resolver",
+      "Two": "Element",
+      "TwoInTwo": "Sentence",
+      "Zero": "Element",
+      "ZeroInOmega": "Sentence",
+      "ZeroInTwo": "Sentence",
+      "ZeroInZero": "Sentence"
+    },
+    "docs": {
+      "Atom": "Tarski's definition, one rule for each shape.",
+      "Witness": "The witness has to be an element of the structure.",
+      "instance": "`s` says that some element satisfies it, and at `x` it says `body`."
+    },
+    "facts": [
+      "element(Founded, Zero)",
+      "element(Founded, One)",
+      "element(Founded, Two)",
+      "member(Founded, Zero, One)",
+      "member(Founded, Zero, Two)",
+      "member(Founded, One, Two)",
+      "element(Looped, Zero)",
+      "element(Looped, One)",
+      "element(Looped, Omega)",
+      "member(Looped, Zero, One)",
+      "member(Looped, Omega, Omega)",
+      "atomic(ZeroInZero, Zero, Zero)",
+      "atomic(OneInOne, One, One)",
+      "atomic(TwoInTwo, Two, Two)",
+      "atomic(OmegaInOmega, Omega, Omega)",
+      "instance(SelfMember, Zero, ZeroInZero)",
+      "instance(SelfMember, One, OneInOne)",
+      "instance(SelfMember, Two, TwoInTwo)",
+      "instance(SelfMember, Omega, OmegaInOmega)",
+      "atomic(ZeroInTwo, Zero, Two)",
+      "atomic(OneInTwo, One, Two)",
+      "atomic(ZeroInOmega, Zero, Omega)",
+      "atomic(OneInOmega, One, Omega)",
+      "conjunction(PairAtTwo, ZeroInTwo, OneInTwo)",
+      "conjunction(PairAtOmega, ZeroInOmega, OneInOmega)",
+      "instance(Paired, Two, PairAtTwo)",
+      "instance(Paired, Omega, PairAtOmega)",
+      "disjunction(Either, SelfMember, Paired)",
+      "std.resolution.premises(Tarski, element)",
+      "std.resolution.premises(Tarski, member)",
+      "std.resolution.premises(Tarski, atomic)",
+      "std.resolution.premises(Tarski, conjunction)",
+      "std.resolution.premises(Tarski, disjunction)",
+      "std.resolution.premises(Tarski, instance)",
+      "std.resolution.uses_rule(Tarski, Atom)",
+      "std.resolution.uses_rule(Tarski, Both)",
+      "std.resolution.uses_rule(Tarski, Left)",
+      "std.resolution.uses_rule(Tarski, Right)",
+      "std.resolution.uses_rule(Tarski, Witness)",
+      "std.resolution.resolves_with(LoopedHasSelfMember, Tarski)",
+      "std.resolution.resolves_with(FoundedHasSelfMember, Tarski)",
+      "std.resolution.resolves_with(ModelsOfPairing, Tarski)",
+      "std.resolution.resolves_with(ModelsOfEither, Tarski)",
+      "std.resolution.resolves_with(TheoryOfFounded, Tarski)",
+      "std.resolution.resolves_with(Witnesses, Tarski)"
+    ],
+    "goals": [
+      {
+        "claim": null,
+        "name": "LoopedHasSelfMember",
+        "proposition": "satisfies(Looped, SelfMember)"
+      },
+      {
+        "claim": null,
+        "name": "FoundedHasSelfMember",
+        "proposition": "satisfies(Founded, SelfMember)"
+      },
+      {
+        "claim": null,
+        "name": "ModelsOfPairing",
+        "parameters": [
+          {
+            "name": "m",
+            "type": "Structure"
+          }
+        ],
+        "proposition": "satisfies(m, Paired)"
+      },
+      {
+        "claim": null,
+        "name": "ModelsOfEither",
+        "parameters": [
+          {
+            "name": "m",
+            "type": "Structure"
+          }
+        ],
+        "proposition": "satisfies(m, Either)"
+      },
+      {
+        "claim": null,
+        "name": "TheoryOfFounded",
+        "parameters": [
+          {
+            "name": "s",
+            "type": "Sentence"
+          }
+        ],
+        "proposition": "satisfies(Founded, s)"
+      },
+      {
+        "claim": null,
+        "name": "Witnesses",
+        "parameters": [
+          {
+            "name": "x",
+            "type": "Element"
+          },
+          {
+            "name": "body",
+            "type": "Sentence"
+          }
+        ],
+        "proposition": "instance(SelfMember, x, body) and satisfies(Looped, body)"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Horn",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
+          }
+        }
+      },
+      {
+        "name": "SetTheory",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "Positive sentences of membership, in finite structures"
+          }
+        }
+      },
+      {
+        "name": "Tarski",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "SetTheory"
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "forms": {
+          "of": "x is in m"
+        },
+        "relation": "element(m: Structure, x: Element)"
+      },
+      {
+        "forms": {
+          "within": "m has x ∈ y"
+        },
+        "relation": "member(m: Structure, x: Element, y: Element)"
+      },
+      {
+        "forms": {
+          "says": "s = x ε y"
+        },
+        "relation": "atomic(s: Sentence, x: Element, y: Element)"
+      },
+      {
+        "forms": {
+          "says": "s = a ∧ b"
+        },
+        "relation": "conjunction(s: Sentence, a: Sentence, b: Sentence)"
+      },
+      {
+        "forms": {
+          "says": "s = a ∨ b"
+        },
+        "relation": "disjunction(s: Sentence, a: Sentence, b: Sentence)"
+      },
+      {
+        "forms": {
+          "says": "s at x says body"
+        },
+        "relation": "instance(s: Sentence, x: Element, body: Sentence)"
+      },
+      {
+        "forms": {
+          "turnstile": "m ⊨ s"
+        },
+        "relation": "satisfies(m: Structure, s: Sentence)"
+      }
+    ],
+    "rules": {
+      "Atom": "forall m: Structure, s: Sentence, x: Element, y: Element { (atomic(s, x, y) and member(m, x, y)) implies satisfies(m, s) }",
+      "Both": "forall m: Structure, s: Sentence, a: Sentence, b: Sentence { (conjunction(s, a, b) and satisfies(m, a) and satisfies(m, b)) implies satisfies(m, s) }",
+      "Left": "forall m: Structure, s: Sentence, a: Sentence, b: Sentence { (disjunction(s, a, b) and satisfies(m, a)) implies satisfies(m, s) }",
+      "Right": "forall m: Structure, s: Sentence, a: Sentence, b: Sentence { (disjunction(s, a, b) and satisfies(m, b)) implies satisfies(m, s) }",
+      "Witness": "forall m: Structure, s: Sentence, body: Sentence, x: Element { (instance(s, x, body) and element(m, x) and satisfies(m, body)) implies satisfies(m, s) }"
+    },
+    "types": [
+      "Structure",
+      "Element",
+      "Sentence"
+    ]
+  },
+  "module": "formal.satisfaction",
+  "path": "formal/satisfaction.len",
+  "status": "ok"
+}

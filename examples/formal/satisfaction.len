@@ -1,0 +1,162 @@
+// Model theory, small enough to run. A structure is a set of facts, a
+// sentence is a named object, and satisfaction is the relation between them
+// that Tarski defined by induction on the sentence. The induction is five
+// rules, and `horn` computes it.
+//
+// The language is that of set theory: one symbol, membership. The two
+// structures share three elements and differ in one. `Founded` is the first
+// three von Neumann numbers, 0 = {}, 1 = {0}, 2 = {0, 1}. `Looped` has an
+// element that is its own only member, which the axiom of foundation
+// forbids and the other axioms do not.
+//
+// The connectives of the sentences (`∧`, `∨`, `some`) are data of this
+// module. They are not LEN's `and`, `or` and `exists`: those state the
+// rules, these are what the rules are about.
+//
+// A sentence is named and not built as a term, because `horn` reads atoms
+// over names. An existential sentence lists its instances, one for each
+// element that has a name. Only positive sentences are covered: `horn` has
+// no negation, so an unsatisfied goal says "not derived" and never "false".
+module formal.satisfaction
+import std.knowledge as k
+import std.resolution as r
+
+type Structure
+type Element
+type Sentence
+
+const Founded, Looped: Structure
+const Zero, One, Two, Omega: Element
+
+rel element(m: Structure, x: Element) {
+    form of: x is in m
+}
+rel member(m: Structure, x: Element, y: Element) {
+    form within: m has x ∈ y
+}
+
+// The diagram of each structure: every membership that holds in it.
+fact Zero is in Founded
+fact One is in Founded
+fact Two is in Founded
+fact Founded has Zero ∈ One
+fact Founded has Zero ∈ Two
+fact Founded has One ∈ Two
+
+fact Zero is in Looped
+fact One is in Looped
+fact Omega is in Looped
+fact Looped has Zero ∈ One
+fact Looped has Omega ∈ Omega
+
+// The sentences, by their shape.
+rel atomic(s: Sentence, x: Element, y: Element) {
+    form says: s = x ε y
+}
+rel conjunction(s: Sentence, a: Sentence, b: Sentence) {
+    form says: s = a ∧ b
+}
+rel disjunction(s: Sentence, a: Sentence, b: Sentence) {
+    form says: s = a ∨ b
+}
+/// `s` says that some element satisfies it, and at `x` it says `body`.
+rel instance(s: Sentence, x: Element, body: Sentence) {
+    form says: s at x says body
+}
+
+rel satisfies(m: Structure, s: Sentence) {
+    form turnstile: m ⊨ s
+}
+
+/// Tarski's definition, one rule for each shape.
+rule Atom {
+    forall m: Structure, s: Sentence, x, y: Element {
+        s = x ε y and m has x ∈ y implies m ⊨ s
+    }
+}
+rule Both {
+    forall m: Structure, s, a, b: Sentence {
+        s = a ∧ b and m ⊨ a and m ⊨ b implies m ⊨ s
+    }
+}
+rule Left {
+    forall m: Structure, s, a, b: Sentence {
+        s = a ∨ b and m ⊨ a implies m ⊨ s
+    }
+}
+rule Right {
+    forall m: Structure, s, a, b: Sentence {
+        s = a ∨ b and m ⊨ b implies m ⊨ s
+    }
+}
+/// The witness has to be an element of the structure.
+rule Witness {
+    forall m: Structure, s, body: Sentence, x: Element {
+        (s at x says body) and x is in m and m ⊨ body implies m ⊨ s
+    }
+}
+
+// "Some set is a member of itself."
+const SelfMember, ZeroInZero, OneInOne, TwoInTwo, OmegaInOmega: Sentence
+fact ZeroInZero = Zero ε Zero
+fact OneInOne = One ε One
+fact TwoInTwo = Two ε Two
+fact OmegaInOmega = Omega ε Omega
+fact SelfMember at Zero says ZeroInZero
+fact SelfMember at One says OneInOne
+fact SelfMember at Two says TwoInTwo
+fact SelfMember at Omega says OmegaInOmega
+
+// "Zero and One have a pair: some set has both as members."
+const Paired, PairAtTwo, PairAtOmega: Sentence
+const ZeroInTwo, OneInTwo, ZeroInOmega, OneInOmega: Sentence
+fact ZeroInTwo = Zero ε Two
+fact OneInTwo = One ε Two
+fact ZeroInOmega = Zero ε Omega
+fact OneInOmega = One ε Omega
+fact PairAtTwo = ZeroInTwo ∧ OneInTwo
+fact PairAtOmega = ZeroInOmega ∧ OneInOmega
+fact Paired at Two says PairAtTwo
+fact Paired at Omega says PairAtOmega
+
+// "Some set is a member of itself, or Zero and One have a pair."
+const Either: Sentence
+fact Either = SelfMember ∨ Paired
+
+decl Horn: r.Backend { name: "horn" }
+decl SetTheory: k.Context { description: "Positive sentences of membership, in finite structures" }
+decl Tarski: r.Resolver { backend: Horn context: SetTheory }
+fact r.premises(Tarski, element)
+fact r.premises(Tarski, member)
+fact r.premises(Tarski, atomic)
+fact r.premises(Tarski, conjunction)
+fact r.premises(Tarski, disjunction)
+fact r.premises(Tarski, instance)
+fact r.uses_rule(Tarski, Atom)
+fact r.uses_rule(Tarski, Both)
+fact r.uses_rule(Tarski, Left)
+fact r.uses_rule(Tarski, Right)
+fact r.uses_rule(Tarski, Witness)
+
+// Whether a structure is a model of a sentence. The derivation names the
+// witness.
+goal LoopedHasSelfMember { Looped ⊨ SelfMember }
+// Not derived: no element of `Founded` is its own member.
+goal FoundedHasSelfMember { Founded ⊨ SelfMember }
+// The models of a sentence, among the structures declared.
+goal ModelsOfPairing(m: Structure) { m ⊨ Paired }
+// A sentence both structures satisfy, each for its own reason.
+goal ModelsOfEither(m: Structure) { m ⊨ Either }
+// The theory of a structure: every sentence here that it satisfies.
+goal TheoryOfFounded(s: Sentence) { Founded ⊨ s }
+// What tells the two structures apart: satisfied by one, with the witness.
+goal Witnesses(x: Element, body: Sentence) {
+    (SelfMember at x says body) and Looped ⊨ body
+}
+
+fact r.resolves_with(LoopedHasSelfMember, Tarski)
+fact r.resolves_with(FoundedHasSelfMember, Tarski)
+fact r.resolves_with(ModelsOfPairing, Tarski)
+fact r.resolves_with(ModelsOfEither, Tarski)
+fact r.resolves_with(TheoryOfFounded, Tarski)
+fact r.resolves_with(Witnesses, Tarski)
