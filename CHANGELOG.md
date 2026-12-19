@@ -9,6 +9,29 @@ The language is in active development.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-19
+
+Notation becomes vocabulary: a module declares its operators and its forms,
+a form has an identity, and an import names the forms it takes. A source
+that used a form it reached through `import m` or `from m import r` needs
+the form added to its import.
+
+### Changed
+
+- **An import names the forms it takes** (LEN-0022). `import m` binds the
+  module's name and brings no notation, and `from m import r` binds the
+  relation and none of its forms. A form is taken by its identity:
+  `from m import r.f` takes one form and `r.*` every public form of `r`.
+  `from m import *` still takes every public form, and `except` leaves out
+  `r.f` or `r.*` as it leaves out a name. A source that used a form it
+  reached through `import m` or `from m import r` now lists the form.
+- Two different imported forms with one pattern are an error at the import
+  that brings the second (`LEN-IMPORT-011`), and no longer at the atom that
+  matches both.
+- `LEN-ATOM-001` and `LEN-FORM-004` name the form that would have matched,
+  and the statement that takes it, when an import reaches the form's
+  declaration.
+
 ### Added
 
 - `std.knowledge` declares `narrows(narrow, wide)`: one context assumes
@@ -37,6 +60,10 @@ The language is in active development.
     resolver selects, and the record of a satisfied run holds them under
     `answers`. `lean` finds no values, so such a goal routed to it is not
     runnable.
+- **A form has an identity.** A form of a relation or of a function is
+  `relation.form`, and a composite form is its name. The primitive type
+  `FormRef` is a place that holds one: `rel preferred(notation: FormRef)`
+  accepts `preferred(member.english)`. `FormRef` is a reserved word.
 - Diagnostics `LEN-FORM-005`, `LEN-FORM-006`, `LEN-FORM-007`,
   `LEN-ATOM-004` and `LEN-CLAIM-002`.
 
@@ -146,7 +173,8 @@ nothing done by hand.
   libraries are published as `len-syntax`, `len-core`, `len-elaborator`,
   `len-horn`, `len-state` and `len-sync`.
 
-[Unreleased]: https://github.com/ewiger/len/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ewiger/len/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ewiger/len/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ewiger/len/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ewiger/len/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ewiger/len/releases/tag/v0.1.0

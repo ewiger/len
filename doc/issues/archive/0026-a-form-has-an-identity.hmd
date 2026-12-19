@@ -1,0 +1,48 @@
+# 0026 — A form has an identity, and a place of type `FormRef` holds it
+
+Status: done
+Proposals: [[LEN-0019]]
+Related: `src/core/mod.rs`, `src/elaborator/mod.rs`, `tests/relational.rs`,
+`examples/formal/satisfaction.len`
+
+A form had a name that nothing could use. `form says: s = a ∧ b` named the
+form `says`, the checker printed `conjunction.says` in a diagnostic, and no
+expression could write that name: `fact t.p.says(X, Y)` was `LEN-NAME-001`.
+What told two forms apart was the pattern alone. The satisfaction example
+showed it: four relations each had a form called `says`, and the word said
+nothing about any of them.
+
+A rule, a claim, a goal and a relation each have an identity that a typed
+place holds. A form needs one too, so that a tool reading a module can list
+its forms, point at one, and find the relation and the pattern from it.
+
+## Expected
+
+- The identity of a form of a relation or of a function is
+  `relation.form`, under the module's path for an importer:
+  `family.member.english`. The identity of a composite form is its name.
+- `FormRef` is a primitive type and a reserved word. A place of that type
+  accepts the name of a form in scope and nothing else.
+- A private form of an imported declaration cannot be named.
+- Two forms of one declaration may not share a name, as before. Forms of
+  different declarations may, because the declaration is part of the
+  identity.
+- A form reference states nothing about the relation and does not use the
+  notation.
+
+## Done when
+
+- [x] `fact preferred(member.english)` checks against
+  `rel preferred(notation: FormRef)`, and a query over the relation is
+  answered.
+- [x] A form of a function and a composite form are accepted at the same
+  place.
+- [x] A name that is no form is `LEN-NAME-001`, and a relation, a rule or a
+  constant at a `FormRef` place is `LEN-TYPE-001`, as is a form at any
+  other place.
+- [x] An imported form keeps the identity of its own module, and a private
+  form of another module is refused.
+- [x] The forms of the satisfaction example have names that say what each
+  one spells.
+- [x] The book, the status page, the library README and the changelog name
+  `FormRef`.

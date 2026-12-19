@@ -88,7 +88,8 @@ The spellings, side by side:
 | `import modules.places` | `places`, so `places.Geneva` | `import modules.places as places` |
 | `import modules as base` | `base`, so `base.Person` | `import modules as base` |
 | `from modules import Person, Organization` | `Person` and `Organization` | the same |
-| `from modules.places import * except (Atlantis, Lemuria)` | every public name but those two | `from … import *`, with no way to leave one out |
+| `from modules.places import * except (Atlantis, Lemuria)` | every public name but those two, and every public form | `from … import *`, with no way to leave one out |
+| `from modules.membership import member.english` | no name: it brings the notation `person belongs_to organization` | nothing; Python has no notation to import |
 | `from family.parents import parent as parent_of` | `parent_of`, which is still `family.parents.parent` | the same |
 
 An imported name keeps its identity. `parent_of` is not a copy of `parent`:
@@ -101,11 +102,10 @@ gives both ways out:
 reject/import-bare-name.len:9:12: error[LEN-IMPORT-004]: `Person` is declared in the module `ontology.membership`, which is imported qualified: write `membership.Person`, or `from ontology.membership import Person`
 ```
 
-## Forms travel with their relation
+## An import names the forms it takes
 
-A form has no qualified spelling, since `base.Bob membership.belongs_to
-base.CERN` would defeat its purpose. So importing a module brings every
-public form of its relations:
+Notation does not arrive with a module or with a relation. A form has an
+identity, `relation.form`, and a `from` statement takes it by that identity:
 
 ```len
 // modules/inquiry.len
@@ -113,13 +113,40 @@ module modules.inquiry
 
 import modules as base
 import modules.membership
+from modules.membership import member.english
 
 fact membership.member(base.Alice, base.CERN)
 fact base.Bob belongs_to base.CERN
 ```
 
+`import modules.membership` binds `membership` and brings no notation. The
+`from` line brings one form and binds no name. The ways to take notation:
+
+| Statement | Brings |
+| --- | --- |
+| `from m import member` | the relation's name, and no form |
+| `from m import member.english` | the form `english`, and not the name |
+| `from m import member.*` | every public form of `member`, and not the name |
+| `from m import *` | every public name and every public form |
+| `from m import * except (member.inverse)` | all of that but one form |
+
+Without the `from` line the fact does not parse, and the diagnostic says
+which form would have matched and how to take it:
+
+```text
+reject/import-no-notation.len:9:6: error[LEN-ATOM-001]: `membership . Bob belongs_to membership . CERN` matches no form in scope: the form `ontology.membership.member.english` matches and is not imported; write `from ontology.membership import member.english`
+```
+
+Libraries reuse the same few shapes, so two of them may declare one
+pattern. A module takes the form of one and leaves the other. Taking both
+is an error where the second is imported:
+
+```text
+reject/import-form-clash.len:9:32: error[LEN-IMPORT-011]: the imported form `modules.membership.member.english` has the same pattern as `ontology.membership.member.english`, which is already imported: take one of them, or leave one out with `except`
+```
+
 The private form `short` stays at home. `modules.membership` may write
-`Alice in CERN`, and an importer may not.
+`Alice in CERN`, and no importer can take it.
 
 ## Private
 

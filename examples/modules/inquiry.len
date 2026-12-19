@@ -18,14 +18,19 @@ from modules.places import * except (Atlantis, Lemuria)
 // `parent_of` is `family.parents.parent` under another name.
 from family.parents import parent as parent_of, Alice as Mother, Bob as Son
 
+// A form is imported by its identity, `relation.form`. This brings the
+// notation and binds no name; `member.*` would bring every public form of
+// the relation (LEN-0022).
+from modules.membership import member.english
+
 // This module's own declaration wins over the `located` that `*` binds. The
 // imported one stays reachable through its module, as `places.located`.
 rel located(person: base.Person, place: Place)
 
 fact membership.member(base.Alice, base.CERN)
 
-// A form has no qualified spelling, so `import` reaches every public form of
-// the module's relations.
+// `import modules.membership` alone brings no notation. This parses because
+// the `from` statement above took the form `member.english`.
 fact base.Bob belongs_to base.CERN
 
 // The own `located` takes a person; the imported one takes an organization.

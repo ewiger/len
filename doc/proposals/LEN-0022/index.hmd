@@ -1,0 +1,187 @@
+# LEN-0022: An import names the forms it takes
+
+**Status**: implemented
+**Created**: 2026-12-19
+**Source**: [the modules record](../LEN-0016/index.hmd), whose open questions
+list two imported forms with one pattern
+**Depends on**: [[LEN-0016]], [[LEN-0019]]
+
+## Abstract
+
+A form enters a module's scope only when an import names it. `import m`
+binds the module's name and brings no notation. `from m import r` binds the
+relation `r` and brings none of its forms. A form is taken by its identity:
+`from m import r.f` takes one form and `from m import r.*` takes every
+public form of `r`. `from m import *` binds every public name and takes
+every public form, and `except` leaves out a declaration, one form or all
+forms of a declaration. Two different imported forms with one pattern are an
+error at the import that brings the second. This replaces the rule of
+[[LEN-0016]] and [[LEN-0003]] that a relation's public forms travel with it.
+
+## Motivation
+
+Notation is a small namespace. Libraries that extend the syntax reuse the
+same few shapes: `x ∈ s`, `a → b`, `m ⊨ s`, `x is in y`. Under the old rule
+`import m` put every public form of `m` in scope, and `from m import r` every
+form of `r`. A module could not take a relation without its notation, or one
+form without the others, so two libraries with one shape in common could not
+be used together unless one author had marked the form `private`.
+
+The reason given for the old rule was that a form has no qualified spelling.
+That stopped being true when a form gained an identity, `relation.form`
+([[LEN-0019]], under "`FormRef` is a reserved type name"). An import can now
+name the form it wants.
+
+Python's rule is the model. `import m` puts nothing unqualified in scope,
+and `from m import a` puts `a` there and nothing else.
+
+## Goals
+
+- A module's notation is what its own declarations and its `from`
+  statements say, and nothing else.
+- Two libraries with overlapping notation can be used in one module.
+- An overlap is found where the import is written, not where an atom is.
+
+## Non-goals
+
+- No qualified spelling for using a form. `Bob membership.belongs_to CERN`
+  would defeat the purpose of a form.
+- No renaming of a form. A form's notation is its pattern, and its name is
+  its identity.
+- No change to `private`. A private form is offered to no importer.
+- No change to how a canonical call is written: `m.r(a, b)` and, after
+  `from m import r`, `r(a, b)` need no form.
+- No change to a card's imports. They bind for the whole card
+  ([[LEN-0004]], [[LEN-0016]]), and so does the notation they bring: a card
+  is one module, and its cells are not scopes of their own.
+
+## Specification
+
+### `import` brings no notation
+
+- `import m` and `import m as n` MUST bind the module's name and MUST NOT
+  bring any form into scope. What the module declares is written through the
+  bound name, as before.
+- A form of the module MAY be named through it where a `FormRef` is
+  expected: `m.r.f`. Naming a form is not using its notation.
+
+### `from` takes a form by its identity
+
+```len
+from ontology.membership import member                  // the relation, no notation
+from ontology.membership import member.english          // one form
+from ontology.membership import member.*                // every public form
+from ontology.membership import member, member.inverse  // the name and one form
+```
+
+- `from m import r` MUST bind `r` and MUST NOT bring any form of `r`.
+- `from m import r.f` MUST bring the public form `f` of the relation or
+  function `r` and nothing else. It MUST NOT bind `r`. A module that wants
+  the name as well lists it.
+- `from m import r.*` MUST bring every public form of `r` and MUST NOT bind
+  `r`.
+- A composite form belongs to no relation and is notation only. `from m
+  import Name` MUST bring it, as it did.
+- `as` MUST NOT follow `r.f` or `r.*`. It is a syntax error.
+- `r.f` where `r` has no public form `f` MUST be reported at `f`
+  (`LEN-IMPORT-002`). `r.f` or `r.*` where `r` is not a relation or a
+  function MUST be reported at `r` (`LEN-IMPORT-010`).
+- Taking one form twice changes nothing.
+
+### `*` takes everything, and `except` leaves out
+
+```len
+from ontology.membership import *
+from ontology.membership import * except (member.inverse)
+from ontology.membership import * except (member.*, Alice)
+```
+
+- `from m import *` MUST bind every public name of `m` and bring every
+  public form of `m`. It is the one statement that takes notation without
+  naming it, and it says so with the star.
+- `except r` leaves out the declaration `r` and its forms. `except r.f`
+  leaves out one form. `except r.*` leaves out the forms of `r` and keeps
+  its name.
+
+### Two imported forms do not share a pattern
+
+- Two different forms that imports bring MUST NOT have the same pattern. The
+  error is at the entry that brings the second, or at the statement when a
+  star brings it (`LEN-IMPORT-011`), and the second form is not taken. The
+  diagnostic names both forms by identity.
+- A form of the module's own still wins over an imported form that matches,
+  as a name does.
+- Two imported forms with different patterns can still both match one atom.
+  That remains an error at the atom (`LEN-ATOM-002`).
+
+### A form that was not taken is named
+
+- When an atom matches no form in scope and matches a public form of a
+  declaration the module reaches through an import, the diagnostic
+  (`LEN-ATOM-001`) MUST name that form and the statement that takes it.
+- A scope with rows that matches no scoped form MUST be reported the same
+  way (`LEN-FORM-004`): the diagnostic names the scoped form that was not
+  taken and the statement that takes it.
+
+```text
+reject/import-no-notation.len:9:6: error[LEN-ATOM-001]: `membership . Bob belongs_to membership . CERN` matches no form in scope: the form `ontology.membership.member.english` matches and is not imported; write `from ontology.membership import member.english`
+```
+
+### Diagnostics
+
+| Rule | Reported when |
+| --- | --- |
+| `LEN-IMPORT-002` | also: `r.f` names a form that `r` does not offer |
+| `LEN-IMPORT-010` | `r.f` or `r.*` is written and `r` is not a relation or a function |
+| `LEN-IMPORT-011` | an import brings a form whose pattern an imported form already has |
+
+## Alternatives considered
+
+- **Add `r.f` and keep the old rule.** Nothing breaks, and the problem
+  stays: `import m` still brings every form of `m`.
+- **A clause on `import`: `import m forms (r.f)`.** It restricts, but
+  neither Python nor HQL has such a clause, and `from` already lists what a
+  module takes.
+- **`from m import r` keeps bringing every form of `r`.** Fewer sources
+  change. But then taking a relation without its notation needs a third
+  spelling, and the statement brings things it does not name.
+- **Report an overlap only where an atom matches both.** This was the
+  behaviour. The author of the import finds out later, in another place,
+  and only for the atoms the module happens to write.
+
+## Reference Implementation
+
+- `src/syntax.rs`: an entry of a `from` statement is a `Taken`, with
+  `TakenForms` saying whether it names the declaration, one form or all.
+- `src/elaborator/mod.rs`: `know` records an imported declaration,
+  `notation` brings forms into scope and reports a shared pattern, and the
+  three kinds of import say which forms they take.
+- `src/elaborator/relational.rs`: `not_taken` finds the form an atom or a
+  scope would have matched.
+
+## Test Plan
+
+- Unit tests in `src/elaborator/mod.rs`: `an_import_brings_the_forms_it_names`,
+  `import_brings_no_notation`, `two_imported_forms_do_not_share_a_pattern`
+  and `from_binds_names_a_star_and_exceptions`; in `src/syntax.rs`,
+  `reads_every_import_statement`.
+- Accepted: `examples/modules/inquiry.len` takes `member.english` beside an
+  `import` of the same module.
+- Rejected: `examples/reject/import-form-clash.len` (`LEN-IMPORT-011`) and
+  `examples/reject/import-no-notation.len` (`LEN-ATOM-001` with the form
+  named).
+- `tests/relational.rs`,
+  `imported_claims_forms_resolvers_and_premises_keep_their_identities`: a
+  scoped form taken by its identity, and `LEN-FORM-004` naming it when it is
+  not.
+
+## Open Questions
+
+None.
+
+## Changelog
+
+- 2026-12-19: drafted and implemented
+- 2026-12-19: both open questions answered with yes. A scope that matches
+  no scoped form names the form that was not taken, and a card's imports
+  bring their notation to every cell of the card.

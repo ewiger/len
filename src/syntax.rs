@@ -179,6 +179,7 @@ pub fn is_reserved(word: &str) -> bool {
                 | "TypeRef"
                 | "GoalRef"
                 | "RelationRef"
+                | "FormRef"
                 | "String"
                 | "Integer"
                 | "Boolean"
@@ -222,10 +223,32 @@ pub enum Binds {
     /// `import a.b` binds `b`, and `import a.b as c` binds `c`: the name of
     /// the module, through which its declarations are written.
     Module { alias: Option<Name> },
-    /// `from m import a as b`: the names taken, each with an optional alias.
-    Names(Vec<(Name, Option<Name>)>),
-    /// `from m import * except (a, b)`: every public name but those listed.
-    All { except: Vec<Name> },
+    /// `from m import a as b, r.f`: the names and the forms taken.
+    Names(Vec<Taken>),
+    /// `from m import * except (a, r.f)`: every public name and form but
+    /// those listed.
+    All { except: Vec<Taken> },
+}
+
+/// One entry of a `from` statement: a declaration by its name, or notation
+/// by the identity of a form.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Taken {
+    pub name: Name,
+    pub forms: TakenForms,
+    /// Another name for the declaration. A form has none.
+    pub alias: Option<Name>,
+}
+
+/// Which notation an entry of a `from` statement names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TakenForms {
+    /// `r`: the declaration and none of its forms.
+    None,
+    /// `r.f`: one form.
+    One(Name),
+    /// `r.*`: every public form of the declaration.
+    All,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -802,7 +825,7 @@ impl Parser {
             if self.eat("except") {
                 if self.eat("(") {
                     loop {
-                        except.push(self.name("a name to leave out")?);
+                        except.push(self.taken("a name to leave out")?);
                         if !self.eat(",") {
                             break;
                         }
@@ -811,7 +834,7 @@ impl Parser {
                         return None;
                     }
                 } else {
-                    except.push(self.name("a name to leave out")?);
+                    except.push(self.taken("a name to leave out")?);
                 }
             }
             return Some(Item::Import(Import {
@@ -822,13 +845,22 @@ impl Parser {
         }
         let mut names = Vec::new();
         loop {
-            let name = self.name("a name to import")?;
-            let alias = if self.eat("as") {
-                Some(self.declared_name("an alias")?)
-            } else {
-                None
-            };
-            names.push((name, alias));
+            let mut taken = self.taken("a name to import")?;
+            if self.peek_is("as") {
+                if taken.forms != TakenForms::None {
+                    let pos = self.here();
+                    self.diagnostics.push(Diagnostic::error(
+                        "LEN-SYNTAX-001",
+                        pos,
+                        "a form is imported under its own identity: `as` renames a \
+                         declaration, and a form's notation is its pattern",
+                    ));
+                    return None;
+                }
+                self.at += 1;
+                taken.alias = Some(self.declared_name("an alias")?);
+            }
+            names.push(taken);
             if !self.eat(",") {
                 break;
             }
@@ -838,6 +870,25 @@ impl Parser {
             module,
             binds: Binds::Names(names),
         }))
+    }
+
+    /// One entry of a `from` statement: `r`, `r.f` or `r.*`.
+    fn taken(&mut self, what: &str) -> Option<Taken> {
+        let name = self.name(what)?;
+        let forms = if self.eat(".") {
+            if self.eat("*") {
+                TakenForms::All
+            } else {
+                TakenForms::One(self.name("a form of the declaration, or `*`")?)
+            }
+        } else {
+            TakenForms::None
+        };
+        Some(Taken {
+            name,
+            forms,
+            alias: None,
+        })
     }
 
     fn type_decl(&mut self, private: bool) -> Option<Item> {
@@ -1627,7 +1678,8 @@ mod tests {
     #[test]
     fn reads_every_import_statement() {
         let source = "import a.b\nimport a.c as d\nfrom m import x, y as z\n\
-                      from m import *\nfrom m import * except x\nfrom m import * except (x, y)\n";
+                      from m import *\nfrom m import * except x\nfrom m import * except (x, y)\n\
+                      from m import r.f, r.*, r\nfrom m import * except (r.f)\n";
         let (module, diagnostics) = parse(source, Level::OntologyOnly);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let binds: Vec<&Binds> = module
@@ -1639,7 +1691,14 @@ mod tests {
             })
             .collect();
         let excepted = |binds: &Binds| match binds {
-            Binds::All { except } => except.iter().map(|n| n.text.clone()).collect::<Vec<_>>(),
+            Binds::All { except } => except
+                .iter()
+                .map(|taken| match &taken.forms {
+                    TakenForms::None => taken.name.text.clone(),
+                    TakenForms::One(form) => format!("{}.{}", taken.name.text, form.text),
+                    TakenForms::All => format!("{}.*", taken.name.text),
+                })
+                .collect::<Vec<_>>(),
             other => panic!("expected `*`, found {other:?}"),
         };
         assert!(matches!(binds[0], Binds::Module { alias: None }));
@@ -1648,6 +1707,13 @@ mod tests {
         assert!(excepted(binds[3]).is_empty());
         assert_eq!(excepted(binds[4]), ["x"]);
         assert_eq!(excepted(binds[5]), ["x", "y"]);
+        let Binds::Names(names) = binds[6] else {
+            panic!("expected names, found {:?}", binds[6]);
+        };
+        assert!(matches!(&names[0].forms, TakenForms::One(form) if form.text == "f"));
+        assert_eq!(names[1].forms, TakenForms::All);
+        assert_eq!(names[2].forms, TakenForms::None);
+        assert_eq!(excepted(binds[7]), ["r.f"]);
     }
 
     #[test]

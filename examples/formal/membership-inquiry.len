@@ -1,6 +1,6 @@
 // Evidence and judgments are vocabulary. No weighing adapter is installed.
 module formal.membership_inquiry
-from ontology.membership import Bob, CERN, member
+from ontology.membership import Bob, CERN, member, member.english
 import std.knowledge as k
 import std.knowledge.inquiry as inquiry
 import std.knowledge.truth as truth

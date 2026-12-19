@@ -1,0 +1,8 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-IMPORT-011
+      line: 9
+      column: 32
+      name: modules.membership.member.english
+      conflicts: ontology.membership.member.english

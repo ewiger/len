@@ -59,6 +59,7 @@ cards
 | [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | implemented in part | 7    |
 | [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | 8    |
 | [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | implemented in part | 8    |
+| [[LEN-0021]] | Solvers as extensions: first-order provers and SMT                                                    | drafted             | 8    |
 | [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | 10   |
 | [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | 10   |
 | [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | 11   |

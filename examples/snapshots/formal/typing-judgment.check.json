@@ -104,7 +104,7 @@
     "relations": [
       {
         "forms": {
-          "judgment": "env ⊢ term : : ty"
+          "judgment": "env ⇒ term : : ty"
         },
         "relation": "has_type(env: Env, term: Term, ty: Ty)"
       },

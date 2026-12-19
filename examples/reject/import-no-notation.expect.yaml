@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-ATOM-001
+      line: 9
+      column: 6
+      form: ontology.membership.member.english

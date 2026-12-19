@@ -115,11 +115,17 @@ stands.
   with the grammar and precedence they have. A module that uses them without
   importing anything keeps working.
 - `Prop` becomes a reserved type name, beside `ClaimRef`, `RuleRef`,
-  `TypeRef`, `GoalRef` and `RelationRef`. This is the only word this proposal
-  takes from authors. The notes call the type `Formula`; that name is a
+  `TypeRef`, `GoalRef` and `RelationRef`. `Prop` and `FormRef` are the only
+  words this proposal takes from authors. The notes call the type `Formula`; that name is a
   constant in `examples/formal/knowledge/inline.len` and
   `examples/formal/knowledge/configured.len`, and `Prop` is used nowhere in
   the corpus.
+- `FormRef` is a reserved type name as well, added after the four stages. A
+  form of a relation or of a function has the identity `relation.form`, a
+  composite form has its name, and a place of type `FormRef` MUST accept
+  the name of a form in scope and nothing else. Two forms of one
+  declaration MUST NOT share a name. The word is used nowhere in the
+  corpus.
 
 ### Connectives denote declarations
 
@@ -431,3 +437,5 @@ teaches what is built.
   implementation; the diagnostics it added and what is left are listed
   there. `reject/goal-output-variables.len` is gone: a goal with
   parameters now checks.
+- 2026-12-19: a form has an identity and `FormRef` holds it
+  ([the issue](../../issues/archive/0026-a-form-has-an-identity.hmd)).

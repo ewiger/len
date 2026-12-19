@@ -1,0 +1,143 @@
+# A worked translation
+
+A companion card of [[LEN-0021]]: the two structures of
+[the satisfaction example](../../../../examples/formal/satisfaction.len),
+translated by hand as the proposal specifies and run through Z3. `len` did
+none of this; the backend does not exist. The answers are Z3's, version
+5.4.1, on 2026-12-19.
+
+## The goal
+
+"No element of the structure is a member of itself", which the example
+cannot state, is one proposition:
+
+```len
+claim NoSelfMember {
+    forall x: Element { x is in WellFounded implies not (WellFounded has x ∈ x) }
+}
+```
+
+## The premises
+
+The types, the constants, the two relations and the facts of the example.
+
+```smt2
+(set-logic ALL)
+(declare-sort Structure 0)
+(declare-sort Element 0)
+(declare-const WellFounded Structure)
+(declare-const NonWellFounded Structure)
+(declare-const Zero Element)
+(declare-const One Element)
+(declare-const Two Element)
+(declare-const Quine Element)
+(declare-fun element (Structure Element) Bool)
+(declare-fun member (Structure Element Element) Bool)
+(assert (element WellFounded Zero))
+(assert (element WellFounded One))
+(assert (element WellFounded Two))
+(assert (member WellFounded Zero One))
+(assert (member WellFounded Zero Two))
+(assert (member WellFounded One Two))
+(assert (element NonWellFounded Zero))
+(assert (element NonWellFounded One))
+(assert (element NonWellFounded Quine))
+(assert (member NonWellFounded Zero One))
+(assert (member NonWellFounded Quine Quine))
+```
+
+## The closures
+
+`distinct_names` and `closed_domain` for both types' constants as used, and
+`closed_relation` for `element` and `member`.
+
+```smt2
+(assert (distinct WellFounded NonWellFounded))
+(assert (distinct Zero One Two Quine))
+(assert (forall ((x Element)) (or (= x Zero) (= x One) (= x Two) (= x Quine))))
+(assert (forall ((m Structure) (x Element)) (= (element m x) (or
+  (and (= m WellFounded) (= x Zero)) (and (= m WellFounded) (= x One)) (and (= m WellFounded) (= x Two))
+  (and (= m NonWellFounded) (= x Zero)) (and (= m NonWellFounded) (= x One)) (and (= m NonWellFounded) (= x Quine))))))
+(assert (forall ((m Structure) (x Element) (y Element)) (= (member m x y) (or
+  (and (= m WellFounded) (= x Zero) (= y One)) (and (= m WellFounded) (= x Zero) (= y Two))
+  (and (= m WellFounded) (= x One) (= y Two))
+  (and (= m NonWellFounded) (= x Zero) (= y One)) (and (= m NonWellFounded) (= x Quine) (= y Quine))))))
+```
+
+## The negated goal
+
+The universal variable becomes the constant `x!goal`, so a model names the
+counterexample.
+
+```smt2
+(declare-const x!goal Element)
+(assert (not (=> (element WellFounded x!goal) (not (member WellFounded x!goal x!goal)))))
+(check-sat)
+```
+
+## What Z3 answered
+
+| Query | Answer | Outcome under the proposal |
+| --- | --- | --- |
+| premises and closures alone | `sat` | consistent; the goal is asked |
+| closed, the goal for `WellFounded` | `unsat` | satisfied |
+| closed, the goal for `NonWellFounded` | `sat` | unsatisfied, with a countermodel |
+| no closures, the goal for `WellFounded` | `sat` | unsatisfied, with a countermodel |
+| closed, extensionality for `WellFounded` | `unsat` | satisfied |
+| closed, with the added fact `WellFounded has Two ∈ Two` | `unsat` on the premises alone | failed execution: inconsistent premises |
+
+No query here came back `unknown`. Two attempts to write one over integer
+arithmetic were both decided.
+
+## Naming the counterexample
+
+Z3 printed the counterexample for `NonWellFounded` as `Element!val!3`, a name of its
+own. Asked which declared constant that is:
+
+```smt2
+(get-value ((= x!goal Zero) (= x!goal One) (= x!goal Two) (= x!goal Quine)))
+```
+
+```text
+(((= x!goal Zero) false)
+ ((= x!goal One) false)
+ ((= x!goal Two) false)
+ ((= x!goal Quine) true))
+```
+
+The counterexample is `Quine`, which is what the example's own goal
+`Witnesses` finds by derivation.
+
+## Why the closures matter
+
+Without them the same goal fails for `WellFounded`, which has no self-member
+among the elements it names:
+
+```text
+(((= x!goal Zero) false)
+ ((= x!goal One) false)
+ ((= x!goal Two) false)
+ ((= x!goal Quine) false))
+(((member WellFounded x!goal x!goal) true))
+```
+
+The solver added a fifth element, put it in `WellFounded`, and made it a member
+of itself. Nothing in the premises forbids that. The report "the
+counterexample is none of the declared constants" tells the author that the
+domain is open, and `closed_domain` with `closed_relation` is how they say
+it is not.
+
+## Extensionality
+
+The query for "two elements of `WellFounded` with the same members are equal",
+with both universal variables as constants and the inner quantifier kept:
+
+```smt2
+(declare-const a Element)
+(declare-const b Element)
+(assert (not (=> (and (element WellFounded a) (element WellFounded b)
+   (forall ((z Element)) (= (member WellFounded z a) (member WellFounded z b)))) (= a b))))
+(check-sat)
+```
+
+It needs equality, which a module reaches by binding a relation to `=`.

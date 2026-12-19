@@ -4,25 +4,25 @@
     "claims": {},
     "constants": {
       "Either": "Sentence",
-      "Founded": "Structure",
       "Horn": "std.resolution.Backend",
-      "Looped": "Structure",
-      "Omega": "Element",
-      "OmegaInOmega": "Sentence",
+      "NonWellFounded": "Structure",
       "One": "Element",
-      "OneInOmega": "Sentence",
       "OneInOne": "Sentence",
+      "OneInQuine": "Sentence",
       "OneInTwo": "Sentence",
-      "PairAtOmega": "Sentence",
+      "PairAtQuine": "Sentence",
       "PairAtTwo": "Sentence",
       "Paired": "Sentence",
+      "Quine": "Element",
+      "QuineInQuine": "Sentence",
       "SelfMember": "Sentence",
       "SetTheory": "std.knowledge.Context",
       "Tarski": "std.resolution.Resolver",
       "Two": "Element",
       "TwoInTwo": "Sentence",
+      "WellFounded": "Structure",
       "Zero": "Element",
-      "ZeroInOmega": "Sentence",
+      "ZeroInQuine": "Sentence",
       "ZeroInTwo": "Sentence",
       "ZeroInZero": "Sentence"
     },
@@ -32,33 +32,33 @@
       "instance": "`s` says that some element satisfies it, and at `x` it says `body`."
     },
     "facts": [
-      "element(Founded, Zero)",
-      "element(Founded, One)",
-      "element(Founded, Two)",
-      "member(Founded, Zero, One)",
-      "member(Founded, Zero, Two)",
-      "member(Founded, One, Two)",
-      "element(Looped, Zero)",
-      "element(Looped, One)",
-      "element(Looped, Omega)",
-      "member(Looped, Zero, One)",
-      "member(Looped, Omega, Omega)",
+      "element(WellFounded, Zero)",
+      "element(WellFounded, One)",
+      "element(WellFounded, Two)",
+      "member(WellFounded, Zero, One)",
+      "member(WellFounded, Zero, Two)",
+      "member(WellFounded, One, Two)",
+      "element(NonWellFounded, Zero)",
+      "element(NonWellFounded, One)",
+      "element(NonWellFounded, Quine)",
+      "member(NonWellFounded, Zero, One)",
+      "member(NonWellFounded, Quine, Quine)",
       "atomic(ZeroInZero, Zero, Zero)",
       "atomic(OneInOne, One, One)",
       "atomic(TwoInTwo, Two, Two)",
-      "atomic(OmegaInOmega, Omega, Omega)",
+      "atomic(QuineInQuine, Quine, Quine)",
       "instance(SelfMember, Zero, ZeroInZero)",
       "instance(SelfMember, One, OneInOne)",
       "instance(SelfMember, Two, TwoInTwo)",
-      "instance(SelfMember, Omega, OmegaInOmega)",
+      "instance(SelfMember, Quine, QuineInQuine)",
       "atomic(ZeroInTwo, Zero, Two)",
       "atomic(OneInTwo, One, Two)",
-      "atomic(ZeroInOmega, Zero, Omega)",
-      "atomic(OneInOmega, One, Omega)",
+      "atomic(ZeroInQuine, Zero, Quine)",
+      "atomic(OneInQuine, One, Quine)",
       "conjunction(PairAtTwo, ZeroInTwo, OneInTwo)",
-      "conjunction(PairAtOmega, ZeroInOmega, OneInOmega)",
+      "conjunction(PairAtQuine, ZeroInQuine, OneInQuine)",
       "instance(Paired, Two, PairAtTwo)",
-      "instance(Paired, Omega, PairAtOmega)",
+      "instance(Paired, Quine, PairAtQuine)",
       "disjunction(Either, SelfMember, Paired)",
       "std.resolution.premises(Tarski, element)",
       "std.resolution.premises(Tarski, member)",
@@ -71,23 +71,23 @@
       "std.resolution.uses_rule(Tarski, Left)",
       "std.resolution.uses_rule(Tarski, Right)",
       "std.resolution.uses_rule(Tarski, Witness)",
-      "std.resolution.resolves_with(LoopedHasSelfMember, Tarski)",
-      "std.resolution.resolves_with(FoundedHasSelfMember, Tarski)",
+      "std.resolution.resolves_with(NonWellFoundedHasSelfMember, Tarski)",
+      "std.resolution.resolves_with(WellFoundedHasSelfMember, Tarski)",
       "std.resolution.resolves_with(ModelsOfPairing, Tarski)",
       "std.resolution.resolves_with(ModelsOfEither, Tarski)",
-      "std.resolution.resolves_with(TheoryOfFounded, Tarski)",
+      "std.resolution.resolves_with(TheoryOfWellFounded, Tarski)",
       "std.resolution.resolves_with(Witnesses, Tarski)"
     ],
     "goals": [
       {
         "claim": null,
-        "name": "LoopedHasSelfMember",
-        "proposition": "satisfies(Looped, SelfMember)"
+        "name": "NonWellFoundedHasSelfMember",
+        "proposition": "satisfies(NonWellFounded, SelfMember)"
       },
       {
         "claim": null,
-        "name": "FoundedHasSelfMember",
-        "proposition": "satisfies(Founded, SelfMember)"
+        "name": "WellFoundedHasSelfMember",
+        "proposition": "satisfies(WellFounded, SelfMember)"
       },
       {
         "claim": null,
@@ -113,14 +113,14 @@
       },
       {
         "claim": null,
-        "name": "TheoryOfFounded",
+        "name": "TheoryOfWellFounded",
         "parameters": [
           {
             "name": "s",
             "type": "Sentence"
           }
         ],
-        "proposition": "satisfies(Founded, s)"
+        "proposition": "satisfies(WellFounded, s)"
       },
       {
         "claim": null,
@@ -135,7 +135,7 @@
             "type": "Sentence"
           }
         ],
-        "proposition": "instance(SelfMember, x, body) and satisfies(Looped, body)"
+        "proposition": "instance(SelfMember, x, body) and satisfies(NonWellFounded, body)"
       }
     ],
     "objects": [
@@ -189,31 +189,31 @@
       },
       {
         "forms": {
-          "says": "s = x ε y"
+          "atom": "s = x ε y"
         },
         "relation": "atomic(s: Sentence, x: Element, y: Element)"
       },
       {
         "forms": {
-          "says": "s = a ∧ b"
+          "both": "s = a ∧ b"
         },
         "relation": "conjunction(s: Sentence, a: Sentence, b: Sentence)"
       },
       {
         "forms": {
-          "says": "s = a ∨ b"
+          "either": "s = a ∨ b"
         },
         "relation": "disjunction(s: Sentence, a: Sentence, b: Sentence)"
       },
       {
         "forms": {
-          "says": "s at x says body"
+          "at": "s at x says body"
         },
         "relation": "instance(s: Sentence, x: Element, body: Sentence)"
       },
       {
         "forms": {
-          "turnstile": "m ⊨ s"
+          "models": "m ⊨ s"
         },
         "relation": "satisfies(m: Structure, s: Sentence)"
       }

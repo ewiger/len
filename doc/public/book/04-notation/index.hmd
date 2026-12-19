@@ -1,6 +1,6 @@
 # 4. The ontology defines the syntax
 
-This chapter describes the language as built, after release 0.2.0. Every
+This chapter describes the language as built in release 0.3.0. Every
 program in it was checked, and where a program is planned or applied, the
 output shown is what `len` printed.
 

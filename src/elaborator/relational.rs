@@ -65,6 +65,31 @@ impl Elaborator {
         }
     }
 
+    /// The forms that would match had an import taken them: public forms of
+    /// declarations this module knows through its imports, for which
+    /// `matches` holds. Each comes with its identity and the statement that
+    /// takes it.
+    fn not_taken(&self, matches: impl Fn(&Form) -> bool) -> Vec<(String, String)> {
+        let relations = self.relations.values().flat_map(|r| r.forms.iter());
+        let functions = self.functions.values().flat_map(|f| f.forms.iter());
+        let composites = self.composites.values().map(|c| &c.form);
+        let mut found: Vec<(String, String)> = relations
+            .chain(functions)
+            .chain(composites)
+            .filter(|form| matches(form))
+            .filter_map(|form| {
+                let (module, declaration) = form.relation.rsplit_once('.')?;
+                let entry = match form.kind {
+                    FormKind::Composite => declaration.to_string(),
+                    _ => format!("{declaration}.{}", form.name),
+                };
+                Some((form.qualified(), format!("from {module} import {entry}")))
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
     /// Whether some form without a scope matches the tokens as an atom.
     pub(super) fn any_form_matches(&self, tokens: &[Token]) -> bool {
         !self.matching(tokens, false).is_empty()
@@ -88,11 +113,22 @@ impl Elaborator {
             1 => {}
             0 => {
                 let what = if term { "function form" } else { "form" };
-                self.error(
-                    "LEN-ATOM-001",
-                    first.pos,
-                    format!("`{text}` matches no {what} in scope"),
-                );
+                let mut message = format!("`{text}` matches no {what} in scope");
+                // A form of an imported declaration that no import took.
+                let offered = self.not_taken(|form| {
+                    form.scope.is_empty()
+                        && form.spells_term() == term
+                        && self.captures(form, &form.pattern, tokens).is_some()
+                });
+                if let Some((form, statement)) = offered.first() {
+                    message.push_str(&format!(
+                        ": the form `{form}` matches and is not imported; write `{statement}`"
+                    ));
+                }
+                self.error("LEN-ATOM-001", first.pos, message);
+                if let Some((form, _)) = offered.first() {
+                    self.field("form", form);
+                }
                 return None;
             }
             _ => {
@@ -171,11 +207,22 @@ impl Elaborator {
         match matches.len() {
             1 => {}
             0 => {
-                self.error(
-                    "LEN-FORM-004",
-                    pos,
-                    "scope and rows match no declared scoped form".into(),
-                );
+                let mut message = String::from("scope and rows match no declared scoped form");
+                // A scoped form of an imported declaration that no import took.
+                let offered = self.not_taken(|form| {
+                    form.kind == FormKind::Relation
+                        && !form.scope.is_empty()
+                        && self.scope_rows(form, expr).is_some()
+                });
+                if let Some((form, statement)) = offered.first() {
+                    message.push_str(&format!(
+                        ": the form `{form}` matches and is not imported; write `{statement}`"
+                    ));
+                }
+                self.error("LEN-FORM-004", pos, message);
+                if let Some((form, _)) = offered.first() {
+                    self.field("form", form);
+                }
                 return None;
             }
             _ => {
