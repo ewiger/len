@@ -45,6 +45,9 @@ rel uses_language(ctx: Context, language: Language)
 rel uses_environment(ctx: Context, environment: ExecutionEnvironment)
 rel uses_adapter(ctx: Context, adapter: Adapter)
 rel assumes(ctx: Context, c: ClaimRef)
+// `narrow` assumes everything `wide` does and possibly more, so every model
+// of `narrow` is a model of `wide`. A description: it carries no value across.
+rel narrows(narrow: Context, wide: Context)
 rel interprets(i: Interpretation, c: ClaimRef, ctx: Context)
 rel represented_by(i: Interpretation, r: Representation)
 rel faithful(i: Interpretation, c: ClaimRef, ctx: Context)

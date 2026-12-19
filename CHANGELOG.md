@@ -11,6 +11,9 @@ The language is in active development.
 
 ### Added
 
+- `std.knowledge` declares `narrows(narrow, wide)`: one context assumes
+  everything another does and possibly more. It describes and carries no
+  value across (LEN-0020).
 - **Universal L1** (LEN-0019). Every word of a proposition that carries
   meaning is declared in a module.
   - The six connectives denote relations of the bundled module `std.logic`.

@@ -295,6 +295,16 @@ fact r.assumes(Weighing, DefinitionsFaithful)
 - Carrying is one step. A value carried into a context is not carried on by
   another mapping unless a goal there was evaluated and a second resolver
   carries from it.
+- `k.narrows(narrow, wide)` says that the narrow context assumes everything
+  the wide one does, and possibly more. Every model of the narrow context
+  is then a model of the wide one, so what the wide context entails the
+  narrow one entails, and nothing follows in the other direction. The fact
+  is a description. It MUST NOT carry a value: a claim that is `True` in the
+  wide context has that value in the narrow one only through a mapping a
+  resolver carries. An author who wants that mapping states the narrowing
+  as a claim and names it as the mapping's condition with
+  `preserves_truth`. A refutation reached in the narrow context, which
+  rests on the added assumptions, has no such justification going up.
 - `horn` and `lean` carry nothing. A graded value becomes a premise of a
   proof only if an author assumes a claim with `r.assumes`, which is a
   decision the author states.
@@ -401,3 +411,5 @@ Stage 3 needs the declared connectives of [[LEN-0019]], its first stage.
 ## Changelog
 
 - 2026-12-06: drafted
+- 2026-12-19: `k.narrows` relates a context to one it adds assumptions to;
+  it describes and carries nothing

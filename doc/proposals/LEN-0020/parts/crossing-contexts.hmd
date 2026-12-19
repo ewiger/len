@@ -126,6 +126,9 @@ Three things to read off:
   Those are claims with their own goals.
 - It does not go backwards. Nothing here turns the review's value into a
   hypothesis of a proof.
+- It does not follow from one context narrowing another. `k.narrows(Review,
+  Wider)` says the review assumes more; a value still crosses only through a
+  mapping, which may name that narrowing as its condition.
 - It does not chain. A third context needs its own mapping, its own
   resolver and its own assumptions.
 

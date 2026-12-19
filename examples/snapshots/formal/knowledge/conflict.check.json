@@ -36,10 +36,13 @@
     "facts": [
       "std.knowledge.interprets(OpenInterpretation, GeneralValidity, OpenWorld)",
       "std.knowledge.interprets(DatasetInterpretation, DatasetValidity, ClosedDataset)",
+      "std.knowledge.narrows(ClosedDataset, OpenWorld)",
       "std.knowledge.truth.truth_domain(OpenWorld, InformationStates)",
       "std.knowledge.truth.truth_domain(ClosedDataset, BooleanDomain)",
       "std.knowledge.truth.belongs(True, BooleanDomain)",
       "std.knowledge.truth.belongs(False, BooleanDomain)",
+      "std.knowledge.truth.belongs(True, InformationStates)",
+      "std.knowledge.truth.belongs(False, InformationStates)",
       "std.knowledge.truth.belongs(Neither, InformationStates)",
       "std.knowledge.truth.belongs(Both, InformationStates)",
       "std.knowledge.truth.mapping_source(Export, OpenWorld)",
