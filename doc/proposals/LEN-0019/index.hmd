@@ -1,6 +1,6 @@
 # LEN-0019: Universal L1: the ontology defines the syntax
 
-**Status**: drafted
+**Status**: implemented in part
 **Created**: 2026-12-06
 **Source**: [the Universal L1 discussion notes](../../notes/universal-l1/README.md),
 [the cross-context truth discussion notes](../../notes/cross-context-truth/README.md)
@@ -335,22 +335,49 @@ goal FindWitness(w: q.Witness) {
 
 ## Reference Implementation
 
-The work lands in four stages, each of which leaves the suite passing.
+The work landed in four stages, each of which left the suite passing.
+`tests/universal.rs` covers every stage.
 
-1. **Declared connectives.** Add `lib/std/logic.len` and list it in
-   `src/library.rs`. Replace the connective variants of `Prop` in
-   `src/core/mod.rs` with application and binder, and adapt
-   `src/elaborator/mod.rs`, `src/horn/` and `src/lean/mod.rs`. No source
-   changes meaning, and no digest changes.
+1. **Declared connectives.** `lib/std/logic.len` declares the six
+   relations, and `src/library.rs` bundles it. `Prop` in `src/core/mod.rs`
+   is an application, a proposition variable or a binder; a reader asks
+   for its `shape()`. `src/elaborator/`, `src/horn/` and `src/lean/mod.rs`
+   read that. No source changed meaning, and no digest changed.
 2. **`Prop` parameters and function forms.** `src/syntax.rs` reserves `Prop`
    and lets a `fn` carry forms; `src/elaborator/relational.rs` reads a `Prop`
    capture as a proposition and a function form as a term.
 3. **Nested scopes and composite forms.** `src/syntax.rs` reads a form at
-   module level; `src/elaborator/relational.rs` expands it and nests scopes.
+   module level and a row pattern at every level;
+   `src/elaborator/relational.rs` nests scopes, and `src/elaborator/mod.rs`
+   expands a composite form by substituting its arguments.
 4. **Goals with outputs.** `src/syntax.rs` reads goal parameters;
-   `src/horn/backend.rs` answers them with `src/horn/query.rs`; `src/sync.rs`
-   records `answers`; `src/cli/plan.rs` reports a `lean` route as not
-   runnable.
+   `src/horn/backend.rs` answers them with the evaluator that answers
+   queries; `src/sync.rs` records `answers`; `src/lean/backend.rs` reports
+   such a goal as not runnable.
+
+### Diagnostics added
+
+| Rule | Reported when |
+| --- | --- |
+| `LEN-FORM-005` | a form of a function has a row pattern |
+| `LEN-FORM-006` | composite forms expand into each other |
+| `LEN-FORM-007` | the body of a composite form is more than one proposition |
+| `LEN-ATOM-004` | what a `Prop` capture took is not one proposition |
+| `LEN-CLAIM-002` | claims name each other as propositions in a cycle |
+
+A proposition as an argument of a fact, and a composite form in a fact
+whose expansion is not a conjunction of atoms over names, are
+`LEN-SPEC-001`. The same in a query is `LEN-QUERY-001`. A composite form
+written as a call is `LEN-NAME-001`: a form is written with its pattern.
+
+### What is left
+
+- A goal parameter that the proposition does not mention, and a goal with
+  parameters whose proposition is not a conjunction of atoms, are found by
+  `len plan` as not runnable, and not by `len check`.
+- An answer is listed with its parameters in alphabetical order, not in
+  the order declared.
+- Every open question below.
 
 ## Test Plan
 
@@ -369,9 +396,11 @@ The work lands in four stages, each of which leaves the suite passing.
 - Rejections, each under `examples/reject/` with its real diagnostic: a
   `Prop` argument in a fact; a `Prop` argument in a query; a function form
   with a row pattern; a formed term nested without parentheses; a nested
-  form that mentions a parameter at two levels; a composite form whose body has a free name;
-  two composite forms that expand into each other; a composite form in a
-  fact whose expansion has `or`; a goal with parameters routed to `lean`.
+  form that mentions a parameter at two levels; a composite form whose
+  body has a free name; two composite forms that expand into each other; a
+  composite form in a fact whose expansion has `or`.
+- A goal with parameters routed to `lean` is not runnable, and the plan
+  says why. This is no rejection: the module checks.
 - A goal with one parameter over the ancestry example records the same
   names a query over the same premises answers.
 
@@ -395,3 +424,7 @@ The work lands in four stages, each of which leaves the suite passing.
 ## Changelog
 
 - 2026-12-06: drafted
+- 2026-12-19: implemented in the four stages of the reference
+  implementation; the diagnostics it added and what is left are listed
+  there. `reject/goal-output-variables.len` is gone: a goal with
+  parameters now checks.

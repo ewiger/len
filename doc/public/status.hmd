@@ -11,18 +11,19 @@ L1 supplies universal mechanisms over it: forms, claims and goals.**
 | --- | --- |
 | L0 declarations | Types, relations, functions, constants, asserted facts, rules, queries, typed `decl` objects and TOML object supply |
 | Standard library | Bundled LEN modules: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` |
-| Forms | Alternative notation and scoped argument binding; no implicit assertions |
+| Forms | Alternative notation and scoped argument binding; no implicit assertions. After 0.2.0: forms on functions, scopes within scopes, and composite forms, which a module declares for a proposition over its own parameters |
+| Operators | After 0.2.0: the six connectives denote relations of `std.logic`, and a parameter of type `Prop` takes a proposition, so a library declares an operator such as `possibly` as a relation with a form |
 | Rules | `rule`, declared at L0 with its own identity (`RuleRef`); its body is an implication under its parameters and leading `forall`s. Declaring a rule applies it nowhere; a resolver selects it with `r.uses_rule` |
 | Queries | `query` and `?-` at L0: a conjunction of atoms, answered by `len check` from the facts and rules in scope, in an ontology-only run as well; no resolver, no record |
 | Claims | L1: a compound proposition with `not`, `and`, `or`, `implies`, `forall`, `exists` and function application, put up for judgment. `claim` and `goal` are `LEN-L0-001` in an ontology-only run |
 | Premises | Facts selected by relation with `r.premises`; rules selected with `r.uses_rule`; claims a resolver takes as premises with `r.assumes` |
-| Goals | Propositions; a claim's name stands for its proposition, so `not C` requests a refutation |
+| Goals | Propositions; a claim's name stands for its proposition, so `not C` requests a refutation. After 0.2.0: a goal with parameters asks which names satisfy it, `horn` supplies them, and the record keeps them under `answers` |
 | Resolution | Typed resolver/backend objects; explicit or relation-based routing |
 | Extensions | `extension.toml` binds declarations to native symbols; `.len/config.toml` allows them; `len extensions` shows coverage |
 | Plan and apply | Read-only planning; `horn` derivation and `lean` proof checking; artifacts and records per goal |
 | Maintenance | Input digests, cached results, stale-input detection, protection of edited/deleted records |
 | Other backends | Rust and HQL execution remain unimplemented |
-| Further formalism | Composite forms, nested binding scopes, output goals, term equality and literals remain open |
+| Further formalism | Declared binders, answers other than names, term equality and literals remain open |
 | Knowledge feedback | Typed judgment construction, dependency scheduling and cross-goal result reuse remain open |
 | HMD integration | Cards and code cells remain unimplemented |
 

@@ -3,20 +3,20 @@
 A companion card of [[LEN-0019]]: why the connectives get declarations, what
 a checked proposition looks like afterwards, and what each reader of it does.
 
-## The boundary today
+## The boundary before
 
-`src/syntax.rs` reserves six words and parses them. `src/core/mod.rs` has a
+`src/syntax.rs` reserved six words and parsed them. `src/core/mod.rs` had a
 variant of `Prop` for each: `Not`, `And`, `Or`, `Implies`, `Forall`,
-`Exists`. `src/lean/mod.rs` turns each variant into a Lean connective, and
-`src/horn/` accepts the one shape `forall xs { p1 and ... and pn implies q }`.
-So the compiler owns six words and their one meaning, and a library can add
-none.
+`Exists`. `src/lean/mod.rs` turned each variant into a Lean connective, and
+`src/horn/` accepted the one shape `forall xs { p1 and ... and pn implies q }`.
+So the compiler owned six words and their one meaning, and a library could
+add none.
 
 The cross-context notes ask for the opposite end: nothing reserved, every
 operator declared with `form`, precedence included. That would change every
 module that writes `and`.
 
-## The boundary proposed
+## The boundary now
 
 The words and their grammar stay with the compiler. Their identity moves to
 a module.

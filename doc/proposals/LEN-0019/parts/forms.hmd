@@ -1,6 +1,6 @@
 # Forms beyond one atom
 
-A companion card of [[LEN-0019]]: what a form does today, and what each
+A companion card of [[LEN-0019]]: what a form did before the proposal, and what each
 extension in the proposal adds, by example. The rules are in the proposal;
 this card shows them at work.
 
@@ -12,13 +12,13 @@ is that mechanism with a different expansion.
 | Form | Declared in | Captures | Expands to | State |
 | --- | --- | --- | --- | --- |
 | relation form | a `rel` | the relation's parameters | one atom | built |
-| scoped form | a `rel` | header and row parameters | one atom per row | built, one level |
-| nested scoped form | a `rel` | parameters at each level | one atom per innermost row | proposed |
-| function form | a `fn` | the function's parameters | one term | proposed |
-| operator form | a `rel` with `Prop` parameters | propositions | one atom over propositions | proposed |
-| composite form | a module | its own typed parameters | one proposition | proposed |
+| scoped form | a `rel` | header and row parameters | one atom per row | built |
+| nested scoped form | a `rel` | parameters at each level | one atom per innermost row | built |
+| function form | a `fn` | the function's parameters | one term | built |
+| operator form | a `rel` with `Prop` parameters | propositions | one atom over propositions | built |
+| composite form | a module | its own typed parameters | one proposition | built |
 
-## What is built
+## What was built before
 
 A relation gets any number of notations, in words or symbols, with its
 arguments in any order.
@@ -61,8 +61,8 @@ for the library, not for the grammar.
 
 ## Notation for terms
 
-A function has only its call notation today, so `contains(intersection(a, b), x)`
-cannot be written the way it is read. With a form on the function:
+A function had only its call notation, so `contains(intersection(a, b), x)`
+could not be written the way it is read. With a form on the function:
 
 ```len
 fn intersection(a: Interval, b: Interval) -> Interval {

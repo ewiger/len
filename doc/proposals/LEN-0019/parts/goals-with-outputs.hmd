@@ -5,7 +5,7 @@ object, and how that differs from the three things it resembles.
 
 ## Whether and which
 
-A goal today asks whether its proposition can be established.
+A goal without parameters asks whether its proposition can be established.
 
 ```len
 goal VerifyProof { q.establishes(Proof, Meaning, Review) }

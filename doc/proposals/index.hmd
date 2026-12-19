@@ -145,5 +145,5 @@ flowchart BT
 | [LEN-0016](LEN-0016/index.hmd) | implemented in part | Modules: files and cards under a module root, imports and visibility, as in HQL |
 | [LEN-0017](LEN-0017/index.hmd) | implemented in part | Relational L1: forms, typed rules and configured goals |
 | [LEN-0018](LEN-0018/index.hmd) | implemented in part | Extensions, compound propositions, rules and queries |
-| [LEN-0019](LEN-0019/index.hmd) | drafted | Universal L1: the ontology defines the syntax |
+| [LEN-0019](LEN-0019/index.hmd) | implemented in part | Universal L1: the ontology defines the syntax |
 | [LEN-0020](LEN-0020/index.hmd) | drafted | Cross-context truth: the evidence square |

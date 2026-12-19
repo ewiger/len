@@ -56,7 +56,7 @@ cards
 | [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | implemented in part | 5    |
 | [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | 5    |
 | [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | implemented in part | 6    |
-| [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | drafted             | 7    |
+| [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | implemented in part | 7    |
 | [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | 8    |
 | [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | implemented in part | 8    |
 | [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | 10   |
