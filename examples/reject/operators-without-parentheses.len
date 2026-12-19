@@ -1,0 +1,18 @@
+// Two operators side by side have no declared precedence, so the line has
+// two readings and neither is chosen: write `possibly (a until b)` or
+// `(possibly a) until b`.
+
+module reject.operators_without_parentheses
+
+type Service
+const Api: Service
+rel up(s: Service)
+rel down(s: Service)
+rel possibility(p: Prop) {
+    form prefix: possibly p
+}
+rel until(a: Prop, b: Prop) {
+    form infix: a until b
+}
+
+claim Unclear { possibly down(Api) until up(Api) }

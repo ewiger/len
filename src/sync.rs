@@ -50,6 +50,10 @@ pub struct ResultEntry {
     /// What the artifact is: `derivation`, `model`.
     pub kind: String,
     pub summary: String,
+    /// The values a goal with parameters was answered with, one entry per
+    /// tuple. A record of any other goal has no such key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<crate::core::backend::Answer>,
 }
 
 /// A conclusion about a claim in a context: one of the context's truth
@@ -340,6 +344,7 @@ mod tests {
                 artifact: proof.clone(),
                 kind: "derivation".into(),
                 summary: "proved in 2 clause steps".into(),
+                answers: Vec::new(),
             }],
             conclusions: vec![Conclusion {
                 context: "Family".into(),

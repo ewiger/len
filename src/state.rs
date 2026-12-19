@@ -90,6 +90,8 @@ pub struct Pending {
     pub artifact: String,
     pub kind: String,
     pub summary: String,
+    /// The values a goal with parameters was answered with.
+    pub answers: Vec<crate::core::backend::Answer>,
 }
 
 /// The state of one working copy: `.len/state/` under the project.
@@ -132,6 +134,10 @@ impl State {
             artifact: field("artifact")?,
             kind: field("kind")?,
             summary: field("summary")?,
+            answers: value
+                .get("answers")
+                .and_then(|answers| serde_json::from_value(answers.clone()).ok())
+                .unwrap_or_default(),
         })
     }
 
@@ -150,6 +156,7 @@ impl State {
             "artifact": pending.artifact,
             "kind": pending.kind,
             "summary": pending.summary,
+            "answers": pending.answers,
         });
         let mut text = serde_json::to_string_pretty(&value).map_err(io::Error::other)?;
         text.push('\n');
@@ -262,6 +269,7 @@ mod tests {
             artifact: digest::sha256(b"proof"),
             kind: "derivation".into(),
             summary: "proved in 2 clause steps".into(),
+            answers: Vec::new(),
         }
     }
 

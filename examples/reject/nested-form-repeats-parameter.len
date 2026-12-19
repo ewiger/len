@@ -1,0 +1,8 @@
+// A nested form mentions every parameter exactly once across its levels.
+
+module reject.nested_form_repeats_parameter
+
+type Place
+rel route(start: Place, via: Place, end: Place) {
+    form legs: leaving(start) { through(start, via) { end } }
+}

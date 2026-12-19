@@ -255,4 +255,8 @@ sorting.len:31:15: error[LEN-TYPE-001]: `SortExists` is of type `ClaimRef`, expe
 | `RuleRef` | this place holds a rule, by name |
 | `ClaimRef` | this place holds a claim, by name |
 
+A form can do more than respell one relation: it can spell a term, nest a
+table in a table, and stand for a whole proposition.
+[[/book/04-notation/index|The fourth chapter]] is about that.
+
 Next: [[modules|splitting an ontology over files]].

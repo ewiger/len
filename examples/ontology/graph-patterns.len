@@ -1,0 +1,62 @@
+// A typed graph and the patterns of Cypher, declared and not built in.
+// Ladybug and Kuzu use a typed dialect: node and relationship tables are
+// declared, and an edge between the wrong tables is refused. Here the schema
+// is the ontology:
+//
+//   CREATE NODE TABLE Person(...)                     type Person
+//   CREATE REL TABLE FOLLOWS(FROM Person TO Person)   rel follows(a: Person, b: Person)
+//
+// `(a)-[:LABEL]->(b)` is a form of the relation, parentheses included, and
+// a variable-length path `(a)-[:LABEL*]->(b)` is a second relation that two
+// rules derive. A query is then a graph pattern, and a typed variable is a
+// labelled node: `(who: Person)`. The refused edge is
+// reject/graph-edge-wrong-type.len.
+//
+// `MATCH ... WHERE ... RETURN` has no form: `?-` is the query, `and` joins
+// its patterns, and every variable is returned. A path of two edges is two
+// patterns that share a node.
+
+module ontology.graph_patterns
+
+type Person
+type City
+
+const Ada, Bo, Cy, Di: Person
+const Minsk, Geneva: City
+
+rel follows(a: Person, b: Person) {
+    form edge: (a)-[:FOLLOWS]->(b)
+}
+rel follows_far(a: Person, b: Person) {
+    form path: (a)-[:FOLLOWS*]->(b)
+}
+rel lives_in(person: Person, city: City) {
+    form edge: (person)-[:LIVES_IN]->(city)
+}
+
+fact (Ada)-[:FOLLOWS]->(Bo)
+fact (Bo)-[:FOLLOWS]->(Cy)
+fact (Di)-[:FOLLOWS]->(Ada)
+fact (Bo)-[:LIVES_IN]->(Minsk)
+fact (Cy)-[:LIVES_IN]->(Geneva)
+fact (Di)-[:LIVES_IN]->(Geneva)
+
+/// A path of one edge.
+rule OneEdge {
+    forall a, b: Person { (a)-[:FOLLOWS]->(b) implies (a)-[:FOLLOWS*]->(b) }
+}
+/// An edge and then a path.
+rule EdgeThenPath {
+    forall a, b, c: Person {
+        (a)-[:FOLLOWS]->(b) and (b)-[:FOLLOWS*]->(c) implies (a)-[:FOLLOWS*]->(c)
+    }
+}
+
+// MATCH (Ada)-[:FOLLOWS]->(who:Person) RETURN who
+?- (Ada)-[:FOLLOWS]->(who: Person)
+// MATCH (Ada)-[:FOLLOWS*]->(who:Person) RETURN who
+?- (Ada)-[:FOLLOWS*]->(who: Person)
+// MATCH (Ada)-[:FOLLOWS*]->(who:Person)-[:LIVES_IN]->(where:City) RETURN who, where
+?- (Ada)-[:FOLLOWS*]->(who: Person) and (who)-[:LIVES_IN]->(where: City)
+// MATCH (a:Person)-[:LIVES_IN]->(Geneva), (a)-[:FOLLOWS*]->(Bo) RETURN a
+?- (a: Person)-[:LIVES_IN]->(Geneva) and (a)-[:FOLLOWS*]->(Bo)

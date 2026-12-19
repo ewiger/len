@@ -1,0 +1,10 @@
+// A composite form is replaced by its body, so two forms that use each other
+// would never finish expanding.
+
+module reject.forms_expand_into_each_other
+
+type Person
+rel parent(elder: Person, child: Person)
+
+form above(a: Person, b: Person): a above b { b below a }
+form below(a: Person, b: Person): a below b { b above a }

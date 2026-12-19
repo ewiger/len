@@ -345,7 +345,9 @@ fn compound_claims_are_typed_and_horn_reads_only_clauses() {
     );
     rejects(&format!("{base}goal G {{ p(A) and }}"), "LEN-SYNTAX-001");
     rejects(&format!("{base}claim C {{ p(A)\nq(A) }}"), "LEN-CLAIM-001");
-    rejects(&format!("{base}goal G(x:T) {{ p(x) }}"), "LEN-SYNTAX-001");
+    // A goal names only what is declared: a parameter (LEN-0019) or a name.
+    rejects(&format!("{base}goal G {{ p(x) }}"), "LEN-NAME-001");
+    rejects(&format!("{base}goal G(x:T {{ p(x) }}"), "LEN-SYNTAX-001");
     // Precedence: `not` binds tightest, then `and`, `or`, `implies`.
     let m = checked(
         &format!("{base}claim C {{ not p(A) and q(A) or p(A) implies q(A) }}"),
@@ -552,8 +554,8 @@ fn cache_identity_includes_module_and_the_requested_proposition() {
     m.path = "another".into();
     assert_ne!(original, digest(&m));
     m.path = "example".into();
-    if let Prop::And(parts) = &mut m.requests[0].prop {
-        parts.reverse();
+    if let Prop::Atom(conjunction) = &mut m.requests[0].prop {
+        conjunction.args.reverse();
     }
     assert_ne!(original, digest(&m));
 }

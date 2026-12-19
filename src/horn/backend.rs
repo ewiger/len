@@ -9,10 +9,12 @@
 
 use std::collections::BTreeSet;
 
-use crate::core::backend::{Artifact, Backend, Finished, Inputs, Outcome as Settled};
+use crate::core::backend::{Answer, Artifact, Backend, Finished, Inputs, Outcome as Settled};
 use crate::core::Clause;
 
-use crate::horn::{parse_program, prove, Atom, Derivation, Justification, Outcome, Program, Term};
+use crate::horn::{
+    evaluate, parse_program, prove, Atom, Derivation, Justification, Outcome, Program, Term,
+};
 
 /// The built-in backend `horn`, under least-fixed-point semantics.
 pub struct HornBackend;
@@ -32,6 +34,9 @@ impl Backend for HornBackend {
 
     fn run(&self, inputs: &Inputs) -> Result<Finished, String> {
         let (program, query) = program(inputs)?;
+        if !inputs.parameters.is_empty() {
+            return Ok(answers(inputs, &program, &query));
+        }
         let outcome = prove(&program, &query);
         let (settled, kind, summary) = match &outcome {
             Outcome::Proved(derivation) => {
@@ -60,7 +65,78 @@ impl Backend for HornBackend {
                 bytes,
             },
             summary,
+            answers: Vec::new(),
         })
+    }
+}
+
+/// The relation the answers of a goal with parameters are collected in. `$`
+/// cannot be written in LEN, so it collides with nothing declared.
+const GOAL: &str = "$len.goal";
+
+/// Settles a goal with parameters: every tuple of names the premises give
+/// for them, each with its derivation. No tuple is an unsatisfied run, which
+/// says what these premises give and never that no value exists.
+fn answers(inputs: &Inputs, program: &Program, query: &Atom) -> Finished {
+    let model = evaluate(program);
+    // An extension may bind a constant to a name of its own program; an
+    // answer is given by the name LEN declares.
+    let declared = |native: &str| {
+        inputs
+            .constants
+            .iter()
+            .find(|id| inputs.native("constants", id).unwrap_or(id) == native)
+            .map_or_else(|| native.to_string(), Clone::clone)
+    };
+    let mut found = Vec::new();
+    let mut entries = Vec::new();
+    // The model is sorted, so the answers are.
+    for fact in model.facts() {
+        if fact.atom.relation != query.relation {
+            continue;
+        }
+        let answer: Answer = inputs
+            .parameters
+            .iter()
+            .zip(&fact.atom.args)
+            .map(|((name, _), value)| (name.clone(), declared(value.name())))
+            .collect();
+        let values = serde_json::to_string(&answer).expect("names serialize");
+        let derivation = model
+            .derivation(&fact.atom)
+            .map_or_else(|| "null".to_string(), |d| d.to_json());
+        entries.push(format!(
+            "{{\"values\":{values},\"derivation\":{derivation}}}"
+        ));
+        found.push(answer);
+    }
+    if found.is_empty() {
+        let size = model.len();
+        let mut bytes = Outcome::NotDerived { model }.to_json().into_bytes();
+        bytes.push(b'\n');
+        return Finished {
+            outcome: Settled::Unsatisfied,
+            artifact: Artifact {
+                kind: "model".to_string(),
+                bytes,
+            },
+            summary: format!("no answer derived; the least model has {size} atoms"),
+            answers: found,
+        };
+    }
+    let noun = if found.len() == 1 {
+        "answer"
+    } else {
+        "answers"
+    };
+    Finished {
+        outcome: Settled::Satisfied,
+        artifact: Artifact {
+            kind: "answers".to_string(),
+            bytes: format!("{{\"answers\":[{}]}}\n", entries.join(",")).into_bytes(),
+        },
+        summary: format!("{} {noun} derived", found.len()),
+        answers: found,
     }
 }
 
@@ -121,19 +197,41 @@ fn program(inputs: &Inputs) -> Result<(Program, Atom), String> {
             body: clause.body.iter().map(|a| atom(a, &vars)).collect(),
         });
     }
-    let Some(atoms) = inputs.proposition.ground_atoms() else {
+    let unknowns: Vec<String> = inputs.parameters.iter().map(|(n, _)| n.clone()).collect();
+    let atoms = if unknowns.is_empty() {
+        inputs.proposition.ground_atoms()
+    } else {
+        inputs.proposition.atoms()
+    };
+    let Some(atoms) = atoms else {
+        let what = if unknowns.is_empty() {
+            "ground atoms"
+        } else {
+            "atoms over names and the goal's parameters"
+        };
         return Err(format!(
-            "`horn` answers a conjunction of ground atoms, and goal `{}` requests `{}`",
+            "`horn` answers a conjunction of {what}, and goal `{}` requests `{}`",
             inputs.goal, inputs.proposition
         ));
     };
-    let query = if atoms.len() == 1 {
+    if let Some(unknown) = unknowns
+        .iter()
+        .find(|unknown| !atoms.iter().any(|a| a.args.contains(unknown)))
+    {
+        return Err(format!(
+            "goal `{}` asks for `{unknown}`, which its proposition does not mention",
+            inputs.goal
+        ));
+    }
+    let query = if atoms.len() == 1 && unknowns.is_empty() {
         atom(&atoms[0], &[])
     } else {
-        let query = Atom::new("$len.goal", Vec::new());
+        // The head holds the parameters, so that each tuple the premises
+        // give for them is one atom of the model.
+        let query = Atom::new(GOAL, unknowns.iter().cloned().map(Term::Var).collect());
         clauses.push(crate::horn::Clause {
             head: query.clone(),
-            body: atoms.iter().map(|a| atom(a, &[])).collect(),
+            body: atoms.iter().map(|a| atom(a, &unknowns)).collect(),
         });
         query
     };
@@ -165,12 +263,12 @@ mod tests {
     fn family() -> Inputs {
         use crate::core::Term::Var;
         let person = Type::Named("Person".into());
-        let direct = Prop::Forall(
+        let direct = Prop::forall(
             vec![("x".into(), person.clone()), ("y".into(), person)],
-            Box::new(Prop::Implies(
-                Box::new(app("parent", &[Var("x".into()), Var("y".into())])),
-                Box::new(app("ancestor", &[Var("x".into()), Var("y".into())])),
-            )),
+            Prop::implies(
+                app("parent", &[Var("x".into()), Var("y".into())]),
+                app("ancestor", &[Var("x".into()), Var("y".into())]),
+            ),
         );
         let goal = atom("ancestor", &["Alice", "Carol"]);
         Inputs {
@@ -179,6 +277,7 @@ mod tests {
             resolver: "Family".into(),
             context: "World".into(),
             backend: "horn".into(),
+            parameters: Vec::new(),
             proposition: Prop::Atom(Application::from(&goal)),
             requested: vec![goal],
             fields: Vec::new(),
@@ -225,12 +324,12 @@ mod tests {
     fn what_the_evaluator_cannot_answer_is_not_admitted() {
         assert_eq!(HornBackend.admits(&family()), Ok(()));
         let mut open = family();
-        open.proposition = Prop::Not(Box::new(open.proposition.clone()));
+        open.proposition = Prop::not(open.proposition.clone());
         let reason = HornBackend.admits(&open).expect_err("a negation");
         assert!(reason.contains("ground atoms"), "{reason}");
 
         let mut disjunctive = family();
-        disjunctive.rules[0].1 = Prop::Or(vec![]);
+        disjunctive.rules[0].1 = Prop::or(vec![]);
         let reason = HornBackend.admits(&disjunctive).expect_err("not a clause");
         assert!(
             reason.contains("rule `Direct` is not a Horn clause"),

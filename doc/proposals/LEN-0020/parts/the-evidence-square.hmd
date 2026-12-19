@@ -1,0 +1,146 @@
+# The evidence square
+
+A companion card of [[LEN-0020]]: the set of truth values, its two orders,
+its operations, and a model of it that Lean has checked.
+
+## The square
+
+A value is a point with two coordinates, support and refutation, each from 0
+to 1.
+
+```text
+refutation
+    1  False ─────────────── Both
+       │                      │
+       │        conflict      │
+       │      ╱               │
+       │    ╱  the diagonal   │
+       │  ╱    of one degree  │
+    0  Neither ───────────── True
+       0                      1   support
+```
+
+- The four corners are the four values of Belnap and Dunn, and of the
+  `four_valued` contexts of the earlier design.
+- The two corners `True` and `False` are a two-valued context.
+- The line from `False` to `True`, where the coordinates add up to one, is
+  where a single degree lives: a probability, or a fuzzy degree. A value
+  there says "supported to 0.8, and so refuted to 0.2".
+- Everything off that line is what one degree cannot say. Below it there is
+  less evidence than a full account would need, down to `Neither`. Above it
+  the evidence conflicts, up to `Both`.
+
+The numbers are degrees of what has been recorded. They are not chances
+that the claim is true, and LEN does no arithmetic with them.
+
+## Two orders
+
+| Order | `a` is below `b` when | Least | Greatest |
+| --- | --- | --- | --- |
+| truth | support of `a` is no larger and refutation of `a` is no smaller | `False` | `True` |
+| information | support and refutation of `a` are both no larger | `Neither` | `Both` |
+
+More evidence moves a value up the information order. It may move it either
+way in the truth order. `True` and `False` are not comparable in
+information: neither says more than the other.
+
+## Operations
+
+| Operation | Support | Refutation | Used for |
+| --- | --- | --- | --- |
+| `not a` | refutation of `a` | support of `a` | the operator `std.logic.negation` |
+| `a and b` | the smaller | the larger | `std.logic.conjunction`: the meet in the truth order |
+| `a or b` | the larger | the smaller | `std.logic.disjunction`: the join in the truth order |
+| combine | the larger | the larger | putting two sources together: the join in the information order |
+
+Some consequences are worth seeing once, because they differ from two
+values.
+
+| Expression | Value | Why it matters |
+| --- | --- | --- |
+| `not Both` | `Both` | a conflict is not resolved by negating it |
+| `not Neither` | `Neither` | no evidence against is not evidence for |
+| `Both and Neither` | `False` | the two unusual corners do not behave like one "unknown" |
+| `Both or Neither` | `True` | the same, on the other side |
+| `a and not a` at (0.6, 0.3) | (0.3, 0.6) | a contradiction has a value like any other, and nothing follows from it for other claims |
+| combine of `True` and `False` | `Both` | conflicting sources give conflict, not an error |
+
+Because every operation only selects or exchanges coordinates, each number
+in a result is a number that was declared. A recorded value can be traced
+to the evidence that supplied each of its two coordinates.
+
+## What is not fixed
+
+Minimum and maximum are one choice. They are the one this proposal makes
+for `not`, `and` and `or`, because they need no arithmetic, agree with the
+four-valued tables at the corners and with two-valued logic at `True` and
+`False`. The proposal does not choose:
+
+- an implication. `not a or b` is one candidate; it loses inferences that
+  hold classically, and others keep different ones;
+- quantifiers, which are the bounds of the body's values over a domain, and
+  need that domain to be stated;
+- a way to count independent sources. Combining by maximum is idempotent:
+  the same evidence twice changes nothing, and neither do two different
+  sources of equal strength;
+- which values are good enough to act on.
+
+## A model in Lean
+
+The definitions below were checked with Lean 4.36.0 on 2026-12-06, with no
+library beyond Lean's own. The four laws hold by unfolding, for any carrier
+with a minimum and a maximum, and Lean reports that they depend on no
+axioms. The corners are the square over `Bool`.
+
+```lean
+/-- A value of the evidence square over a carrier `L`. -/
+structure Evidence (L : Type) where
+  support : L
+  refutation : L
+deriving DecidableEq, Repr
+
+namespace Evidence
+variable {L : Type}
+
+def not (a : Evidence L) : Evidence L := ⟨a.refutation, a.support⟩
+def and [Min L] [Max L] (a b : Evidence L) : Evidence L :=
+  ⟨min a.support b.support, max a.refutation b.refutation⟩
+def or [Min L] [Max L] (a b : Evidence L) : Evidence L :=
+  ⟨max a.support b.support, min a.refutation b.refutation⟩
+/-- What two sources say together. -/
+def join [Max L] (a b : Evidence L) : Evidence L :=
+  ⟨max a.support b.support, max a.refutation b.refutation⟩
+
+theorem not_not (a : Evidence L) : not (not a) = a := rfl
+theorem not_and [Min L] [Max L] (a b : Evidence L) : not (and a b) = or (not a) (not b) := rfl
+theorem not_or [Min L] [Max L] (a b : Evidence L) : not (or a b) = and (not a) (not b) := rfl
+theorem not_join [Max L] (a b : Evidence L) : not (join a b) = join (not a) (not b) := rfl
+end Evidence
+
+/-- The four corners: the square over `Bool`, with `false` below `true`. -/
+instance : Min Bool := ⟨fun a b => a && b⟩
+instance : Max Bool := ⟨fun a b => a || b⟩
+def neither : Evidence Bool := ⟨false, false⟩
+def true_ : Evidence Bool := ⟨true, false⟩
+def false_ : Evidence Bool := ⟨false, true⟩
+def both : Evidence Bool := ⟨true, true⟩
+
+example : Evidence.join true_ false_ = both := by decide
+example : Evidence.and true_ false_ = false_ := by decide
+example : Evidence.or true_ false_ = true_ := by decide
+example : Evidence.and both neither = false_ := by decide
+example : Evidence.or both neither = true_ := by decide
+example : Evidence.not both = both := by decide
+example : Evidence.not neither = neither := by decide
+#print axioms Evidence.not_and
+```
+
+```text
+'Evidence.not_and' does not depend on any axioms
+```
+
+This is a model of the values, in Lean's own logic. It is not a translation
+of evidence into Lean propositions. A conflicting value MUST NOT be handed
+to Lean as a proposition together with its negation: that would be an
+inconsistent set of hypotheses, from which Lean proves anything. Support and
+refutation stay two separate things on the Lean side as well.

@@ -1,0 +1,8 @@
+// A form of a function spells a term, and a term has no rows.
+
+module reject.function_form_with_rows
+
+type Interval
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form scoped: within(a) { b }
+}

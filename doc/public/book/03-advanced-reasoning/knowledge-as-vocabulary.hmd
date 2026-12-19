@@ -148,6 +148,8 @@ fact t.truth_domain(OpenWorld, InformationStates)
 fact t.truth_domain(ClosedDataset, BooleanDomain)
 fact t.belongs(True, BooleanDomain)
 fact t.belongs(False, BooleanDomain)
+fact t.belongs(True, InformationStates)
+fact t.belongs(False, InformationStates)
 fact t.belongs(Neither, InformationStates)
 fact t.belongs(Both, InformationStates)
 ```
@@ -157,6 +159,21 @@ Evidence can be missing, and it can conflict, so its context needs two more:
 *neither*, when nothing speaks either way, and *both*, when something
 speaks each way. This is Belnap's four-valued logic, which was designed for
 exactly this: a database that is told things by sources that may disagree.
+
+The value sets nest: the two values of a proof are two of the four. The
+contexts do not nest the same way, and the example says how they do relate:
+
+```len
+// The dataset context adds an assumption: the dataset is all there is.
+fact k.narrows(ClosedDataset, OpenWorld)
+```
+
+A narrower context assumes more, so fewer situations fit it and more
+follows in it. What holds in the open world holds on the dataset. A
+conclusion reached on the dataset goes the other way only if it did not use
+the added assumption: "this row breaks the specification" does, and "no
+case breaks it, because no row does" does not. The fact describes; no value
+moves because of it.
 
 Prolog's negation as failure is, in these terms, a mapping from one domain
 to the other that sends *neither* to *false*. The example declares a mapping

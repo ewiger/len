@@ -392,8 +392,16 @@ fn report(
             "relations": relations,
             "facts": module.facts.iter().map(ToString::to_string).collect::<Vec<_>>(),
             "claims": claims,
-            "goals": module.requests.iter().map(|r| json!({ "name": r.name, "claim": r.claim,
-                "proposition": r.prop.to_string() })).collect::<Vec<_>>(),
+            "goals": module.requests.iter().map(|r| {
+                let mut goal = json!({ "name": r.name, "claim": r.claim,
+                    "proposition": r.prop.to_string() });
+                if !r.params.is_empty() {
+                    goal["parameters"] = r.params.iter()
+                        .map(|(name, ty)| json!({ "name": name, "type": ty.to_string() }))
+                        .collect();
+                }
+                goal
+            }).collect::<Vec<_>>(),
         },
     });
     if !module.rules.is_empty() {
@@ -433,9 +441,32 @@ fn report(
             .functions
             .iter()
             .map(|function| {
-                json!({ "name": function.name, "signature": function.signature().to_string() })
+                let mut entry =
+                    json!({ "name": function.name, "signature": function.signature().to_string() });
+                if !function.forms.is_empty() {
+                    let forms: Map<String, Value> = function
+                        .forms
+                        .iter()
+                        .map(|form| (form.name.clone(), json!(form.text(&function.params))))
+                        .collect();
+                    entry["forms"] = Value::Object(forms);
+                }
+                entry
             })
             .collect::<Vec<_>>());
+    }
+    if !module.composites.is_empty() {
+        let forms: Map<String, Value> = module
+            .composites
+            .iter()
+            .map(|composite| {
+                let expands = composite.body.as_ref().map(ToString::to_string);
+                let entry = json!({ "pattern": composite.form.text(&composite.params),
+                    "expands": expands });
+                (composite.name.clone(), entry)
+            })
+            .collect();
+        result["elaborated"]["forms"] = Value::Object(forms);
     }
     if !module.docs.is_empty() {
         result["elaborated"]["docs"] = json!(module.docs);

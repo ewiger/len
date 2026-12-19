@@ -1,0 +1,167 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "ApplicationsAreTyped": "forall e: Term, f: Term, x: Term { application(e, f, x) implies exists t: Ty { has_type(Empty, e, t) } }",
+      "OneIsANumber": "has_type(Empty, One, Nat)"
+    },
+    "constants": {
+      "Calculus": "std.knowledge.Context",
+      "Checker": "std.resolution.Resolver",
+      "Empty": "Env",
+      "Flag": "Ty",
+      "Horn": "std.resolution.Backend",
+      "IsZero": "Term",
+      "Nat": "Ty",
+      "NatToFlag": "Ty",
+      "NatToNat": "Ty",
+      "Nonsense": "Term",
+      "One": "Term",
+      "OneIsZero": "Term",
+      "Succ": "Term",
+      "Zero": "Term"
+    },
+    "docs": {
+      "Application": "A function applied to an argument of its domain has its codomain.",
+      "ApplicationsAreTyped": "Every application has a type. False here: `Nonsense` has none."
+    },
+    "facts": [
+      "function_type(NatToNat, Nat, Nat)",
+      "function_type(NatToFlag, Nat, Flag)",
+      "application(One, Succ, Zero)",
+      "application(OneIsZero, IsZero, One)",
+      "application(Nonsense, Succ, IsZero)",
+      "has_type(Empty, Zero, Nat)",
+      "has_type(Empty, Succ, NatToNat)",
+      "has_type(Empty, IsZero, NatToFlag)",
+      "std.resolution.premises(Checker, has_type)",
+      "std.resolution.premises(Checker, function_type)",
+      "std.resolution.premises(Checker, application)",
+      "std.resolution.uses_rule(Checker, Application)",
+      "std.resolution.resolves_with(CheckOne, Checker)",
+      "std.resolution.resolves_with(CheckTest, Checker)",
+      "std.resolution.resolves_with(CheckNonsense, Checker)",
+      "std.resolution.resolves_with(CheckAll, Checker)"
+    ],
+    "goals": [
+      {
+        "claim": "OneIsANumber",
+        "name": "CheckOne",
+        "proposition": "has_type(Empty, One, Nat)"
+      },
+      {
+        "claim": null,
+        "name": "CheckTest",
+        "proposition": "has_type(Empty, OneIsZero, Flag)"
+      },
+      {
+        "claim": null,
+        "name": "CheckNonsense",
+        "proposition": "has_type(Empty, Nonsense, Nat)"
+      },
+      {
+        "claim": "ApplicationsAreTyped",
+        "name": "CheckAll",
+        "proposition": "forall e: Term, f: Term, x: Term { application(e, f, x) implies exists t: Ty { has_type(Empty, e, t) } }"
+      }
+    ],
+    "objects": [
+      {
+        "name": "Horn",
+        "type": "std.resolution.Backend",
+        "value": {
+          "name": {
+            "kind": "string",
+            "value": "horn"
+          }
+        }
+      },
+      {
+        "name": "Calculus",
+        "type": "std.knowledge.Context",
+        "value": {
+          "description": {
+            "kind": "string",
+            "value": "A calculus of numbers and tests on them"
+          }
+        }
+      },
+      {
+        "name": "Checker",
+        "type": "std.resolution.Resolver",
+        "value": {
+          "backend": {
+            "kind": "ref",
+            "value": "Horn"
+          },
+          "context": {
+            "kind": "ref",
+            "value": "Calculus"
+          }
+        }
+      }
+    ],
+    "relations": [
+      {
+        "forms": {
+          "judgment": "env ⊢ term : : ty"
+        },
+        "relation": "has_type(env: Env, term: Term, ty: Ty)"
+      },
+      {
+        "forms": {
+          "arrow": "ty = domain → codomain"
+        },
+        "relation": "function_type(ty: Ty, domain: Ty, codomain: Ty)"
+      },
+      {
+        "forms": {
+          "juxtaposed": "term = function · argument"
+        },
+        "relation": "application(term: Term, function: Term, argument: Term)"
+      }
+    ],
+    "rules": {
+      "Application": "forall g: Env, e: Term, f: Term, x: Term, t: Ty, a: Ty, b: Ty { (application(e, f, x) and function_type(t, a, b) and has_type(g, f, t) and has_type(g, x, a)) implies has_type(g, e, b) }"
+    },
+    "types": [
+      "Term",
+      "Ty",
+      "Env"
+    ]
+  },
+  "module": "formal.typing_judgment",
+  "path": "formal/typing-judgment.len",
+  "queries": [
+    {
+      "answers": [
+        {
+          "what": "Flag"
+        }
+      ],
+      "holds": true,
+      "line": 52,
+      "name": "?1",
+      "query": "has_type(Empty, OneIsZero, what)"
+    },
+    {
+      "answers": [],
+      "holds": false,
+      "line": 53,
+      "name": "?2",
+      "query": "has_type(Empty, Nonsense, what)"
+    },
+    {
+      "answers": [
+        {
+          "which": "OneIsZero"
+        }
+      ],
+      "holds": true,
+      "line": 54,
+      "name": "?3",
+      "query": "has_type(Empty, which, Flag)"
+    }
+  ],
+  "status": "ok"
+}

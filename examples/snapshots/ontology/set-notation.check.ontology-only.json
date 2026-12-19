@@ -1,0 +1,129 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Ada": "Thing",
+      "Bo": "Thing",
+      "Cy": "Thing",
+      "Engineers": "Collection",
+      "Everyone": "Collection",
+      "Staff": "Collection"
+    },
+    "docs": {
+      "Inclusion": "A member of a collection is a member of every collection that includes it."
+    },
+    "facts": [
+      "member(Ada, Engineers)",
+      "member(Bo, Staff)",
+      "member(Cy, Everyone)",
+      "included(Engineers, Staff)",
+      "included(Staff, Everyone)"
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "english": "x is in s",
+          "listed": "members_of ( s ) { x }",
+          "symbol": "x ∈ s"
+        },
+        "relation": "member(x: Thing, s: Collection)"
+      },
+      {
+        "forms": {
+          "english": "every a is b",
+          "symbol": "a ⊆ b"
+        },
+        "relation": "included(a: Collection, b: Collection)"
+      }
+    ],
+    "rules": {
+      "Inclusion": "forall x: Thing, a: Collection, b: Collection { (member(x, a) and included(a, b)) implies member(x, b) }"
+    },
+    "types": [
+      "Thing",
+      "Collection"
+    ]
+  },
+  "module": "ontology.set_notation",
+  "path": "ontology/set-notation.len",
+  "queries": [
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 37,
+      "name": "?1",
+      "query": "member(Ada, Everyone)"
+    },
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 38,
+      "name": "?2",
+      "query": "member(Ada, Everyone)"
+    },
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 39,
+      "name": "?3",
+      "query": "member(Ada, Everyone)"
+    },
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 40,
+      "name": "?4",
+      "query": "member(Ada, Everyone)"
+    },
+    {
+      "answers": [
+        {
+          "who": "Ada"
+        },
+        {
+          "who": "Bo"
+        }
+      ],
+      "holds": true,
+      "line": 43,
+      "name": "?5",
+      "query": "member(who, Staff)"
+    },
+    {
+      "answers": [
+        {
+          "who": "Ada"
+        },
+        {
+          "who": "Bo"
+        }
+      ],
+      "holds": true,
+      "line": 44,
+      "name": "?6",
+      "query": "member(who, Staff)"
+    },
+    {
+      "answers": [
+        {
+          "where": "Everyone"
+        }
+      ],
+      "holds": true,
+      "line": 45,
+      "name": "?7",
+      "query": "member(Cy, where)"
+    }
+  ],
+  "status": "ok"
+}

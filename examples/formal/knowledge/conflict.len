@@ -21,10 +21,14 @@ claim DomainAlignment { k.equivalent(GeneralValidity, DatasetValidity, Review) }
 claim MappingPreservesInformation { t.preserves_information(Export, DomainAlignment) }
 fact k.interprets(OpenInterpretation, GeneralValidity, OpenWorld)
 fact k.interprets(DatasetInterpretation, DatasetValidity, ClosedDataset)
+// The dataset context adds an assumption: the dataset is all there is.
+fact k.narrows(ClosedDataset, OpenWorld)
 fact t.truth_domain(OpenWorld, InformationStates)
 fact t.truth_domain(ClosedDataset, BooleanDomain)
 fact t.belongs(True, BooleanDomain)
 fact t.belongs(False, BooleanDomain)
+fact t.belongs(True, InformationStates)
+fact t.belongs(False, InformationStates)
 fact t.belongs(Neither, InformationStates)
 fact t.belongs(Both, InformationStates)
 fact t.mapping_source(Export, OpenWorld)

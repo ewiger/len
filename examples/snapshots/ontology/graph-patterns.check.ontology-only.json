@@ -1,0 +1,112 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Ada": "Person",
+      "Bo": "Person",
+      "Cy": "Person",
+      "Di": "Person",
+      "Geneva": "City",
+      "Minsk": "City"
+    },
+    "docs": {
+      "EdgeThenPath": "An edge and then a path.",
+      "OneEdge": "A path of one edge."
+    },
+    "facts": [
+      "follows(Ada, Bo)",
+      "follows(Bo, Cy)",
+      "follows(Di, Ada)",
+      "lives_in(Bo, Minsk)",
+      "lives_in(Cy, Geneva)",
+      "lives_in(Di, Geneva)"
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "edge": "( a ) - [ : FOLLOWS ] - > ( b )"
+        },
+        "relation": "follows(a: Person, b: Person)"
+      },
+      {
+        "forms": {
+          "path": "( a ) - [ : FOLLOWS * ] - > ( b )"
+        },
+        "relation": "follows_far(a: Person, b: Person)"
+      },
+      {
+        "forms": {
+          "edge": "( person ) - [ : LIVES_IN ] - > ( city )"
+        },
+        "relation": "lives_in(person: Person, city: City)"
+      }
+    ],
+    "rules": {
+      "EdgeThenPath": "forall a: Person, b: Person, c: Person { (follows(a, b) and follows_far(b, c)) implies follows_far(a, c) }",
+      "OneEdge": "forall a: Person, b: Person { follows(a, b) implies follows_far(a, b) }"
+    },
+    "types": [
+      "Person",
+      "City"
+    ]
+  },
+  "module": "ontology.graph_patterns",
+  "path": "ontology/graph-patterns.len",
+  "queries": [
+    {
+      "answers": [
+        {
+          "who": "Bo"
+        }
+      ],
+      "holds": true,
+      "line": 56,
+      "name": "?1",
+      "query": "follows(Ada, who)"
+    },
+    {
+      "answers": [
+        {
+          "who": "Bo"
+        },
+        {
+          "who": "Cy"
+        }
+      ],
+      "holds": true,
+      "line": 58,
+      "name": "?2",
+      "query": "follows_far(Ada, who)"
+    },
+    {
+      "answers": [
+        {
+          "where": "Minsk",
+          "who": "Bo"
+        },
+        {
+          "where": "Geneva",
+          "who": "Cy"
+        }
+      ],
+      "holds": true,
+      "line": 60,
+      "name": "?3",
+      "query": "follows_far(Ada, who) and lives_in(who, where)"
+    },
+    {
+      "answers": [
+        {
+          "a": "Di"
+        }
+      ],
+      "holds": true,
+      "line": 62,
+      "name": "?4",
+      "query": "lives_in(a, Geneva) and follows_far(a, Bo)"
+    }
+  ],
+  "status": "ok"
+}

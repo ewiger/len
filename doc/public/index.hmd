@@ -316,6 +316,9 @@ reads it. LEN produces and maintains what HQL reads.
 - <span class="len-part-no">3</span> [[book/03-advanced-reasoning/index|**Advanced reasoning**]]
   <span class="len-part-text">Knowledge about knowledge: contexts, evidence, witnesses and judgments as ordinary vocabulary, and the life of a result in a knowledge base.</span>
   <span class="len-state len-state--part">in part</span>
+- <span class="len-part-no">4</span> [[book/04-notation/index|**The ontology defines the syntax**]]
+  <span class="len-part-text">Notation as vocabulary: forms on functions, tables within tables, graph patterns, a form that stands for a proposition, operators a library declares, and goals that ask which.</span>
+  <span class="len-state len-state--built">built</span>
 
 </div>
 

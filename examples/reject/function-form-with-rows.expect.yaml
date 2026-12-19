@@ -1,0 +1,7 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-FORM-005
+      line: 7
+      column: 30
+      name: intersection.scoped

@@ -1,0 +1,20 @@
+# Implements the operators of `formal.modality` in Lean. An operator takes a
+# proposition, so its binding is a Lean definition over `Prop`.
+[extension]
+name = "modal"
+version = "0.1.0"
+backend = "lean"
+description = "Possibility and necessity, with possibility read as not being refuted"
+sources = ["Modal.lean"]
+
+[modules."formal.modality".types]
+Service = "Modal.Service"
+
+[modules."formal.modality".relations]
+up = "Modal.up"
+possibility = "Modal.Possibly"
+necessity = "Modal.Necessarily"
+
+[proofs]
+"formal.modality.WhatHoldsIsPossible" = { file = "proofs/WhatHoldsIsPossible.lean" }
+"formal.modality.NecessityExcludesFailure" = { file = "proofs/NecessityExcludesFailure.lean" }

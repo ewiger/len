@@ -122,6 +122,18 @@ fn artifact(source: &str, version: &str, output: &str) -> Artifact {
     }
 }
 
+/// A goal with parameters asks for values, which a proof checker does not
+/// supply.
+fn finds_no_values(inputs: &Inputs) -> Result<(), String> {
+    match inputs.parameters.first() {
+        None => Ok(()),
+        Some((name, _)) => Err(format!(
+            "`lean` checks a proof and finds no values, and goal `{}` asks for `{name}`",
+            inputs.goal
+        )),
+    }
+}
+
 impl Backend for LeanBackend {
     fn name(&self) -> &'static str {
         "lean"
@@ -132,11 +144,13 @@ impl Backend for LeanBackend {
     }
 
     fn admits(&self, inputs: &Inputs) -> Result<(), String> {
+        finds_no_values(inputs)?;
         theorem(inputs)?;
         executable().map(|_| ())
     }
 
     fn run(&self, inputs: &Inputs) -> Result<Finished, String> {
+        finds_no_values(inputs)?;
         let theorem = theorem(inputs)?;
         let version = Command::new(executable()?)
             .arg("--version")
@@ -162,6 +176,7 @@ impl Backend for LeanBackend {
                     outcome: Outcome::Inconclusive,
                     artifact: artifact(&source, &version, &statement.output),
                     summary: "the statement checks; no extension supplies a proof".into(),
+                    answers: Vec::new(),
                 });
             };
             let (source, checked) = check(&work, &theorem, &proof)?;
@@ -173,6 +188,7 @@ impl Backend for LeanBackend {
                         outcome: Outcome::Inconclusive,
                         artifact,
                         summary: "the proof uses `sorry`".into(),
+                        answers: Vec::new(),
                     });
                 }
                 let summary = if axioms.is_empty() {
@@ -184,6 +200,7 @@ impl Backend for LeanBackend {
                     outcome: Outcome::Satisfied,
                     artifact,
                     summary,
+                    answers: Vec::new(),
                 });
             }
             let (_, statement) = check(&work, &theorem, "sorry")?;
@@ -199,6 +216,7 @@ impl Backend for LeanBackend {
                 outcome: Outcome::Unsatisfied,
                 artifact: artifact(&source, &version, &checked.output),
                 summary: "Lean rejects the supplied proof".into(),
+                answers: Vec::new(),
             })
         })();
         let _ = std::fs::remove_dir_all(&work);

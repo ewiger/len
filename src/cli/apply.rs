@@ -92,6 +92,7 @@ pub fn run(paths: &[PathBuf], target: Option<&str>, yes: bool, json: bool) -> Ex
                 artifact,
                 kind: finished.artifact.kind,
                 summary: finished.summary,
+                answers: finished.answers,
             };
             // Pending from now until a record that holds it is written.
             state
@@ -108,6 +109,7 @@ pub fn run(paths: &[PathBuf], target: Option<&str>, yes: bool, json: bool) -> Ex
                 artifact: pending.artifact,
                 kind: pending.kind,
                 summary: pending.summary,
+                answers: pending.answers,
             })
         });
         ran.push(Ran {
@@ -223,6 +225,13 @@ fn print(ran: &[Ran], steps: &[Step]) {
                     ran.obligation, ran.backend, entry.outcome, entry.summary
                 );
                 println!("    {:width$}   {} {}", "", entry.kind, entry.artifact);
+                for answer in &entry.answers {
+                    let values: Vec<String> = answer
+                        .iter()
+                        .map(|(name, value)| format!("{name} = {value}"))
+                        .collect();
+                    println!("    {:width$}   {}", "", values.join(", "));
+                }
             }
             Err(reason) => println!(
                 "  ! {:width$}   backend {}   no result: {reason}",
@@ -257,15 +266,21 @@ fn envelope(plan: &Plan, ran: &[Ran], steps: &[Step], exit: u8) -> Value {
     let ran: Vec<Value> = ran
         .iter()
         .map(|ran| match &ran.result {
-            Ok(entry) => json!({
-                "obligation": ran.obligation,
-                "backend": ran.backend,
-                "inputs": entry.inputs,
-                "outcome": entry.outcome,
-                "summary": entry.summary,
-                "kind": entry.kind,
-                "artifact": entry.artifact,
-            }),
+            Ok(entry) => {
+                let mut result = json!({
+                    "obligation": ran.obligation,
+                    "backend": ran.backend,
+                    "inputs": entry.inputs,
+                    "outcome": entry.outcome,
+                    "summary": entry.summary,
+                    "kind": entry.kind,
+                    "artifact": entry.artifact,
+                });
+                if !entry.answers.is_empty() {
+                    result["answers"] = json!(entry.answers);
+                }
+                result
+            }
             Err(reason) => json!({
                 "obligation": ran.obligation,
                 "backend": ran.backend,

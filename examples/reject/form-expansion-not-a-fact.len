@@ -1,0 +1,14 @@
+// A fact asserts atoms. A composite form whose expansion is a choice asserts
+// neither side, so it is no fact; a claim can state it.
+
+module reject.form_expansion_not_a_fact
+
+type Person
+const Ada, Ben: Person
+rel parent(elder: Person, child: Person)
+
+form related(a: Person, b: Person): a related_to b {
+    parent(a, b) or parent(b, a)
+}
+
+fact Ada related_to Ben

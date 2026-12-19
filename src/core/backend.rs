@@ -50,7 +50,13 @@ pub struct Finished {
     pub artifact: Artifact,
     /// One line for a person: `proved in 2 steps`.
     pub summary: String,
+    /// The values supplied for the parameters of the goal, one entry per
+    /// tuple, sorted. Empty for a goal without parameters.
+    pub answers: Vec<Answer>,
 }
+
+/// One tuple of values: each parameter of a goal with the name it was given.
+pub type Answer = std::collections::BTreeMap<String, String>;
 
 /// An extension as a run reads it: what it binds and the text of what it
 /// carries, never its directory.
@@ -76,10 +82,12 @@ pub struct Inputs {
     pub context: String,
     /// The engine the resolver names: `horn`, `lean`.
     pub backend: String,
+    /// The unknowns the goal asks for, each with its type, as written.
+    pub parameters: Vec<(String, String)>,
     /// The requested proposition. Identities of the checked module are
     /// unqualified; those of imported modules carry their module path.
     pub proposition: Prop,
-    /// The ground atoms, when the proposition is a conjunction of them.
+    /// The atoms, when the proposition is a conjunction of them.
     pub requested: Vec<Atom>,
     /// The configuration objects consumed, each with its serialized fields.
     pub fields: Vec<(String, String)>,
@@ -150,6 +158,12 @@ impl Inputs {
         line(&mut out, "resolver", &self.resolver);
         line(&mut out, "context", &self.context);
         line(&mut out, "engine", &self.backend);
+        // Only a goal with parameters has these lines, so the digest of
+        // every other run is what it was.
+        for (name, ty) in &self.parameters {
+            line(&mut out, "parameter", name);
+            line(&mut out, "type", ty);
+        }
         line(&mut out, "proposition", &self.proposition.to_string());
         for atom in &self.requested {
             line(&mut out, "requested", &atom.to_string());

@@ -5,6 +5,7 @@
 use crate::elaborator::{Conflict, Loader};
 
 pub const MODULES: &[(&str, &str)] = &[
+    ("std.logic", include_str!("../lib/std/logic.len")),
     ("std.resolution", include_str!("../lib/std/resolution.len")),
     (
         "std.knowledge",

@@ -1,0 +1,72 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {
+      "Called": "contains(intersection(Unit, Wide), Zero)",
+      "JoinIsUpper": "forall a: Interval, b: Interval { subset(a, hull(a, b)) and subset(b, hull(a, b)) }",
+      "MeetBelowJoin": "forall a: Interval, b: Interval { subset(intersection(a, b), hull(a, b)) }",
+      "MeetIsLower": "forall a: Interval, b: Interval, x: Number { contains(intersection(a, b), x) implies (contains(a, x) and contains(b, x)) }",
+      "MiddleOfTheMeet": "forall a: Interval, b: Interval { contains(hull(a, b), midpoint(intersection(a, b))) }",
+      "Mixed": "contains(intersection(Unit, Wide), Zero)",
+      "Spelled": "contains(intersection(Unit, Wide), Zero)"
+    },
+    "constants": {
+      "Unit": "Interval",
+      "Wide": "Interval",
+      "Zero": "Number"
+    },
+    "docs": {
+      "JoinIsUpper": "Each interval is included in the hull.",
+      "MeetBelowJoin": "The intersection is included in the hull. An expression may begin with a\nterm in parentheses.",
+      "MeetIsLower": "A point of the intersection is a point of each.",
+      "MiddleOfTheMeet": "Terms nest, and a form of words is a term like any other.",
+      "hull": "The smallest interval that includes both."
+    },
+    "facts": [],
+    "functions": [
+      {
+        "forms": {
+          "symbolic": "a ∩ b"
+        },
+        "name": "intersection",
+        "signature": "Fn(Interval, Interval) -> Interval"
+      },
+      {
+        "forms": {
+          "symbolic": "a ⊔ b"
+        },
+        "name": "hull",
+        "signature": "Fn(Interval, Interval) -> Interval"
+      },
+      {
+        "forms": {
+          "words": "middle of i"
+        },
+        "name": "midpoint",
+        "signature": "Fn(Interval) -> Number"
+      }
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "symbolic": "x ∈ i"
+        },
+        "relation": "contains(i: Interval, x: Number)"
+      },
+      {
+        "forms": {
+          "symbolic": "a ⊆ b"
+        },
+        "relation": "subset(a: Interval, b: Interval)"
+      }
+    ],
+    "types": [
+      "Number",
+      "Interval"
+    ]
+  },
+  "module": "formal.interval_algebra",
+  "path": "formal/interval-algebra.len",
+  "status": "ok"
+}

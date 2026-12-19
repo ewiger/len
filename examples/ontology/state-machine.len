@@ -1,0 +1,45 @@
+// A notation for state machines, declared and not built in. `-[ ]->` and
+// `->*` are forms of two relations; `on(event) { source => target }` is a
+// second form of the first, which reads as a transition table. The rules and
+// the queries are written in the notation they define.
+
+module ontology.state_machine
+
+type State
+type Event
+
+const Draft, Review, Published, Archived: State
+const Submit, Approve, Reject, Retire: Event
+
+rel step(source: State, event: Event, target: State) {
+    form arrow: source -[ event ]-> target
+    form table: on(event) { source => target }
+}
+rel reaches(a: State, b: State) {
+    form arrow: a ->* b
+}
+
+fact Draft -[ Submit ]-> Review
+fact on(Approve) { Review => Published }
+fact on(Reject) { Review => Draft }
+fact on(Retire) { Published => Archived }
+
+/// One step reaches.
+rule One {
+    forall a, b: State, e: Event { a -[ e ]-> b implies a ->* b }
+}
+/// A step and then a path reaches.
+rule More {
+    forall a, b, c: State, e: Event {
+        a -[ e ]-> b and b ->* c implies a ->* c
+    }
+}
+
+// A draft can end up archived.
+?- Draft ->* Archived
+// Nothing leaves the archive. Not derived is not a refutation.
+?- Archived ->* Draft
+// Everything a review can lead to, itself included, by way of a rejection.
+?- Review ->* where: State
+// The row of the table for `Review`: which events it accepts, and where to.
+?- on(what: Event) { Review => next: State }

@@ -1,0 +1,314 @@
+# Terms, tables and patterns
+
+This card describes the language as built, after release 0.2.0. The
+programs are
+[interval-algebra.len](https://github.com/ewiger/len/blob/main/examples/formal/interval-algebra.len),
+[timetable.len](https://github.com/ewiger/len/blob/main/examples/ontology/timetable.len)
+and
+[graph-patterns.len](https://github.com/ewiger/len/blob/main/examples/ontology/graph-patterns.len)
+of the repository, and the output is what `len check` printed.
+
+[[/book/01-the-language/relations-functions-and-forms|Relations, functions and forms]]
+wrote `Readers has Ben` for `member(Ben, Readers)`, and listed the members
+of a club in a block. This card does the same for three things that card
+could not reach: a term, a table with more than one level, and a pattern
+that begins with a parenthesis.
+
+## Notation for a term
+
+A function names a result, and until now it had one spelling, the call. So
+the sentence "x is in the intersection of a and b" had to be written inside
+out:
+
+```len
+contains(intersection(a, b), x)
+```
+
+A function carries forms as a relation does:
+
+```len
+type Number
+type Interval
+
+const Unit, Wide: Interval
+const Zero: Number
+
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ∩ b
+}
+/// The smallest interval that includes both.
+fn hull(a: Interval, b: Interval) -> Interval {
+    form symbolic: a ⊔ b
+}
+fn midpoint(i: Interval) -> Number {
+    form words: middle of i
+}
+
+rel contains(i: Interval, x: Number) {
+    form symbolic: x ∈ i
+}
+rel subset(a: Interval, b: Interval) {
+    form symbolic: a ⊆ b
+}
+```
+
+Now a claim reads the way the mathematics does:
+
+```len
+/// A point of the intersection is a point of each.
+claim MeetIsLower {
+    forall a, b: Interval, x: Number {
+        x ∈ (a ∩ b) implies x ∈ a and x ∈ b
+    }
+}
+/// Terms nest, and a form of words is a term like any other.
+claim MiddleOfTheMeet {
+    forall a, b: Interval { (middle of (a ∩ b)) ∈ (a ⊔ b) }
+}
+```
+
+`len check` accepts the file and prints nothing. To see what it read, ask
+for the envelope, which shows each claim in the one exact spelling:
+
+```sh
+len check --envelope json formal/interval-algebra.len
+```
+
+```text
+"MeetIsLower": "forall a: Interval, b: Interval, x: Number { contains(intersection(a, b), x) implies (contains(a, x) and contains(b, x)) }",
+"MiddleOfTheMeet": "forall a: Interval, b: Interval { contains(hull(a, b), midpoint(intersection(a, b))) }",
+```
+
+The notation is gone and the meaning is what it always was. Three claims in
+the file say one thing three ways, and the envelope shows them as one
+proposition:
+
+```len
+claim Spelled { Zero ∈ (Unit ∩ Wide) }
+claim Called { contains(intersection(Unit, Wide), Zero) }
+claim Mixed { contains(Unit ∩ Wide, Zero) }
+```
+
+```text
+"Called": "contains(intersection(Unit, Wide), Zero)",
+"Mixed": "contains(intersection(Unit, Wide), Zero)",
+"Spelled": "contains(intersection(Unit, Wide), Zero)"
+```
+
+### Parentheses, not precedence
+
+In Prolog, `op(700, xfx, ∈)` and `op(400, yfx, ∩)` would let `X ∈ A ∩ B`
+parse, because 400 binds tighter than 700. Somebody chose those numbers, and
+a reader must know them. LEN has no such numbers. A formed term inside
+another form stands in parentheses, and leaving them out is an error:
+
+```len
+claim Unclear { X ∈ A ∩ B }
+```
+
+```text
+reject/formed-term-without-parentheses.len:17:17: error[LEN-ATOM-001]: `X ∈ A ∩ B` matches no form in scope
+```
+
+Between the commas of a call there is nothing to confuse, so `Mixed` above
+needs none. The rule is short: a capture of a form takes one name, one call
+or one parenthesised group.
+
+A form of a function spells a term, and a term has no rows, so a scoped
+form is refused on a function:
+
+```len
+fn intersection(a: Interval, b: Interval) -> Interval {
+    form scoped: within(a) { b }
+}
+```
+
+```text
+reject/function-form-with-rows.len:7:30: error[LEN-FORM-005]: form `intersection.scoped` has a row pattern: a form of a function spells a term, and a term has no rows
+```
+
+Function application is L1, as the first chapter said, and a form does not
+change that: a formed term is still a function applied to arguments.
+
+## A table with more than one level
+
+A scoped form fixed some places in a header and listed the rest as rows.
+A timetable has three levels: a line, its departures, and the stops of each
+departure. One form declares all of them:
+
+```len
+type Line
+type Station
+type Time
+
+const S3, S9: Line
+const Zurich, Baden, Brugg, Olten, Aarau: Station
+const T0800, T0815, T0822, T0830, T0845, T0858: Time
+
+rel arrives(service: Line, departure: Time, stop: Station, arrival: Time) {
+    form statement: service leaving at departure reaches stop at arrival
+    form table: line(service) { leaving(departure) { stop at arrival } }
+}
+```
+
+The header of the outer block fixes the line, each inner header fixes a
+departure, and each innermost row gives a stop and its arrival:
+
+```len
+fact line(S3) {
+    leaving(T0800) {
+        Baden at T0815
+        Brugg at T0822
+    }
+    leaving(T0830) {
+        Baden at T0845
+        Brugg at T0858
+    }
+}
+fact line(S9) {
+    leaving(T0800) { Olten at T0830 and Aarau at T0845 }
+}
+```
+
+Those two blocks assert six facts of `arrives`, one for each innermost row.
+A scope asserts nothing by itself. It is a way of writing atoms, and the
+word in front, `fact` here, says what is done with them. So the same form
+asks a question, with variables where the answers go:
+
+```len
+// The same atom in one line.
+?- S3 leaving at T0800 reaches Brugg at T0822
+// Where the 08:00 of the S3 stops, and when.
+?- line(S3) { leaving(T0800) { where: Station at when: Time } }
+// Every departure that reaches Baden.
+?- line(which: Line) { leaving(departs: Time) { Baden at arrives_at: Time } }
+```
+
+```text
+ontology/timetable.len:37: arrives(S3, T0800, Brugg, T0822): yes
+ontology/timetable.len:39: arrives(S3, T0800, where, when): where = Baden, when = T0815
+ontology/timetable.len:39: arrives(S3, T0800, where, when): where = Brugg, when = T0822
+ontology/timetable.len:41: arrives(which, departs, Baden, arrives_at): which = S3, departs = T0800, arrives_at = T0815
+ontology/timetable.len:41: arrives(which, departs, Baden, arrives_at): which = S3, departs = T0830, arrives_at = T0845
+```
+
+Every level must be written, and each parameter of the relation appears at
+exactly one level. A form that mentions one twice is refused where it is
+declared:
+
+```len
+rel route(start: Place, via: Place, end: Place) {
+    form legs: leaving(start) { through(start, via) { end } }
+}
+```
+
+```text
+reject/nested-form-repeats-parameter.len:7:5: error[LEN-FORM-001]: form `route.legs` repeats parameter `start`
+```
+
+Nesting stays inside one relation. A block that shares an argument across
+several relations is the subject of the
+[[notation-for-a-proposition|next card]].
+
+## The patterns of a graph query language
+
+Cypher, the query language of graph databases, draws an edge:
+`(a)-[:FOLLOWS]->(b)`. Typed dialects of it, such as the one Kuzu and
+Ladybug use, declare the node and relationship tables first and refuse an
+edge between the wrong tables. That is an ontology with a notation, and
+both halves can be declared.
+
+| The dialect writes | LEN writes |
+| --- | --- |
+| `CREATE NODE TABLE Person(...)` | `type Person` |
+| `CREATE REL TABLE FOLLOWS(FROM Person TO Person)` | `rel follows(a: Person, b: Person)` |
+| `(a)-[:FOLLOWS]->(b)` | a form of `follows` |
+| `(a)-[:FOLLOWS*]->(b)` | a form of a second relation, which two rules derive |
+| `(who:Person)` | a typed variable, `(who: Person)` |
+
+```len
+type Person
+type City
+
+const Ada, Bo, Cy, Di: Person
+const Minsk, Geneva: City
+
+rel follows(a: Person, b: Person) {
+    form edge: (a)-[:FOLLOWS]->(b)
+}
+rel follows_far(a: Person, b: Person) {
+    form path: (a)-[:FOLLOWS*]->(b)
+}
+rel lives_in(person: Person, city: City) {
+    form edge: (person)-[:LIVES_IN]->(city)
+}
+
+fact (Ada)-[:FOLLOWS]->(Bo)
+fact (Bo)-[:FOLLOWS]->(Cy)
+fact (Di)-[:FOLLOWS]->(Ada)
+fact (Bo)-[:LIVES_IN]->(Minsk)
+fact (Cy)-[:LIVES_IN]->(Geneva)
+fact (Di)-[:LIVES_IN]->(Geneva)
+
+/// A path of one edge.
+rule OneEdge {
+    forall a, b: Person { (a)-[:FOLLOWS]->(b) implies (a)-[:FOLLOWS*]->(b) }
+}
+/// An edge and then a path.
+rule EdgeThenPath {
+    forall a, b, c: Person {
+        (a)-[:FOLLOWS]->(b) and (b)-[:FOLLOWS*]->(c) implies (a)-[:FOLLOWS*]->(c)
+    }
+}
+```
+
+The parentheses, the brackets, the colon and the arrow are all part of the
+pattern. The compiler knows none of them as graph syntax. A query is then a
+graph pattern, and `and` joins two patterns that share a node:
+
+```len
+// MATCH (Ada)-[:FOLLOWS]->(who:Person) RETURN who
+?- (Ada)-[:FOLLOWS]->(who: Person)
+// MATCH (Ada)-[:FOLLOWS*]->(who:Person) RETURN who
+?- (Ada)-[:FOLLOWS*]->(who: Person)
+// MATCH (Ada)-[:FOLLOWS*]->(who:Person)-[:LIVES_IN]->(where:City) RETURN who, where
+?- (Ada)-[:FOLLOWS*]->(who: Person) and (who)-[:LIVES_IN]->(where: City)
+// MATCH (a:Person)-[:LIVES_IN]->(Geneva), (a)-[:FOLLOWS*]->(Bo) RETURN a
+?- (a: Person)-[:LIVES_IN]->(Geneva) and (a)-[:FOLLOWS*]->(Bo)
+```
+
+```text
+ontology/graph-patterns.len:56: follows(Ada, who): who = Bo
+ontology/graph-patterns.len:58: follows_far(Ada, who): who = Bo
+ontology/graph-patterns.len:58: follows_far(Ada, who): who = Cy
+ontology/graph-patterns.len:60: follows_far(Ada, who) and lives_in(who, where): who = Bo, where = Minsk
+ontology/graph-patterns.len:60: follows_far(Ada, who) and lives_in(who, where): who = Cy, where = Geneva
+ontology/graph-patterns.len:62: lives_in(a, Geneva) and follows_far(a, Bo): a = Di
+```
+
+And the schema refuses what a typed dialect refuses, before anything runs:
+
+```len
+fact (Ada)-[:LIVES_IN]->(Bo)
+```
+
+```text
+reject/graph-edge-wrong-type.len:18:26: error[LEN-TYPE-001]: `Bo` is of type `Person`, expected `City`
+```
+
+This is not Cypher. `MATCH`, `WHERE` and `RETURN` have no form: `?-` is the
+query, `and` joins its patterns, and every variable is returned. A chain of
+two edges is two patterns, not one. What the example shows is where the
+line runs. The drawing of an edge is vocabulary, and a project declares it.
+Asking is structure, and the language has it already.
+
+## What we have
+
+| Written | Says |
+| --- | --- |
+| `form` in a `fn` | the function's application may also be written like this |
+| parentheses around a formed term | this is one argument |
+| a scope within a scope | one form, a header at each level, one atom per innermost row |
+| a pattern that begins with `(` | read as the form that spells it, not as grouping |
+
+Next: [[notation-for-a-proposition|notation for a proposition]].

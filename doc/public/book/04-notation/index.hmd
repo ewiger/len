@@ -1,0 +1,86 @@
+# 4. The ontology defines the syntax
+
+This chapter describes the language as built, after release 0.2.0. Every
+program in it was checked, and where a program is planned or applied, the
+output shown is what `len` printed.
+
+The first chapter gave a relation a second spelling with `form`, and left it
+there. This chapter takes the idea to its end. Every word of a sentence that
+carries meaning is declared in a module, and the compiler keeps only the
+structure that holds the words together.
+
+| The compiler owns | A module declares |
+| --- | --- |
+| applying a name to arguments | every relation and every function |
+| a block with rows, and blocks within blocks | what the header and the rows of a scope mean |
+| binding a variable with its type | every type |
+| joining propositions, and writing one as an argument | every operator, the six connectives among them |
+| the keywords and the module system | every notation, with `form` |
+
+So a notation is never a feature request. A project that wants `a ∩ b`,
+a timetable, `(a)-[:FOLLOWS]->(b)`, `possibly p` or a sentence of its own
+trade declares it, and `len` reads it from then on.
+
+## If you know Prolog
+
+Prolog has three tools for this, and they are three mechanisms.
+
+| Prolog | Does | LEN |
+| --- | --- | --- |
+| `op/3` | makes an atom an infix or prefix operator, with a priority | a form of a relation or a function; no priority, parentheses instead |
+| `term_expansion/2`, macros | rewrites a clause before it is loaded | a composite form: one proposition for one pattern, checked where it is declared |
+| a meta-interpreter | gives `\+`, `,` and `;` another reading | the connectives are declared relations, and a context says what they mean |
+
+In LEN these are one mechanism. A form is a pattern, what the pattern
+captures, and what it stands for. What changes from section to section is
+only what it stands for.
+
+| Form | Declared in | Stands for |
+| --- | --- | --- |
+| of a relation | a `rel` | one atom |
+| scoped, at any depth | a `rel` | one atom per innermost row |
+| of a function | a `fn` | one term |
+| of an operator | a `rel` whose parameters are propositions | one atom over propositions |
+| composite | a module | one proposition over the form's own parameters |
+
+Unlike `op/3`, a form is typed. Each capture is checked against the type of
+the place it fills, so a notation cannot be used to say something the plain
+spelling would refuse. And unlike a macro, a form cannot change what a
+sentence means behind the reader's back: `len check` prints every answer in
+the one exact spelling, whichever notation asked.
+
+## What stays fixed
+
+No keyword is added in this chapter. The six words `not`, `and`, `or`,
+`implies`, `forall` and `exists` keep their spelling and their precedence,
+and a module cannot rebind them. What changes is what they are: each denotes
+a relation that the library module `std.logic` declares, so a proposition is
+built from applications and binders and from nothing else.
+
+A form declares no precedence. Where two readings are possible the checker
+reports both and the author writes parentheses. That is a decision: a
+declared precedence would make the reading of one line depend on every
+import above it.
+
+## The sections
+
+- [[terms-tables-and-patterns|Terms, tables and patterns]]. A form on a
+  function, a scope within a scope, and the patterns of a graph query
+  language, declared and not built in.
+- [[notation-for-a-proposition|Notation for a proposition]]. A form with its
+  own parameters that stands for several atoms at once, in a fact, a rule, a
+  query and a claim.
+- [[operators-a-library-declares|Operators a library declares]]. A relation
+  over propositions: `possibly` and `necessarily` without a change to the
+  compiler, proved in Lean.
+- [[goals-that-ask-which|Goals that ask which]]. A goal with parameters: the
+  resolver supplies names, and the record keeps them.
+
+## What is open
+
+- A library cannot yet declare a binder of its own, such as "exactly one".
+- A fact holds no proposition as an argument, so a context whose facts are
+  modal or temporal cannot state them as facts.
+- An answer to a goal is a name. Numbers, programs and new objects wait for
+  terms the language does not have yet.
+- A later goal cannot name the answers of an earlier one.

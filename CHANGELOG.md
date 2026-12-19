@@ -9,6 +9,45 @@ The language is in active development.
 
 ## [Unreleased]
 
+### Added
+
+- `std.knowledge` declares `narrows(narrow, wide)`: one context assumes
+  everything another does and possibly more. It describes and carries no
+  value across (LEN-0020).
+- **Universal L1** (LEN-0019). Every word of a proposition that carries
+  meaning is declared in a module.
+  - The six connectives denote relations of the bundled module `std.logic`.
+    Their spelling, precedence and printed text are unchanged, and so is
+    the digest of every recorded run.
+  - **`Prop` parameters.** A parameter of the primitive type `Prop` takes a
+    proposition as written, so a library declares an operator such as
+    `possibly` or `until` as a relation with a form. A claim's name at such
+    a parameter stands for its proposition.
+  - **Forms on functions.** `fn intersection(a: S, b: S) -> S { form
+    symbolic: a ∩ b }` gives a term notation. A formed term nested in
+    another form stands in parentheses.
+  - **Scopes within scopes.** One form declares every level:
+    `line(service) { leaving(departure) { stop at arrival } }`.
+  - **Composite forms.** `form Name(params): pattern { proposition }` at
+    module level is notation for a proposition over the form's own
+    parameters, expanded where it is used. `len check --envelope json`
+    lists them under `forms`.
+  - **Goals with parameters.** `goal Find(w: T) { p(w) }` asks which names
+    satisfy the proposition. `horn` supplies them from the premises its
+    resolver selects, and the record of a satisfied run holds them under
+    `answers`. `lean` finds no values, so such a goal routed to it is not
+    runnable.
+- Diagnostics `LEN-FORM-005`, `LEN-FORM-006`, `LEN-FORM-007`,
+  `LEN-ATOM-004` and `LEN-CLAIM-002`.
+
+### Changed
+
+- An expression may begin with a parenthesis that its form spells, such as
+  `(a)-[:FOLLOWS]->(b)`.
+- A fact that is not a conjunction of atoms over names says what it states
+  (`LEN-SPEC-001`).
+- `goal G(x: T) { .. }` checks; it was `LEN-SYNTAX-001`.
+
 ## [0.2.0] — 2026-11-30
 
 A breaking release: the relational grammar replaces the specialized L1

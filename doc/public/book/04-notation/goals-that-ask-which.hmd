@@ -1,0 +1,291 @@
+# Goals that ask which
+
+This card describes the language as built, after release 0.2.0. The program
+is
+[descendants.len](https://github.com/ewiger/len/blob/main/examples/formal/descendants.len)
+of the repository. It was checked, planned and applied, and the output shown
+is what `len` printed.
+
+[[/book/01-the-language/goals-and-resolvers|Goals and resolvers]] set a
+query beside a goal. A query had variables and left nothing behind. A goal
+left a record, and could only ask whether. The gap between them is a
+question people ask all the time: not "is Dan a descendant of Alice?" but
+"who are her descendants?", answered by a named resolver from named
+premises, and kept.
+
+A goal with **parameters** asks that:
+
+```len
+// Whether: one derivation.
+goal IsDescendant { Alice is ancestor of Dan }
+// Which: the names that satisfy it.
+goal Descendants(who: Person) { Alice is ancestor of who }
+```
+
+The parameters are unknowns. The resolver is asked to supply names for
+them, and the run is satisfied when it supplies at least one tuple.
+
+## Four things that look alike
+
+A parameter list means something different on each declaration that has
+one, and it is worth setting them side by side.
+
+| Written | Reads | Leaves |
+| --- | --- | --- |
+| `claim C(x: T) { p(x) }` | `p` holds of every `x` | a proposition, put up for judgment |
+| `claim C { exists x: T { p(x) } }` | some `x` has `p` | a proposition; a proof need not name the `x` |
+| `?- p(x: T)` | which `x` have `p`, by everything in scope | printed answers, nothing kept |
+| `goal G(x: T) { p(x) }` | which `x` have `p`, by this resolver's premises | a record with the answers and what they rested on |
+
+The second row and the fourth are the pair to keep apart. A proof that a
+sorted output exists does not hand over a sorting program. `exists` asks
+whether there is one; a parameter asks for it.
+
+A Prolog programmer has met the fourth row as `findall/3`: collect every
+solution of a goal into a list. The difference is what stands around the
+list.
+
+## The program
+
+```len
+module formal.descendants
+import std.knowledge as k
+import std.resolution as r
+
+type Person
+const Alice, Bob, Carol, Dan: Person
+rel parent(x: Person, y: Person)
+rel ancestor(x: Person, y: Person) {
+    form statement: x is ancestor of y
+}
+fact parent(Alice, Bob)
+fact parent(Bob, Carol)
+fact parent(Carol, Dan)
+
+rule Direct {
+    forall x, y: Person { parent(x, y) implies ancestor(x, y) }
+}
+rule Transitive {
+    forall x, y, z: Person {
+        parent(x, y) and ancestor(y, z) implies ancestor(x, z)
+    }
+}
+
+decl Horn: r.Backend { name: "horn" }
+decl Lean: r.Backend { name: "lean" }
+decl World: k.Context { description: "Family relationships" }
+decl Family: r.Resolver { backend: Horn context: World }
+decl Bare: r.Resolver { backend: Horn context: World }
+decl Checker: r.Resolver { backend: Lean context: World }
+fact r.premises(Family, parent)
+fact r.uses_rule(Family, Direct)
+fact r.uses_rule(Family, Transitive)
+fact r.premises(Bare, parent)
+```
+
+Three resolvers read one family. `Family` selects the facts of `parent` and
+both rules. `Bare` selects the facts and no rule. `Checker` sends its goals
+to Lean. Six goals are spread over them:
+
+```len
+goal IsDescendant { Alice is ancestor of Dan }
+goal Descendants(who: Person) { Alice is ancestor of who }
+// Two unknowns that share a name between two atoms: the grandparents.
+goal Grandparents(elder: Person, child: Person, between: Person) {
+    parent(elder, between) and parent(between, child)
+}
+// No answer from these premises.
+goal Forebears(who: Person) { who is ancestor of Alice }
+// The same question of a resolver that selects no rule.
+goal WithoutRules(who: Person) { Alice is ancestor of who }
+// `lean` checks a proof and finds no values.
+goal ByProof(who: Person) { Alice is ancestor of who }
+
+fact r.resolves_with(IsDescendant, Family)
+fact r.resolves_with(Descendants, Family)
+fact r.resolves_with(Grandparents, Family)
+fact r.resolves_with(Forebears, Family)
+fact r.resolves_with(WithoutRules, Bare)
+fact r.resolves_with(ByProof, Checker)
+
+// The query that matches `Descendants`, asked of everything in scope.
+?- Alice is ancestor of who: Person
+```
+
+`len check` answers the query, as before:
+
+```text
+formal/descendants.len:69: ancestor(Alice, who): who = Bob
+formal/descendants.len:69: ancestor(Alice, who): who = Carol
+formal/descendants.len:69: ancestor(Alice, who): who = Dan
+```
+
+## Plan and apply
+
+```sh
+len plan
+```
+
+```text
+Run:
+  > run       resolve IsDescendant in Family   backend horn
+  > run       resolve Descendants in Family    backend horn
+  > run       resolve Grandparents in Family   backend horn
+  > run       resolve Forebears in Family      backend horn
+  > run       resolve WithoutRules in Bare     backend horn
+  x no run    resolve ByProof in Checker       not runnable: `lean` checks a proof and finds no values, and goal `ByProof` asks for `who`
+  = 0 results current
+```
+
+Lean is a proof checker. Given a statement and a proof it says whether the
+proof holds, and it has nothing to say about which names would make a
+statement true. So a goal with parameters routed to `lean` is not runnable,
+and the plan says so before anything runs.
+
+```sh
+len apply
+```
+
+```text
+Ran:
+  > resolve IsDescendant in Family   backend horn   satisfied: proved in 3 clause steps
+                                     derivation sha256:45b880e739a9a03c49e90e5da6015bb51bacbc4ef8752070ba2ebaf7185be8c9
+  > resolve Descendants in Family    backend horn   satisfied: 3 answers derived
+                                     answers sha256:ed4e021dbf53c6b45c411345d466bb3e71efbd75a01cf2a09f9bd29ec56effb7
+                                     who = Bob
+                                     who = Carol
+                                     who = Dan
+  > resolve Grandparents in Family   backend horn   satisfied: 2 answers derived
+                                     answers sha256:06bb341f675a99a114060e7f693d473dcff6ea645c62c6f58c30868ff0ef6fac
+                                     between = Bob, child = Carol, elder = Alice
+                                     between = Carol, child = Dan, elder = Bob
+  > resolve Forebears in Family      backend horn   unsatisfied: no answer derived; the least model has 9 atoms
+                                     model sha256:ffb10d430828179a82c923342a9d5490e4dcc285819cf71434da0615e83aa57d
+  > resolve WithoutRules in Bare     backend horn   unsatisfied: no answer derived; the least model has 3 atoms
+                                     model sha256:e943f66219b3ad35fd88ed61b85de8e1b2b53ccd6dfbf90a056672389ac3bcc0
+
+Wrote:
+  created   len/goals/formal/descendants/IsDescendant.record.yaml   record goal/formal.descendants.IsDescendant
+  created   len/goals/formal/descendants/Descendants.record.yaml   record goal/formal.descendants.Descendants
+  created   len/goals/formal/descendants/Grandparents.record.yaml   record goal/formal.descendants.Grandparents
+  created   len/goals/formal/descendants/Forebears.record.yaml   record goal/formal.descendants.Forebears
+  created   len/goals/formal/descendants/WithoutRules.record.yaml   record goal/formal.descendants.WithoutRules
+
+Apply: 5 run, 5 written, 0 skipped, 0 failed.
+```
+
+Read the five lines in turn.
+
+`IsDescendant` has no parameters and is settled as it always was, with one
+derivation.
+
+`Descendants` is answered with the three names the query printed. The two
+agree here because `Family` selects every fact and rule the query sees.
+That is a coincidence of this file and not a law.
+
+`Grandparents` has three unknowns, and `between` occurs in both atoms, so
+an answer is a tuple that fits both. The values of one answer are listed by
+the name of the parameter, in alphabetical order.
+
+`Forebears` has no answer. The run is **unsatisfied**: these premises give
+nobody who is an ancestor of Alice. It is not a statement that she has
+none. The artifact is the least model, nine atoms, in which no answer was
+found.
+
+`WithoutRules` asks the same question as `Descendants` and gets nothing,
+because `Bare` selects no rule and so derives no `ancestor` at all. Its
+model has the three facts of `parent` and nothing else. The query above
+still prints three names, because a query applies every rule in scope. A
+goal is answered by its resolver, from what that resolver selects. This is
+the difference between the third and fourth rows of the table, seen once.
+
+## The record
+
+Below its stamp, the record of `Grandparents` reads:
+
+```yaml
+goal: Grandparents
+module: formal.descendants
+proposition: parent(elder, between) and parent(between, child)
+results:
+- obligation: resolve Grandparents in Family
+  resolver: Family
+  context: World
+  backend: horn
+  version: 0.2.0
+  inputs: sha256:0cda2cb24120fc3f3ff00d35994d7ba10581aa151ece8734c3913858363cbdcb
+  outcome: satisfied
+  artifact: sha256:06bb341f675a99a114060e7f693d473dcff6ea645c62c6f58c30868ff0ef6fac
+  kind: answers
+  summary: 2 answers derived
+  answers:
+  - between: Bob
+    child: Carol
+    elder: Alice
+  - between: Carol
+    child: Dan
+    elder: Bob
+conclusions: []
+```
+
+The answers stand in the record beside everything a result already had: the
+resolver, the backend and its version, and the digest of every input. That
+is what stands around the list. `findall/3` gives a list and no more; this
+is a list that says who produced it, from what, and whether it is still
+current.
+
+The artifact holds a derivation for each answer. It is JSON; drawn as a
+tree, the entry for `who = Carol` is:
+
+```text
+values:     who = Carol
+derivation: $len.goal(Carol)           by  $len.goal(who) :- ancestor(Alice, who).
+              ancestor(Alice, Carol)   by  ancestor(x, z) :- parent(x, y), ancestor(y, z).
+                parent(Alice, Bob)     by  fact
+                ancestor(Bob, Carol)   by  ancestor(x, y) :- parent(x, y).
+                  parent(Bob, Carol)   by  fact
+```
+
+`$len.goal` is the relation the answers are collected in. `$` cannot be
+written in LEN, so it collides with nothing a module declares.
+
+A second plan finds nothing to do:
+
+```text
+Plan: 0 to run, 1 not runnable, nothing to write.
+```
+
+And when a premise changes, a new `parent` fact for instance, the digest of
+the inputs changes with it, the record is stale, and the plan lists the run
+again. An answer is kept under the same discipline as a proof.
+
+## What an answer is not
+
+An answer is **recorded and never asserted**. `Descendants` being answered
+with `Dan` adds no fact `ancestor(Alice, Dan)` to the ontology. The ontology
+is what its author wrote; a record is what a resolver found. Turning one
+into the other is a decision, and nothing in `apply` takes it.
+
+An answer is a **name**. A goal cannot yet be answered with a number, a new
+object or a program, because the language has no terms but names and
+function applications.
+
+The answers of one goal cannot yet be named by another. "Find a witness,
+then verify it" is two goals where the second depends on the first, and
+that ordering is open.
+
+Two mistakes are found later than they should be. A parameter the
+proposition never mentions, and a proposition that is not a conjunction of
+atoms over names and the parameters, both pass `len check` and are reported
+by `len plan` as not runnable.
+
+## What we have
+
+| Written | Says |
+| --- | --- |
+| `goal G { p }` | is `p` established, by this resolver's premises? |
+| `goal G(x: T) { p(x) }` | which `x` does this resolver supply for `p`? |
+| `answers` in a record | every tuple supplied, with the inputs it rested on |
+| an unsatisfied run | these premises gave no answer; not that none exists |
+
+Back to [[index|the chapter]].
