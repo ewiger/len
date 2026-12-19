@@ -12,6 +12,29 @@ and what they may take for granted. Then a command does the work and records
 the result together with what it rested on. When one of those inputs changes,
 the result is stale, and the work is listed again.
 
+## The life cycle
+
+Everything in the language belongs to one of five steps, and the fifth leads
+back to the first.
+
+| Step | You write or run | What you have afterwards |
+| --- | --- | --- |
+| 1. Describe | A module: `type`, `const`, `rel`, `fn`, `fact`, `rule`, and forms so that it reads in the words of the domain. `len check` validates it and answers each `query` | A checked vocabulary and answers. Nothing is recorded |
+| 2. Claim | A `claim` puts a proposition up for judgment, and a `goal` requests the judgment | A statement nobody has to believe yet, and a request to settle it |
+| 3. Route | A resolver, declared with `std.resolution`: its backend, its context, and the facts, rules and claims it may use | For each goal, who settles it and from what |
+| 4. Run | `len plan` lists what would run. `len apply` runs the backends | One record for each goal: the outcome, the artifact, and a digest of every input |
+| 5. Maintain | You change a fact, a rule or a proof, and run `len plan` again | The records that no longer stand, listed as work to do |
+
+Steps 1 and 2 are the language. Step 3 is the library: a resolver, a backend
+and a context are types and relations declared in LEN, so a project can read
+them and add its own. Steps 4 and 5 are the commands.
+
+A project may stop after step 1. A vocabulary with facts, rules and queries
+is a complete program, and `len check --ontology-only` holds a run to it.
+
+[[01-the-language/goals-and-resolvers|Goals and resolvers]] goes through all
+five steps with one small program.
+
 ## If you know Prolog or Datalog
 
 Then you know half of LEN already, and the book leans on that. Here is the
@@ -109,6 +132,6 @@ Each card says at its head whether it describes what is built. On
 | 1. The language | built: checked, planned, applied and recorded, with the `horn` backend |
 | 2. Verification by design | intervals are proved in Lean today; the program examples are stated and checked, and wait for their extensions |
 | 3. Advanced reasoning | the vocabulary is checked and one policy is derived; judging evidence and the knowledge base are design |
-| 4. The ontology defines the syntax | built, after release 0.2.0: checked, and where a goal is requested, planned, applied and recorded with `horn` and `lean` |
+| 4. The ontology defines the syntax | built: checked, and where a goal is requested, planned, applied and recorded with `horn` and `lean` |
 
 [[/status|What works today]] has the full table.

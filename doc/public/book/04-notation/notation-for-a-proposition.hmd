@@ -1,6 +1,6 @@
 # Notation for a proposition
 
-This card describes the language as built, after release 0.2.0. The main
+This card describes the language as built in release 0.3.0. The main
 program is
 [kinship.len](https://github.com/ewiger/len/blob/main/examples/ontology/kinship.len)
 of the repository, and the output is what `len check` printed.

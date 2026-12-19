@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/ewiger/len/actions/workflows/ci.yml/badge.svg)](https://github.com/ewiger/len/actions/workflows/ci.yml)
 [![Website](https://img.shields.io/badge/site-len--lang.org-b9ff2c)](https://len-lang.org/)
-[![Version](https://img.shields.io/badge/version-0.2.0-b9ff2c)](Cargo.toml)
+[![Version](https://img.shields.io/badge/version-0.3.0-b9ff2c)](Cargo.toml)
 [![Status](https://img.shields.io/badge/status-in%20development-ff6a3d)](https://len-lang.org/status/)
 [![Rust](https://img.shields.io/badge/rust-1.98.1%2B-orange)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -179,25 +179,19 @@ reads.
 
 ## What works today
 
-LEN is at 0.2.0 and is being built. This is how far it reaches:
+LEN is at 0.3.0. Everything in this table runs:
 
-| Part | State |
+| Part | What it does |
 | --- | --- |
-| The ontology level: `type`, `const`, `rel`, `fact`, `rule`, `query` and `?-`, modules | built: checked by `len check`, which also answers the queries |
-| Knowledge ontology experiment: `fn`, declaration references, typed `decl` and TOML objects | built on this branch: checked data and signatures; no automatic inference |
-| Standard library: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` | bundled LEN source, compiled by the normal checker on import |
-| L1: scoped forms, `claim` with a compound proposition (`forall`, `exists`, `and`, `or`, `not`, `implies`, function application), `goal`, resolvers that select rules with `r.uses_rule` | built on this branch: domain words are ordinary vocabulary |
-| `len plan` and `len apply` | configured `std.resolution` objects; `horn` and `lean` execute; missing backends and bindings are reported |
-| Extensions: manifests, project allow-list, `len extensions` | built on this branch: Lean and Horn sources; Rust is design |
+| The ontology level: `type`, `const`, `rel`, `fn`, `fact`, `rule`, `query` and `?-`, typed `decl` and TOML objects, modules | checked by `len check`, which also answers the queries |
+| Notation: forms on relations and functions, scopes within scopes, composite forms, operators a module declares | a form has an identity, and an import names the forms it takes |
+| Standard library: `std.logic`, `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` | bundled LEN source, compiled by the normal checker on import |
+| The formal level: `claim` with a compound proposition, `goal`, goals with parameters, resolvers that select facts, rules and claims | domain words are ordinary vocabulary |
+| `len plan` and `len apply` | `horn` derives and `lean` checks proofs |
+| Extensions: manifests, project allow-list, `len extensions` | bind declarations to native symbols and carry proofs |
 | Records and stale results | one record per resolved goal, with artifacts; changed inputs list the run again |
-| First-order logic beyond Lean, evidence and four truth values | design |
-| Programs as results: a Rust backend, tests as evidence | design |
-| LEN inside HyperMarkDown cards, and HQL reading the records | design |
 
-This branch replaces the earlier L1 grammar. See the
-[relational L1 assessment](doc/notes/knowledge-ontology/relational-l1.md) for
-implemented semantics, migration and open experiments. Published releases and
-the website may describe the earlier grammar.
+[What works today](https://len-lang.org/status/) has the full list.
 
 ## Install
 

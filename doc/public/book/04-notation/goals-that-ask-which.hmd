@@ -1,6 +1,6 @@
 # Goals that ask which
 
-This card describes the language as built, after release 0.2.0. The program
+This card describes the language as built in release 0.3.0. The program
 is
 [descendants.len](https://github.com/ewiger/len/blob/main/examples/formal/descendants.len)
 of the repository. It was checked, planned and applied, and the output shown
@@ -212,7 +212,7 @@ results:
   resolver: Family
   context: World
   backend: horn
-  version: 0.2.0
+  version: 0.3.0
   inputs: sha256:0cda2cb24120fc3f3ff00d35994d7ba10581aa151ece8734c3913858363cbdcb
   outcome: satisfied
   artifact: sha256:06bb341f675a99a114060e7f693d473dcff6ea645c62c6f58c30868ff0ef6fac

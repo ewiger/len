@@ -26,9 +26,7 @@ conclusions no longer stand.
 cargo install len-lang
 ```
 
-LEN 0.2.0 replaces the grammar of 0.1 with the relational one, so a program
-written for 0.1 needs rewriting. [[status|What works today]] says how far
-each part reaches.
+[[status|What works today]] lists everything in LEN 0.3.0.
 
 </div>
 <div class="len-term" markdown>

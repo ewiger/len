@@ -1,46 +1,92 @@
 # What works today
 
-This page describes LEN 0.2.0, released on 2026-11-30. Its relational
-grammar replaces the grammar of 0.1, so a program written for 0.1 needs
-rewriting.
+This page describes LEN 0.3.0, the release that `cargo install len-lang`
+gives you. Everything on it runs.
 
-**L0 defines the vocabulary, states its facts and rules, and asks queries.
-L1 supplies universal mechanisms over it: forms, claims and goals.**
+## The ontology level
 
-| Capability | Current source |
+A module declares a vocabulary, states what holds in it, and asks questions.
+`len check` answers them, with no resolver and no record.
+
+| Capability | What you can write |
 | --- | --- |
-| L0 declarations | Types, relations, functions, constants, asserted facts, rules, queries, typed `decl` objects and TOML object supply |
-| Standard library | Bundled LEN modules: `std.knowledge`, `.inquiry`, `.truth`, `std.resolution` |
-| Forms | Alternative notation and scoped argument binding; no implicit assertions. After 0.2.0: forms on functions, scopes within scopes, and composite forms, which a module declares for a proposition over its own parameters |
-| Operators | After 0.2.0: the six connectives denote relations of `std.logic`, and a parameter of type `Prop` takes a proposition, so a library declares an operator such as `possibly` as a relation with a form |
-| Rules | `rule`, declared at L0 with its own identity (`RuleRef`); its body is an implication under its parameters and leading `forall`s. Declaring a rule applies it nowhere; a resolver selects it with `r.uses_rule` |
-| Queries | `query` and `?-` at L0: a conjunction of atoms, answered by `len check` from the facts and rules in scope, in an ontology-only run as well; no resolver, no record |
-| Claims | L1: a compound proposition with `not`, `and`, `or`, `implies`, `forall`, `exists` and function application, put up for judgment. `claim` and `goal` are `LEN-L0-001` in an ontology-only run |
-| Premises | Facts selected by relation with `r.premises`; rules selected with `r.uses_rule`; claims a resolver takes as premises with `r.assumes` |
-| Goals | Propositions; a claim's name stands for its proposition, so `not C` requests a refutation. After 0.2.0: a goal with parameters asks which names satisfy it, `horn` supplies them, and the record keeps them under `answers` |
-| Resolution | Typed resolver/backend objects; explicit or relation-based routing |
-| Extensions | `extension.toml` binds declarations to native symbols; `.len/config.toml` allows them; `len extensions` shows coverage |
-| Plan and apply | Read-only planning; `horn` derivation and `lean` proof checking; artifacts and records per goal |
-| Maintenance | Input digests, cached results, stale-input detection, protection of edited/deleted records |
-| Other backends | Rust and HQL execution remain unimplemented |
-| Further formalism | Declared binders, answers other than names, term equality and literals remain open |
-| Knowledge feedback | Typed judgment construction, dependency scheduling and cross-goal result reuse remain open |
-| HMD integration | Cards and code cells remain unimplemented |
+| Vocabulary | Types, relations, functions and constants |
+| Objects | Typed `decl` objects, in the source or supplied from TOML |
+| Facts | `fact`, asserting atoms over names |
+| Rules | `rule`, an implication under its parameters and leading `forall`s. A rule has its own identity, a `RuleRef`, and applies where a resolver selects it |
+| Queries | `query` and `?-`, a conjunction of atoms answered from the facts and rules in scope |
+| Modules | `module`, `import` with an alias, and module roots added with `--modules` |
+| Forms by import | `from m import r.f` takes one form and `r.*` all of a relation's. `import` brings no notation |
+| Doc comments | `///` above a declaration documents it |
 
-`context`, `method`, `evidence`, `formal`, `define`, `prove`, `verify` and
-`conclude` are no longer specialized grammar. A project can declare those
-words as types, relations or forms. Old specialized blocks are rejected.
-`rule` is a keyword again, with a new body: one compound proposition.
+## Notation
 
-The `horn` backend performs finite positive Horn inference. A satisfied run
-records derivability under the selected inputs; failure to derive is not
-falsity. The `lean` backend translates a proposition through an extension's
-bindings and has Lean check the extension's proof; a rejected proof is not a
-refutation, and a proof establishes the proposition under the extension's
-definitions, not their faithfulness. `apply` does not assert a truth judgment.
+A module declares its own notation, so a program reads in the words of its
+domain. A form asserts nothing by itself.
 
-The repository contains the
-[contract](https://github.com/ewiger/len/blob/main/doc/proposals/LEN-0017/index.hmd),
-[extension contract](https://github.com/ewiger/len/blob/main/doc/proposals/LEN-0018/index.hmd),
-[measured assessment](https://github.com/ewiger/len/blob/main/doc/notes/knowledge-ontology/relational-l1.md)
-and executable examples under `examples/formal/` and `examples/mathematics/`.
+| Capability | What you can write |
+| --- | --- |
+| Forms on relations | Several notations for one relation, symbolic or in words |
+| Scoped forms | A scope binds an argument for the rows written inside it |
+| Scopes within scopes | One form declares every level, such as a line, its departures and their stops |
+| Forms on functions | A term notation such as `a ∩ b`, nested in parentheses |
+| Composite forms | `form Name(params): pattern { proposition }`, notation for a proposition over the form's own parameters |
+| Form identity | A form is `relation.form`, and a place of type `FormRef` holds one |
+| Operators | A parameter of type `Prop` takes a proposition, so a library declares an operator such as `possibly` as a relation with a form |
+
+## The formal level
+
+Claims are put up for judgment, goals request the judgment, and resolvers say
+which backend settles which goal and from what.
+
+| Capability | What you can write |
+| --- | --- |
+| Claims | A compound proposition with `not`, `and`, `or`, `implies`, `forall`, `exists` and function application |
+| Goals | A proposition to settle. A claim's name stands for its proposition, so `not C` requests a refutation |
+| Goals with parameters | `goal Find(w: T) { p(w) }` asks which names satisfy it. `horn` supplies them and the record keeps them under `answers` |
+| Premises | `r.premises` selects facts by relation, `r.uses_rule` selects rules, and `r.assumes` takes a claim as a premise |
+| Resolution | Typed resolver and backend objects, routed explicitly or by relation with `r.handles` |
+| `horn` backend | Finite positive Horn inference over the selected facts and rules |
+| `lean` backend | Translates a proposition into a Lean theorem through an extension's bindings, has Lean check the extension's proof, and records the axioms it uses |
+| Extensions | `extension.toml` binds declarations to native symbols and carries native sources and proofs. A project allows an extension in `.len/config.toml` |
+
+## The standard library
+
+| Part | Declares |
+| --- | --- |
+| `std.knowledge`, `std.knowledge.inquiry`, `std.knowledge.truth` | Contexts, inquiry and truth values |
+| `std.resolution` | Backends, resolvers and the relations that select premises, rules and extensions |
+| `std.logic` | The six connectives as relations |
+| `narrows` in `std.knowledge` | One context assumes everything another does |
+
+## The command line
+
+| Command | Does |
+| --- | --- |
+| `len init` | Creates `.len/config.toml` and the `.gitignore` entries |
+| `len check` | Parses, resolves and checks, and answers the queries. `--ontology-only` keeps a run to the ontology level |
+| `len lint` | Warns about sources that are valid but suspect |
+| `len fmt` | Formats LEN source in place |
+| `len plan` | Lists the runs and the writes an apply would perform, and runs nothing |
+| `len apply` | Runs the backends, keeps the artifacts, and writes one record per goal |
+| `len extensions` | Lists each allowed extension and what it binds, with coverage |
+| `len context` | Shows the project, level and targets in force |
+| `--envelope json` | Prints one JSON document for the command |
+
+Records carry the digests of their inputs. A later plan reuses a result whose
+inputs are unchanged, reports the ones whose inputs changed, and protects a
+record that was edited or deleted by hand.
+
+## Reading a result
+
+A satisfied `horn` run records that the goal is derivable from the selected
+inputs. A satisfied `lean` run records that Lean accepted the proof under the
+extension's definitions. `apply` records what was run and what it returned.
+
+## Where to look
+
+- [[book/index|The book]] teaches the language from the first declaration.
+- [Examples](https://github.com/ewiger/len/tree/main/examples) are executable
+  and tested: ontology, formal and mathematics programs, each with a snapshot.
+- The [changelog](https://github.com/ewiger/len/blob/main/CHANGELOG.md) lists
+  what each release added.

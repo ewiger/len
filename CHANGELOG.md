@@ -9,6 +9,13 @@ The language is in active development.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-19
+
+Notation becomes vocabulary: a module declares its operators and its forms,
+a form has an identity, and an import names the forms it takes. A source
+that used a form it reached through `import m` or `from m import r` needs
+the form added to its import.
+
 ### Changed
 
 - **An import names the forms it takes** (LEN-0022). `import m` binds the
@@ -165,7 +172,8 @@ nothing done by hand.
   libraries are published as `len-syntax`, `len-core`, `len-elaborator`,
   `len-horn`, `len-state` and `len-sync`.
 
-[Unreleased]: https://github.com/ewiger/len/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ewiger/len/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ewiger/len/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ewiger/len/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ewiger/len/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ewiger/len/releases/tag/v0.1.0

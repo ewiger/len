@@ -1,6 +1,6 @@
 # Terms, tables and patterns
 
-This card describes the language as built, after release 0.2.0. The
+This card describes the language as built in release 0.3.0. The
 programs are
 [interval-algebra.len](https://github.com/ewiger/len/blob/main/examples/formal/interval-algebra.len),
 [timetable.len](https://github.com/ewiger/len/blob/main/examples/ontology/timetable.len)
