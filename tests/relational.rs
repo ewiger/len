@@ -552,8 +552,8 @@ fn cache_identity_includes_module_and_the_requested_proposition() {
     m.path = "another".into();
     assert_ne!(original, digest(&m));
     m.path = "example".into();
-    if let Prop::And(parts) = &mut m.requests[0].prop {
-        parts.reverse();
+    if let Prop::Atom(conjunction) = &mut m.requests[0].prop {
+        conjunction.args.reverse();
     }
     assert_ne!(original, digest(&m));
 }

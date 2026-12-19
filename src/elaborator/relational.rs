@@ -124,10 +124,10 @@ impl Elaborator {
                 if apps.len() == 1 {
                     Prop::Atom(apps.remove(0))
                 } else {
-                    Prop::And(apps.into_iter().map(Prop::Atom).collect())
+                    Prop::and(apps.into_iter().map(Prop::Atom).collect())
                 }
             }
-            Written::Not(_, inner) => Prop::Not(Box::new(self.proposition(inner, params, claims)?)),
+            Written::Not(_, inner) => Prop::not(self.proposition(inner, params, claims)?),
             Written::And(_, parts) | Written::Or(_, parts) => {
                 let parts = parts
                     .iter()
@@ -136,15 +136,15 @@ impl Elaborator {
                     .into_iter()
                     .collect::<Option<Vec<_>>>()?;
                 if matches!(written, Written::And(..)) {
-                    Prop::And(parts)
+                    Prop::and(parts)
                 } else {
-                    Prop::Or(parts)
+                    Prop::or(parts)
                 }
             }
             Written::Implies(_, a, b) => {
                 let a = self.proposition(a, params, claims);
                 let b = self.proposition(b, params, claims);
-                Prop::Implies(Box::new(a?), Box::new(b?))
+                Prop::implies(a?, b?)
             }
             Written::Quantified {
                 quantifier,
@@ -158,10 +158,10 @@ impl Elaborator {
                     inner.retain(|(n, _)| n != name);
                     inner.push((name.clone(), ty.clone()));
                 }
-                let body = Box::new(self.proposition(body, &inner, claims)?);
+                let body = self.proposition(body, &inner, claims)?;
                 match quantifier {
-                    Quantifier::Forall => Prop::Forall(bound, body),
-                    Quantifier::Exists => Prop::Exists(bound, body),
+                    Quantifier::Forall => Prop::forall(bound, body),
+                    Quantifier::Exists => Prop::exists(bound, body),
                 }
             }
         })
@@ -234,7 +234,7 @@ impl Elaborator {
             let prop = if props.len() == 1 {
                 props.remove(0)
             } else {
-                Prop::And(props)
+                Prop::and(props)
             };
             if self.level == Level::OntologyOnly {
                 continue;

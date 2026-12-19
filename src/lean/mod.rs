@@ -26,7 +26,7 @@ mod backend;
 pub use backend::LeanBackend;
 
 use crate::core::backend::Inputs;
-use crate::core::{Prop, Term, Type};
+use crate::core::{Prop, Shape, Term, Type};
 
 /// A theorem to check: the generated Lean statement of a goal.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,6 +120,7 @@ impl Translator<'_> {
             Type::Integer => Ok("Int".into()),
             Type::Boolean => Ok("Bool".into()),
             Type::String => Ok("String".into()),
+            Type::Prop => Ok("Prop".into()),
             other => Err(format!("`{other}` has no Lean translation")),
         }
     }
@@ -136,6 +137,7 @@ impl Translator<'_> {
                 }
                 Ok(format!("({out})"))
             }
+            Term::Prop(prop) => self.prop(prop),
         }
     }
 
@@ -147,8 +149,8 @@ impl Translator<'_> {
     }
 
     fn prop(&self, prop: &Prop) -> Result<String, String> {
-        Ok(match prop {
-            Prop::Atom(app) => {
+        Ok(match prop.shape() {
+            Shape::Atom(app) => {
                 let mut out = self.bound("relations", &app.relation)?;
                 for arg in &app.args {
                     out.push(' ');
@@ -160,27 +162,33 @@ impl Translator<'_> {
                     format!("({out})")
                 }
             }
-            Prop::Not(inner) => format!("(¬{})", self.prop(inner)?),
-            Prop::And(parts) if parts.is_empty() => "True".into(),
-            Prop::Or(parts) if parts.is_empty() => "False".into(),
-            Prop::And(parts) | Prop::Or(parts) => {
-                let op = if matches!(prop, Prop::And(_)) {
-                    " ∧ "
-                } else {
-                    " ∨ "
+            Shape::Var(name) => ident(name),
+            Shape::Not(inner) => format!("(¬{})", self.prop(inner)?),
+            Shape::And(parts) if parts.is_empty() => "True".into(),
+            Shape::Or(parts) if parts.is_empty() => "False".into(),
+            shape @ (Shape::And(_) | Shape::Or(_)) => {
+                let (parts, op) = match shape {
+                    Shape::And(parts) => (parts, " ∧ "),
+                    Shape::Or(parts) => (parts, " ∨ "),
+                    _ => unreachable!(),
                 };
                 let parts = parts
-                    .iter()
+                    .into_iter()
                     .map(|p| self.prop(p))
                     .collect::<Result<Vec<_>, _>>()?;
                 format!("({})", parts.join(op))
             }
-            Prop::Implies(a, b) => format!("({} → {})", self.prop(a)?, self.prop(b)?),
-            Prop::Forall(vars, body) => {
+            Shape::Implies(a, b) => format!("({} → {})", self.prop(a)?, self.prop(b)?),
+            Shape::Forall(vars, body) => {
                 format!("(∀ {}, {})", self.binders(vars)?, self.prop(body)?)
             }
-            Prop::Exists(vars, body) => {
+            Shape::Exists(vars, body) => {
                 format!("(∃ {}, {})", self.binders(vars)?, self.prop(body)?)
+            }
+            Shape::Binder(..) => {
+                return Err(format!(
+                    "`{prop}` binds variables under no operator, which has no Lean translation"
+                ))
             }
         })
     }

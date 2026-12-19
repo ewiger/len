@@ -985,6 +985,7 @@ impl Elaborator {
                     "String" => return Some(Type::String),
                     "Integer" => return Some(Type::Integer),
                     "Boolean" => return Some(Type::Boolean),
+                    "Prop" => return Some(Type::Prop),
                     _ => {}
                 }
                 if let Some((id, Entity::Type(_))) = self.scope.lookup(&name.text) {
@@ -1223,7 +1224,10 @@ impl Elaborator {
             _ => None,
         };
         let compound = body.first().is_some_and(|p| p.leaf().is_none());
-        if matches!(&prop, Some(crate::core::Prop::And(_))) && !compound {
+        let several = prop
+            .as_ref()
+            .is_some_and(|p| matches!(p.shape(), crate::core::Shape::And(_)));
+        if several && !compound {
             // A scope in a claim spells several atoms.
             let message = format!(
                 "the body of claim `{}` spells several atoms: join them with `and`",
@@ -1251,9 +1255,10 @@ impl Elaborator {
             // it is written; implications side by side are not one more
             // mistake.
             let stated = prop.under_universals().1;
-            let reported = matches!(stated, crate::core::Prop::And(parts)
-                if parts.iter().all(|p| matches!(p, crate::core::Prop::Implies(..))));
-            if !reported && !matches!(stated, crate::core::Prop::Implies(..)) {
+            use crate::core::Shape;
+            let reported = matches!(stated.shape(), Shape::And(parts)
+                if parts.iter().all(|p| matches!(p.shape(), Shape::Implies(..))));
+            if !reported && !matches!(stated.shape(), Shape::Implies(..)) {
                 let message = format!(
                     "rule `{}` states an implication: write `premises implies conclusion`; a \
                      sentence without premises is a fact",
@@ -1311,18 +1316,7 @@ impl Elaborator {
         let Some(prop) = self.proposition(first, &params, false) else {
             return;
         };
-        let parts = match &prop {
-            crate::core::Prop::And(parts) => parts.clone(),
-            single => vec![single.clone()],
-        };
-        let atoms = parts
-            .iter()
-            .map(|part| match part {
-                crate::core::Prop::Atom(app) => app.atom(),
-                _ => None,
-            })
-            .collect::<Option<Vec<Atom>>>();
-        let Some(atoms) = atoms else {
+        let Some(atoms) = prop.atoms() else {
             let message = format!(
                 "a query is a conjunction of atoms over names and its variables, and this asks \
                  `{prop}`: state it as a claim and request it with a goal"
@@ -1601,7 +1595,8 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
         | Type::RelationRef
         | Type::String
         | Type::Integer
-        | Type::Boolean => ty.clone(),
+        | Type::Boolean
+        | Type::Prop => ty.clone(),
     }
 }
 

@@ -1,0 +1,21 @@
+/// The operators of propositions (LEN-0019). The six reserved words denote
+/// these relations: `not` is `negation`, `and` is `conjunction`, `or` is
+/// `disjunction`, `implies` is `implication`, `forall` is `universal` and
+/// `exists` is `existential`. A module writes the words without importing
+/// this one, and cannot bind them to anything else.
+///
+/// The declarations say that the operators exist and what they take. They
+/// give no meaning: a context does, and a backend carries it out.
+module std.logic
+
+rel negation(p: Prop)
+/// A chain `a and b and c` is this relation applied to its members in the
+/// order written.
+rel conjunction(a: Prop, b: Prop)
+/// As for a conjunction, a chain is one application.
+rel disjunction(a: Prop, b: Prop)
+rel implication(premise: Prop, conclusion: Prop)
+/// Applied to a binder: typed variables over a body.
+rel universal(body: Prop)
+/// As `universal`.
+rel existential(body: Prop)

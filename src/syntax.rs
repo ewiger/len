@@ -182,6 +182,7 @@ pub fn is_reserved(word: &str) -> bool {
                 | "String"
                 | "Integer"
                 | "Boolean"
+                | "Prop"
                 | "true"
                 | "false"
         )

@@ -165,12 +165,12 @@ mod tests {
     fn family() -> Inputs {
         use crate::core::Term::Var;
         let person = Type::Named("Person".into());
-        let direct = Prop::Forall(
+        let direct = Prop::forall(
             vec![("x".into(), person.clone()), ("y".into(), person)],
-            Box::new(Prop::Implies(
-                Box::new(app("parent", &[Var("x".into()), Var("y".into())])),
-                Box::new(app("ancestor", &[Var("x".into()), Var("y".into())])),
-            )),
+            Prop::implies(
+                app("parent", &[Var("x".into()), Var("y".into())]),
+                app("ancestor", &[Var("x".into()), Var("y".into())]),
+            ),
         );
         let goal = atom("ancestor", &["Alice", "Carol"]);
         Inputs {
@@ -225,12 +225,12 @@ mod tests {
     fn what_the_evaluator_cannot_answer_is_not_admitted() {
         assert_eq!(HornBackend.admits(&family()), Ok(()));
         let mut open = family();
-        open.proposition = Prop::Not(Box::new(open.proposition.clone()));
+        open.proposition = Prop::not(open.proposition.clone());
         let reason = HornBackend.admits(&open).expect_err("a negation");
         assert!(reason.contains("ground atoms"), "{reason}");
 
         let mut disjunctive = family();
-        disjunctive.rules[0].1 = Prop::Or(vec![]);
+        disjunctive.rules[0].1 = Prop::or(vec![]);
         let reason = HornBackend.admits(&disjunctive).expect_err("not a clause");
         assert!(
             reason.contains("rule `Direct` is not a Horn clause"),
