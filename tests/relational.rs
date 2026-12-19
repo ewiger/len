@@ -602,7 +602,7 @@ fn imported_claims_forms_resolvers_and_premises_keep_their_identities() {
         config: String::new(),
     };
     let m = checked(
-        "import family as f\ngoal G { f.C }\ngoal Rows { children_of(f.Alice) { f.Bob } }",
+        "import family as f\nfrom family import parent.scope\ngoal G { f.C }\ngoal Rows { children_of(f.Alice) { f.Bob } }",
         &host,
     );
     assert_eq!(run(&m, "G"), Outcome::Satisfied);
@@ -642,6 +642,84 @@ fn claim_rule_and_goal_refs_name_declarations_without_running_them() {
         &(s + "\nconst Fake:k.Context\nfact policy(Fake,G)"),
         "LEN-TYPE-001",
     );
+}
+
+const NOTATION: &str = "type T\nconst A: T\n\
+    rel p(x: T, y: T) { form says: x to y\n private form short: x @ y }\n\
+    rel q(x: T, y: T) { form says: x from y }\n\
+    fn f(x: T) -> T { form of: next x }\n\
+    form twice(x: T): x both { p(x, x) and q(x, x) }\n\
+    rel preferred(notation: FormRef)\n";
+
+#[test]
+fn a_form_has_an_identity_that_a_form_ref_holds() {
+    let m = checked(
+        &format!(
+            "{NOTATION}fact preferred(p.says)\nfact preferred(q.says)\n\
+             fact preferred(f.of)\nfact preferred(twice)\nfact preferred(p.short)\n\
+             ?- preferred(q.says)\n?- preferred(n: FormRef)\n"
+        ),
+        &NoImports,
+    );
+    let facts: Vec<String> = m.facts.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        facts,
+        [
+            "preferred(p.says)",
+            "preferred(q.says)",
+            "preferred(f.of)",
+            "preferred(twice)",
+            "preferred(p.short)"
+        ]
+    );
+    let answered = len::horn::answer(&m);
+    assert!(answered[0].holds());
+    assert_eq!(answered[1].answers.len(), 5);
+    // The name of a form is not the relation it spells, and no form is a
+    // value of another type.
+    rejects(&format!("{NOTATION}fact preferred(p.nope)"), "LEN-NAME-001");
+    rejects(&format!("{NOTATION}fact preferred(p)"), "LEN-TYPE-001");
+    rejects(&format!("{NOTATION}fact p(A, p.says)"), "LEN-TYPE-001");
+    rejects(
+        &format!(
+            "{NOTATION}rule R {{ forall x: T {{ p(x, x) implies q(x, x) }} }}\nfact preferred(R)"
+        ),
+        "LEN-TYPE-001",
+    );
+}
+
+#[test]
+fn an_imported_form_keeps_its_identity_and_a_private_one_stays_hidden() {
+    let host = Host {
+        source: NOTATION.into(),
+        config: String::new(),
+    };
+    let m = checked(
+        "import family as n\nfrom family import q as other\n\
+         fact n.preferred(n.p.says)\nfact n.preferred(other.says)\n\
+         fact n.preferred(n.f.of)\nfact n.preferred(n.twice)\n",
+        &host,
+    );
+    let facts: Vec<String> = m.facts.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        facts,
+        [
+            "family.preferred(family.p.says)",
+            "family.preferred(family.q.says)",
+            "family.preferred(family.f.of)",
+            "family.preferred(family.twice)"
+        ]
+    );
+    let result = check(
+        "import family as n\nfact n.preferred(n.p.short)",
+        "example",
+        Level::Formal,
+        &host,
+    );
+    assert!(result
+        .diagnostics
+        .iter()
+        .any(|d| d.rule == "LEN-IMPORT-002"));
 }
 
 #[test]

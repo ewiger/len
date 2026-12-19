@@ -11,6 +11,7 @@ and not others, and a function, which names one result.
 ## Writing a relation the way it is said
 
 A relation may carry **forms**: other ways of writing it, each with a name.
+The name identifies the form: see [a form by name](#a-form-by-name).
 
 ```len
 rel member(person: Person, club: Club) {
@@ -244,6 +245,50 @@ sorting.len:30:14: error[LEN-TYPE-001]: `SortingPermutes` is of type `RuleRef`, 
 sorting.len:31:15: error[LEN-TYPE-001]: `SortExists` is of type `ClaimRef`, expected `RuleRef`
 ```
 
+## A form by name
+
+A form has an identity too: the relation's name, a dot, and the form's own.
+A place of type `FormRef` holds one.
+
+```len
+rel member(person: Person, club: Club) {
+    form english: person belongs_to club
+    form inverse: club has person
+}
+
+rel preferred(notation: FormRef)
+
+fact preferred(member.english)
+
+?- preferred(member.english)
+?- preferred(member.inverse)
+?- preferred(which: FormRef)
+```
+
+```text
+club.len:17: preferred(member.english): yes
+club.len:18: preferred(member.inverse): not derived
+club.len:19: preferred(which): which = member.english
+```
+
+The fact is about the notation and says nothing about who is a member of
+what. Two forms of one relation may not share a name. Forms of different
+relations may, because the relation is part of the identity: `member.english`
+and `trusts.english` are two forms. A form of a function is named the same
+way, and a composite form, which belongs to no relation, by its own name.
+The relation itself is not a form, and neither is a name the relation does
+not declare:
+
+```len
+fact preferred(member)
+fact preferred(member.plain)
+```
+
+```text
+club.len:20:16: error[LEN-TYPE-001]: `member` is of type `Rel(Person, Club)`, expected `FormRef`
+club.len:21:16: error[LEN-NAME-001]: `member.plain` is not declared
+```
+
 ## What we have
 
 | Word | Says |
@@ -254,6 +299,7 @@ sorting.len:31:15: error[LEN-TYPE-001]: `SortExists` is of type `ClaimRef`, expe
 | `Rel(…)`, `Fn(…) -> …` | this place holds a relation, or a function |
 | `RuleRef` | this place holds a rule, by name |
 | `ClaimRef` | this place holds a claim, by name |
+| `FormRef` | this place holds a form, by name |
 
 A form can do more than respell one relation: it can spell a term, nest a
 table in a table, and stand for a whole proposition.

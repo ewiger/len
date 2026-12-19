@@ -157,10 +157,11 @@ claim BobIsMember { m.member(Bob, CERN) }
   spellings: `genealogy.parent`, or `from ontology.genealogy import parent`.
 - Two imports MUST NOT bind one module name to two modules. The error is at
   the second import and says to use `as`.
-- `import` MUST make every public form of the module's relations usable, since
-  a form has no qualified spelling: after `import ontology.membership`,
-  `Bob belongs_to CERN` parses. A form is to LEN what a receiver is to HQL,
-  and HQL's `import` reaches every receiver of the module.
+- `import` MUST NOT bring any form into scope. A form is taken by its
+  identity in a `from` statement, `from ontology.membership import
+  member.english`, after which `Bob belongs_to CERN` parses
+  ([[LEN-0022]]). This record first said that `import` reaches every public
+  form of the module, as HQL's `import` reaches every receiver.
 
 ### `from` binds the names it lists
 
@@ -180,8 +181,10 @@ from ontology.places import * except (Atlantis, Lemuria)
   names out, one or several in parentheses.
 - A name that `m` does not declare, or declares `private`, MUST be an error at
   the name in the import.
-- Importing a relation MUST bring its public forms with it ([[LEN-0003]]).
-  Importing it `as` another name does not rename its forms.
+- Importing a relation MUST NOT bring its forms. `from m import r.f` takes
+  one form, `r.*` every public form of `r`, and `*` every public form of the
+  module; `except` leaves out a form as it leaves out a name
+  ([[LEN-0022]]).
 - A name of any kind may be imported: a type, a constant, a relation, a claim,
   and a formal-level declaration such as a context, a method or a goal.
 
@@ -256,7 +259,7 @@ A module's **contract** is its public declarations. These are HQL's rules.
 | `module a.b` opens every module file | the same for a `.len` file; a card has no such line | a card's cells are fenced code, named by the card |
 | a program is a unit that nothing imports, and `private` is refused in it | every source is a module; a card may be imported and may hold `private` | LEN has no programs |
 | `module m for T`, type selectors, patterns | none | LEN has no receivers |
-| receivers reached by `import` | forms reached by `import` | the same idea, for notation |
+| receivers reached by `import` | forms taken by name in `from` | notation overlaps between libraries, so an import says which it takes ([[LEN-0022]]) |
 | the prelude, `[modules] import` | none | nothing to import by default |
 | packages, extensions, libraries | none | no native code |
 | `.hql/`, `~/.hql/`, `$HQL_PATH` | `.len/`, `~/.len/`, `$LEN_PATH` | |
@@ -300,6 +303,8 @@ below says otherwise. Each rule has a stable identifier, and
 | `LEN-IMPORT-006` | a name that two imports bind to two declarations is used |
 | `LEN-IMPORT-007` | an import comes after a declaration |
 | `LEN-IMPORT-008` | a parent imports its child (a warning) |
+| `LEN-IMPORT-010` | `r.f` or `r.*` in an import, where `r` is not a relation or a function ([[LEN-0022]]) |
+| `LEN-IMPORT-011` | an import brings a form whose pattern an imported form already has ([[LEN-0022]]) |
 | `LEN-VIS-001` | a public relation, constant or claim mentions a private type in its signature |
 | `LEN-VIS-002` | a public claim has a private relation as its atom |
 | `LEN-VIS-003` | `private` is written before an import |
@@ -412,10 +417,10 @@ of the cycle, `a.len` and `a/mod.len`, and the two files under two roots.
 - May a module name bound by `import` be the name of a declaration of the
   importing module? The checker allows it: `b.name` is read through the
   module `b`, and a bare `b` is the declaration.
-- Two imported relations may have forms with one pattern. The checker reports
-  it where an atom matches both (`LEN-ATOM-002`), not at the imports, and a
-  form of the module's own that matches wins, as a name does. This record
-  states the rule for names only.
+- Two imported relations may have forms with one pattern. Answered by
+  [[LEN-0022]]: an import names the forms it takes, and two with one pattern
+  are an error at the import that brings the second (`LEN-IMPORT-011`). A
+  form of the module's own that matches still wins, as a name does.
 - A root may lie inside another, as a configured `lib/` lies inside the
   project. The checker names a file under the innermost root that holds it,
   and does not find it through the outer one. A vault inside a project is
@@ -423,6 +428,9 @@ of the cycle, `a.len` and `a/mod.len`, and the two files under two roots.
 
 ## Changelog
 
+- 2026-12-19: `import` brings no notation and `from` takes a form by its
+  identity ([[LEN-0022]]). The two rules that said forms travel with their
+  relation are replaced.
 - 2026-11-30: the rest of this record is implemented for `.len` files (issue
   0023). Decisions taken where the text was silent:
   - A declaration has one identity, `module.path.name`, wherever it is named.

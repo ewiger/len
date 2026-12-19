@@ -9,6 +9,21 @@ The language is in active development.
 
 ## [Unreleased]
 
+### Changed
+
+- **An import names the forms it takes** (LEN-0022). `import m` binds the
+  module's name and brings no notation, and `from m import r` binds the
+  relation and none of its forms. A form is taken by its identity:
+  `from m import r.f` takes one form and `r.*` every public form of `r`.
+  `from m import *` still takes every public form, and `except` leaves out
+  `r.f` or `r.*` as it leaves out a name. A source that used a form it
+  reached through `import m` or `from m import r` now lists the form.
+- Two different imported forms with one pattern are an error at the import
+  that brings the second (`LEN-IMPORT-011`), and no longer at the atom that
+  matches both.
+- `LEN-ATOM-001` names the form that would have matched, and the statement
+  that takes it, when an import reaches the form's declaration.
+
 ### Added
 
 - `std.knowledge` declares `narrows(narrow, wide)`: one context assumes
@@ -37,6 +52,10 @@ The language is in active development.
     resolver selects, and the record of a satisfied run holds them under
     `answers`. `lean` finds no values, so such a goal routed to it is not
     runnable.
+- **A form has an identity.** A form of a relation or of a function is
+  `relation.form`, and a composite form is its name. The primitive type
+  `FormRef` is a place that holds one: `rel preferred(notation: FormRef)`
+  accepts `preferred(member.english)`. `FormRef` is a reserved word.
 - Diagnostics `LEN-FORM-005`, `LEN-FORM-006`, `LEN-FORM-007`,
   `LEN-ATOM-004` and `LEN-CLAIM-002`.
 

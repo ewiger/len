@@ -45,7 +45,7 @@ implementation. TPTP and a first-order prover are a later issue.
   each outcome and for a run that exceeds its limit.
 - [ ] An example under `examples/formal/` states foundation and
   extensionality as claims over the two structures of the satisfaction
-  example, with goals that are satisfied, unsatisfied with `Omega`, and
+  example, with goals that are satisfied, unsatisfied with `Quine`, and
   unsatisfied with an unnamed element when a closure is left out.
 - [ ] One suite, skipped when no solver is on `PATH`, runs that example
   through Z3 and gets the answers the worked translation records.

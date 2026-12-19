@@ -24,7 +24,7 @@ claim Accepted { q.establishes(Candidate, Meaning, Review) }
 
 This checks a declaration of an open claim. It does not verify `Candidate`.
 Knowledge concepts and predicates are library definitions, not compiler
-keywords. `ClaimRef`, `RuleRef`, `TypeRef`, `GoalRef`, `RelationRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
+keywords. `ClaimRef`, `RuleRef`, `TypeRef`, `GoalRef`, `RelationRef`, `FormRef`, `Rel(...)`, `Fn(...) -> ...` and configuration
 scalar types are compiler primitives.
 
 `src/library.rs` lists the bundled sources. Add a module there when extending

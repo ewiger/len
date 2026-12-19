@@ -11,7 +11,9 @@ use crate::core::{
     Atom, Claim, Composite, Diagnostic, Form, FormKind, Function, Level, Module, Object, Piece,
     Pos, Query, Record, Relation, Rule, Type, Value,
 };
-use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
+use crate::syntax::{
+    Binds, FormDecl, Import, Item, Name, Param, Taken, TakenForms, Token, TokenKind, TypeRef,
+};
 
 /// Supplies the source of an imported module.
 pub trait Loader {
@@ -886,8 +888,8 @@ impl Elaborator {
             }
         }
         match &import.binds {
-            // `import a.b` binds `b`: declarations are written `b.name`, and
-            // the public forms of the module's relations are usable.
+            // `import a.b` binds `b`: declarations are written `b.name`. It
+            // brings no notation; a `from` statement names the forms it takes.
             Binds::Module { alias } => {
                 let Some(bound) = alias.as_ref().or(import.module.last()) else {
                     return;
@@ -908,32 +910,120 @@ impl Elaborator {
                     }
                 }
                 for (_, export) in &exports {
-                    self.reach(&export.entity);
+                    self.know(&export.entity);
                 }
                 self.scope
                     .modules
                     .insert(bound.text.clone(), (path, exports));
             }
             Binds::Names(names) => {
-                for (name, alias) in names {
-                    let Some(export) = self.exported(&exports, &path, name) else {
+                for taken in names {
+                    let Some(export) = self.exported(&exports, &path, &taken.name) else {
                         continue;
                     };
-                    let bound = alias.as_ref().unwrap_or(name);
-                    self.take(&bound.text, export);
-                }
-            }
-            Binds::All { except } => {
-                for name in except {
-                    self.exported(&exports, &path, name);
-                }
-                for (name, export) in &exports {
-                    if !except.iter().any(|left_out| left_out.text == *name) {
-                        self.take(name, export.clone());
+                    match &taken.forms {
+                        TakenForms::None => {
+                            let bound = taken.alias.as_ref().unwrap_or(&taken.name);
+                            self.take(&bound.text, export, taken.name.pos);
+                        }
+                        TakenForms::One(form) => {
+                            if let Some(form) = self.exported_form(&export, &path, taken, form) {
+                                self.know(&export.entity);
+                                self.notation(&[form], taken.name.pos);
+                            }
+                        }
+                        TakenForms::All => {
+                            if let Some(forms) = self.forms_of(&export, &path, taken) {
+                                self.know(&export.entity);
+                                self.notation(&forms, taken.name.pos);
+                            }
+                        }
                     }
                 }
             }
+            // `from m import *` binds every public name and brings every
+            // public form, but for what `except` lists: a name leaves out the
+            // declaration with its forms, `r.f` one form, `r.*` its forms.
+            Binds::All { except } => {
+                let mut left_out: Vec<(String, Option<String>)> = Vec::new();
+                for taken in except {
+                    let Some(export) = self.exported(&exports, &path, &taken.name) else {
+                        continue;
+                    };
+                    match &taken.forms {
+                        TakenForms::None => {}
+                        TakenForms::One(form) => {
+                            if self.exported_form(&export, &path, taken, form).is_some() {
+                                left_out.push((export.id.clone(), Some(form.text.clone())));
+                            }
+                        }
+                        TakenForms::All => {
+                            if self.forms_of(&export, &path, taken).is_some() {
+                                left_out.push((export.id.clone(), None));
+                            }
+                        }
+                    }
+                }
+                for (name, export) in &exports {
+                    let whole = except
+                        .iter()
+                        .any(|t| t.forms == TakenForms::None && t.name.text == *name);
+                    if whole {
+                        continue;
+                    }
+                    self.take(name, export.clone(), import.pos);
+                    let forms: Vec<Form> = forms_in(&export.entity)
+                        .iter()
+                        .filter(|form| {
+                            !left_out.iter().any(|(owner, left)| {
+                                *owner == form.relation
+                                    && left.as_ref().is_none_or(|left| *left == form.name)
+                            })
+                        })
+                        .cloned()
+                        .collect();
+                    self.notation(&forms, import.pos);
+                }
+            }
         }
+    }
+
+    /// The public forms of an imported relation or function, for `r.*`, or
+    /// an error at the name when it is neither.
+    fn forms_of(&mut self, export: &Bound, path: &str, taken: &Taken) -> Option<Vec<Form>> {
+        if !matches!(export.entity, Entity::Relation(_) | Entity::Function(_)) {
+            let message = format!(
+                "`{}` of the module `{path}` is {}, which has no forms: a relation or a \
+                 function has them",
+                taken.name.text,
+                export.entity.kind()
+            );
+            self.error("LEN-IMPORT-010", taken.name.pos, message);
+            self.field("name", &taken.name.text);
+            self.field("module", path);
+            return None;
+        }
+        Some(forms_in(&export.entity).to_vec())
+    }
+
+    /// The public form that `r.f` names in an import, or an error at `f`.
+    fn exported_form(
+        &mut self,
+        export: &Bound,
+        path: &str,
+        taken: &Taken,
+        form: &Name,
+    ) -> Option<Form> {
+        let forms = self.forms_of(export, path, taken)?;
+        let found = forms.into_iter().find(|f| f.name == form.text);
+        if found.is_none() {
+            let name = format!("{}.{}", taken.name.text, form.text);
+            let message = format!("the module `{path}` declares no public form `{name}`");
+            self.error("LEN-IMPORT-002", form.pos, message);
+            self.field("name", &name);
+            self.field("module", path);
+        }
+        found
     }
 
     /// The public declaration of a module that an import names, or an error
@@ -952,43 +1042,70 @@ impl Elaborator {
     /// Binds a name to an imported declaration. Binding one declaration twice
     /// changes nothing; a second declaration makes the name ambiguous where
     /// it is used.
-    fn take(&mut self, name: &str, bound: Bound) {
-        self.reach(&bound.entity);
+    fn take(&mut self, name: &str, bound: Bound, pos: Pos) {
+        self.know(&bound.entity);
+        if let Entity::Form(composite) = &bound.entity {
+            // A composite form is notation and nothing else: taking its name
+            // takes its pattern.
+            let form = composite.form.clone();
+            self.notation(&[form], pos);
+        }
         let bindings = self.scope.imported.entry(name.to_string()).or_default();
         if !bindings.iter().any(|existing| existing.id == bound.id) {
             bindings.push(bound);
         }
     }
 
-    /// Makes the public forms of an imported relation usable. A form has no
-    /// qualified spelling, so it is reached whichever way its relation is.
-    fn reach(&mut self, entity: &Entity) {
-        let forms = match entity {
+    /// Records an imported declaration that notation may apply, by identity.
+    /// This brings no notation: an import names the forms it takes
+    /// (LEN-0022).
+    fn know(&mut self, entity: &Entity) {
+        match entity {
             Entity::Relation(relation) => {
                 self.relations
                     .insert(relation.name.clone(), relation.clone());
-                &relation.forms
             }
             Entity::Function(function) => {
                 self.functions
                     .insert(function.name.clone(), function.clone());
-                &function.forms
             }
             Entity::Form(composite) => {
                 self.composites
                     .insert(composite.name.clone(), composite.clone());
-                std::slice::from_ref(&composite.form)
             }
-            _ => return,
-        };
+            _ => {}
+        }
+    }
+
+    /// Brings imported forms into scope. Taking one form twice changes
+    /// nothing. Two different forms with one pattern cannot both be taken:
+    /// the second is an error at the import, and is left out.
+    fn notation(&mut self, forms: &[Form], pos: Pos) {
         for form in forms {
-            let known = self
-                .imported_forms
-                .iter()
-                .any(|f| f.relation == form.relation && f.name == form.name && f.kind == form.kind);
-            if !known {
-                self.imported_forms.push(form.clone());
+            let same = |f: &Form| {
+                f.relation == form.relation && f.name == form.name && f.kind == form.kind
+            };
+            if self.imported_forms.iter().any(same) {
+                continue;
             }
+            let clash = self.imported_forms.iter().find(|f| {
+                f.shape() == form.shape()
+                    && f.scope_shape() == form.scope_shape()
+                    && f.spells_term() == form.spells_term()
+            });
+            if let Some(existing) = clash {
+                let (name, conflicts) = (form.qualified(), existing.qualified());
+                let message = format!(
+                    "the imported form `{name}` has the same pattern as `{conflicts}`, \
+                     which is already imported: take one of them, or leave one out with \
+                     `except`"
+                );
+                self.error("LEN-IMPORT-011", pos, message);
+                self.field("name", &name);
+                self.field("conflicts", &conflicts);
+                continue;
+            }
+            self.imported_forms.push(form.clone());
         }
     }
 
@@ -1099,6 +1216,7 @@ impl Elaborator {
                     "TypeRef" => return Some(Type::TypeRef),
                     "GoalRef" => return Some(Type::GoalRef),
                     "RelationRef" => return Some(Type::RelationRef),
+                    "FormRef" => return Some(Type::FormRef),
                     "String" => return Some(Type::String),
                     "Integer" => return Some(Type::Integer),
                     "Boolean" => return Some(Type::Boolean),
@@ -1778,27 +1896,25 @@ impl Elaborator {
                 }
                 Some((id, Entity::Type(_))) => (id, Type::TypeRef),
                 Some((id, Entity::Goal)) => (id, Type::GoalRef),
-                Some((_, Entity::Form(_))) => {
-                    let message = format!("`{name}` is a form, which names a notation");
-                    self.error("LEN-NAME-001", first.pos, message);
-                    self.field("name", &name);
-                    return None;
-                }
-                None => {
-                    let written = Name {
-                        text: name.clone(),
-                        pos: first.pos,
-                    };
-                    if !self.unbound(&written) {
-                        self.error(
-                            "LEN-NAME-001",
-                            first.pos,
-                            format!("`{name}` is not declared"),
-                        );
-                        self.field("name", &name);
+                Some((id, Entity::Form(_))) => (id, Type::FormRef),
+                None => match self.form_id(&name) {
+                    Some(id) => (id, Type::FormRef),
+                    None => {
+                        let written = Name {
+                            text: name.clone(),
+                            pos: first.pos,
+                        };
+                        if !self.unbound(&written) {
+                            self.error(
+                                "LEN-NAME-001",
+                                first.pos,
+                                format!("`{name}` is not declared"),
+                            );
+                            self.field("name", &name);
+                        }
+                        return None;
                     }
-                    return None;
-                }
+                },
             }
         };
         if found != *expected && !(matches!(found, Type::Rel(_)) && *expected == Type::RelationRef)
@@ -1811,6 +1927,25 @@ impl Elaborator {
             return None;
         }
         Some(id)
+    }
+}
+
+impl Elaborator {
+    /// The identity of the form that `relation.form` names: a form of a
+    /// relation or of a function in scope. A private form of an imported
+    /// declaration is not in scope.
+    fn form_id(&self, name: &str) -> Option<String> {
+        let (owner, form) = name.rsplit_once('.')?;
+        let (id, entity) = self.scope.lookup(owner)?;
+        let forms = match entity {
+            Entity::Relation(relation) => &relation.forms,
+            Entity::Function(function) => &function.forms,
+            _ => return None,
+        };
+        forms
+            .iter()
+            .any(|f| f.name == form)
+            .then(|| format!("{id}.{form}"))
     }
 }
 
@@ -1837,10 +1972,21 @@ fn identity_of_type(path: &str, ty: &Type) -> Type {
         | Type::TypeRef
         | Type::GoalRef
         | Type::RelationRef
+        | Type::FormRef
         | Type::String
         | Type::Integer
         | Type::Boolean
         | Type::Prop => ty.clone(),
+    }
+}
+
+/// The public forms an exported declaration carries.
+fn forms_in(entity: &Entity) -> &[Form] {
+    match entity {
+        Entity::Relation(relation) => &relation.forms,
+        Entity::Function(function) => &function.forms,
+        Entity::Form(composite) => std::slice::from_ref(&composite.form),
+        _ => &[],
     }
 }
 
@@ -2263,12 +2409,56 @@ rule Through(x: Person, z: Person) {
     }
 
     #[test]
-    fn an_import_brings_a_relation_with_its_forms() {
-        let source = "from base import Person, Organization, member, Bob, CERN\n\
+    fn an_import_brings_the_forms_it_names() {
+        let source = "from base import Person, Organization, member.english, Bob, CERN\n\
                       claim C { Bob belongs_to CERN }\n";
         let checked = check(source, "test", Level::Formal, &One(BASELINE));
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         assert!(checked.module.relations.is_empty());
+        let rules_of = |source: &str| -> Vec<(&'static str, u32, u32)> {
+            check(source, "test", Level::Formal, &One(BASELINE))
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        // The relation's name brings none of its notation.
+        assert_eq!(
+            rules_of("from base import member, Bob, CERN\nclaim C { Bob belongs_to CERN }\n"),
+            [("LEN-ATOM-001", 2, 11)]
+        );
+        // One form is taken and the other is not.
+        assert_eq!(
+            rules_of("from base import member.english, Bob, CERN\nclaim C { CERN contains Bob }\n"),
+            [("LEN-ATOM-001", 2, 11)]
+        );
+        // A form brings notation and does not bind the relation's name.
+        assert_eq!(
+            rules_of("from base import member.english, Bob, CERN\nclaim C { member(Bob, CERN) }\n"),
+            [("LEN-NAME-001", 2, 11)]
+        );
+        // `r.*` takes every public form of the declaration.
+        assert_eq!(
+            rules_of(
+                "from base import member.*, Bob, CERN\n\
+                 claim C { Bob belongs_to CERN and CERN contains Bob }\n"
+            ),
+            []
+        );
+        // A form the relation does not have, and forms of what has none.
+        assert_eq!(
+            rules_of("from base import member.french\n"),
+            [("LEN-IMPORT-002", 1, 25)]
+        );
+        assert_eq!(
+            rules_of("from base import Person.english\n"),
+            [("LEN-IMPORT-010", 1, 18)]
+        );
+        // A form keeps its identity: `as` does not rename one.
+        assert_eq!(
+            rules_of("from base import member.english as short\n"),
+            [("LEN-SYNTAX-001", 1, 33)]
+        );
         let missing = check(
             "from base import Nothing\nfrom nowhere import X\n",
             "test",
@@ -2378,17 +2568,70 @@ claim Friends { knows(Alice, Bob) }
     }
 
     #[test]
-    fn import_reaches_the_public_forms() {
-        let source = "import lib.people\nfact people.Alice knows people.Bob\n";
+    fn import_brings_no_notation() {
+        // `import` binds the module's name and nothing else.
+        assert_eq!(
+            found("import lib.people\nfact people.Alice knows people.Bob\n"),
+            [("LEN-ATOM-001", 2, 6)]
+        );
+        // A `from` statement beside it names the form.
+        let source = "import lib.people\nfrom lib.people import knows.english\n\
+                      fact people.Alice knows people.Bob\n";
         let checked = checked_as("test", source);
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         assert_eq!(
             checked.module.facts[0].to_string(),
             "lib.people.knows(lib.people.Alice, lib.people.Bob)"
         );
+        // A private form is offered to no importer.
         assert_eq!(
-            found("import lib.people\nfact people.Alice k people.Bob\n"),
-            [("LEN-ATOM-001", 2, 6)]
+            found("from lib.people import knows.short\n"),
+            [("LEN-IMPORT-002", 1, 30)]
+        );
+    }
+
+    #[test]
+    fn two_imported_forms_do_not_share_a_pattern() {
+        const OTHER: &str = "type Person\nrel acquainted(x: Person, y: Person) {\n    \
+                             form english: x knows y\n    form long: x has_met y\n}\n";
+        let modules: &[(&str, &str)] = &[("lib.people", PEOPLE), ("other", OTHER)];
+        let found = |source: &str| -> Vec<(&'static str, u32, u32)> {
+            check(source, "test", Level::Formal, &Many(modules))
+                .diagnostics
+                .iter()
+                .map(|d| (d.rule, d.pos.line, d.pos.column))
+                .collect()
+        };
+        // The clash is reported at the import that brings the second form.
+        let source = "from lib.people import knows.english\nfrom other import acquainted.english\n";
+        let checked = check(source, "test", Level::Formal, &Many(modules));
+        let [diagnostic] = &checked.diagnostics[..] else {
+            panic!("expected one diagnostic: {:?}", checked.diagnostics);
+        };
+        assert_eq!(diagnostic.rule, "LEN-IMPORT-011");
+        assert_eq!((diagnostic.pos.line, diagnostic.pos.column), (2, 19));
+        assert_eq!(value(diagnostic, "name"), "other.acquainted.english");
+        assert_eq!(value(diagnostic, "conflicts"), "lib.people.knows.english");
+        // Taking a different form of each, or leaving one out, is the remedy.
+        assert_eq!(
+            found("from lib.people import knows.english\nfrom other import acquainted.long\n"),
+            []
+        );
+        assert_eq!(
+            found(
+                "from lib.people import *\n\
+                 from other import * except (Person, acquainted.english)\n"
+            ),
+            []
+        );
+        assert_eq!(
+            found("from lib.people import *\nfrom other import * except Person\n"),
+            [("LEN-IMPORT-011", 2, 1)]
+        );
+        // Taking one form twice changes nothing.
+        assert_eq!(
+            found("from lib.people import knows.english, knows.*\nfrom lib.people import *\n"),
+            []
         );
     }
 
@@ -2413,6 +2656,7 @@ claim Friends { knows(Alice, Bob) }
     #[test]
     fn from_binds_names_a_star_and_exceptions() {
         let source = "from lib.people import Person as Human, knows as acquainted, Bob\n\
+                      from lib.people import knows.english\n\
                       const Dan: Human\nfact acquainted(Dan, Bob)\nfact Bob knows Dan\n";
         let checked = checked_as("test", source);
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
@@ -2444,6 +2688,26 @@ claim Friends { knows(Alice, Bob) }
         assert_eq!(
             found("from lib.people import * except (Person, Nobody)\n"),
             [("LEN-IMPORT-002", 1, 42)]
+        );
+        // A star brings every public form, but for those `except` lists.
+        assert_eq!(
+            found("from lib.people import *\nfact Alice knows Bob\n"),
+            []
+        );
+        assert_eq!(
+            found("from lib.people import * except knows.english\nfact Alice knows Bob\n"),
+            [("LEN-ATOM-001", 2, 6)]
+        );
+        assert_eq!(
+            found(
+                "from lib.people import * except (knows.*)\n\
+                 fact knows(Alice, Bob)\nfact Alice knows Bob\n"
+            ),
+            [("LEN-ATOM-001", 3, 6)]
+        );
+        assert_eq!(
+            found("from lib.people import * except knows.french\n"),
+            [("LEN-IMPORT-002", 1, 39)]
         );
     }
 

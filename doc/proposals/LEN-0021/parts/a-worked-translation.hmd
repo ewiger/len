@@ -13,7 +13,7 @@ cannot state, is one proposition:
 
 ```len
 claim NoSelfMember {
-    forall x: Element { x is in Founded implies not (Founded has x ∈ x) }
+    forall x: Element { x is in WellFounded implies not (WellFounded has x ∈ x) }
 }
 ```
 
@@ -25,25 +25,25 @@ The types, the constants, the two relations and the facts of the example.
 (set-logic ALL)
 (declare-sort Structure 0)
 (declare-sort Element 0)
-(declare-const Founded Structure)
-(declare-const Looped Structure)
+(declare-const WellFounded Structure)
+(declare-const NonWellFounded Structure)
 (declare-const Zero Element)
 (declare-const One Element)
 (declare-const Two Element)
-(declare-const Omega Element)
+(declare-const Quine Element)
 (declare-fun element (Structure Element) Bool)
 (declare-fun member (Structure Element Element) Bool)
-(assert (element Founded Zero))
-(assert (element Founded One))
-(assert (element Founded Two))
-(assert (member Founded Zero One))
-(assert (member Founded Zero Two))
-(assert (member Founded One Two))
-(assert (element Looped Zero))
-(assert (element Looped One))
-(assert (element Looped Omega))
-(assert (member Looped Zero One))
-(assert (member Looped Omega Omega))
+(assert (element WellFounded Zero))
+(assert (element WellFounded One))
+(assert (element WellFounded Two))
+(assert (member WellFounded Zero One))
+(assert (member WellFounded Zero Two))
+(assert (member WellFounded One Two))
+(assert (element NonWellFounded Zero))
+(assert (element NonWellFounded One))
+(assert (element NonWellFounded Quine))
+(assert (member NonWellFounded Zero One))
+(assert (member NonWellFounded Quine Quine))
 ```
 
 ## The closures
@@ -52,16 +52,16 @@ The types, the constants, the two relations and the facts of the example.
 `closed_relation` for `element` and `member`.
 
 ```smt2
-(assert (distinct Founded Looped))
-(assert (distinct Zero One Two Omega))
-(assert (forall ((x Element)) (or (= x Zero) (= x One) (= x Two) (= x Omega))))
+(assert (distinct WellFounded NonWellFounded))
+(assert (distinct Zero One Two Quine))
+(assert (forall ((x Element)) (or (= x Zero) (= x One) (= x Two) (= x Quine))))
 (assert (forall ((m Structure) (x Element)) (= (element m x) (or
-  (and (= m Founded) (= x Zero)) (and (= m Founded) (= x One)) (and (= m Founded) (= x Two))
-  (and (= m Looped) (= x Zero)) (and (= m Looped) (= x One)) (and (= m Looped) (= x Omega))))))
+  (and (= m WellFounded) (= x Zero)) (and (= m WellFounded) (= x One)) (and (= m WellFounded) (= x Two))
+  (and (= m NonWellFounded) (= x Zero)) (and (= m NonWellFounded) (= x One)) (and (= m NonWellFounded) (= x Quine))))))
 (assert (forall ((m Structure) (x Element) (y Element)) (= (member m x y) (or
-  (and (= m Founded) (= x Zero) (= y One)) (and (= m Founded) (= x Zero) (= y Two))
-  (and (= m Founded) (= x One) (= y Two))
-  (and (= m Looped) (= x Zero) (= y One)) (and (= m Looped) (= x Omega) (= y Omega))))))
+  (and (= m WellFounded) (= x Zero) (= y One)) (and (= m WellFounded) (= x Zero) (= y Two))
+  (and (= m WellFounded) (= x One) (= y Two))
+  (and (= m NonWellFounded) (= x Zero) (= y One)) (and (= m NonWellFounded) (= x Quine) (= y Quine))))))
 ```
 
 ## The negated goal
@@ -71,7 +71,7 @@ counterexample.
 
 ```smt2
 (declare-const x!goal Element)
-(assert (not (=> (element Founded x!goal) (not (member Founded x!goal x!goal)))))
+(assert (not (=> (element WellFounded x!goal) (not (member WellFounded x!goal x!goal)))))
 (check-sat)
 ```
 
@@ -80,48 +80,48 @@ counterexample.
 | Query | Answer | Outcome under the proposal |
 | --- | --- | --- |
 | premises and closures alone | `sat` | consistent; the goal is asked |
-| closed, the goal for `Founded` | `unsat` | satisfied |
-| closed, the goal for `Looped` | `sat` | unsatisfied, with a countermodel |
-| no closures, the goal for `Founded` | `sat` | unsatisfied, with a countermodel |
-| closed, extensionality for `Founded` | `unsat` | satisfied |
-| closed, with the added fact `Founded has Two ∈ Two` | `unsat` on the premises alone | failed execution: inconsistent premises |
+| closed, the goal for `WellFounded` | `unsat` | satisfied |
+| closed, the goal for `NonWellFounded` | `sat` | unsatisfied, with a countermodel |
+| no closures, the goal for `WellFounded` | `sat` | unsatisfied, with a countermodel |
+| closed, extensionality for `WellFounded` | `unsat` | satisfied |
+| closed, with the added fact `WellFounded has Two ∈ Two` | `unsat` on the premises alone | failed execution: inconsistent premises |
 
 No query here came back `unknown`. Two attempts to write one over integer
 arithmetic were both decided.
 
 ## Naming the counterexample
 
-Z3 printed the counterexample for `Looped` as `Element!val!3`, a name of its
+Z3 printed the counterexample for `NonWellFounded` as `Element!val!3`, a name of its
 own. Asked which declared constant that is:
 
 ```smt2
-(get-value ((= x!goal Zero) (= x!goal One) (= x!goal Two) (= x!goal Omega)))
+(get-value ((= x!goal Zero) (= x!goal One) (= x!goal Two) (= x!goal Quine)))
 ```
 
 ```text
 (((= x!goal Zero) false)
  ((= x!goal One) false)
  ((= x!goal Two) false)
- ((= x!goal Omega) true))
+ ((= x!goal Quine) true))
 ```
 
-The counterexample is `Omega`, which is what the example's own goal
+The counterexample is `Quine`, which is what the example's own goal
 `Witnesses` finds by derivation.
 
 ## Why the closures matter
 
-Without them the same goal fails for `Founded`, which has no self-member
+Without them the same goal fails for `WellFounded`, which has no self-member
 among the elements it names:
 
 ```text
 (((= x!goal Zero) false)
  ((= x!goal One) false)
  ((= x!goal Two) false)
- ((= x!goal Omega) false))
-(((member Founded x!goal x!goal) true))
+ ((= x!goal Quine) false))
+(((member WellFounded x!goal x!goal) true))
 ```
 
-The solver added a fifth element, put it in `Founded`, and made it a member
+The solver added a fifth element, put it in `WellFounded`, and made it a member
 of itself. Nothing in the premises forbids that. The report "the
 counterexample is none of the declared constants" tells the author that the
 domain is open, and `closed_domain` with `closed_relation` is how they say
@@ -129,14 +129,14 @@ it is not.
 
 ## Extensionality
 
-The query for "two elements of `Founded` with the same members are equal",
+The query for "two elements of `WellFounded` with the same members are equal",
 with both universal variables as constants and the inner quantifier kept:
 
 ```smt2
 (declare-const a Element)
 (declare-const b Element)
-(assert (not (=> (and (element Founded a) (element Founded b)
-   (forall ((z Element)) (= (member Founded z a) (member Founded z b)))) (= a b))))
+(assert (not (=> (and (element WellFounded a) (element WellFounded b)
+   (forall ((z Element)) (= (member WellFounded z a) (member WellFounded z b)))) (= a b))))
 (check-sat)
 ```
 

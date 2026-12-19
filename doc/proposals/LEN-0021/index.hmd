@@ -311,7 +311,7 @@ Stages 1 to 5 are one usable backend. Stage 6 is independent of them.
   recorded there.
 - `examples/formal/` gains the satisfaction example rewritten with claims:
   foundation and extensionality as propositions, the two structures, and
-  goals that are satisfied, unsatisfied with `Omega`, and unsatisfied with
+  goals that are satisfied, unsatisfied with `Quine`, and unsatisfied with
   an unnamed element when a closure is left out.
 - Rejections: a resolver of the backend with no `[solver]` extension, with
   two, a goal with parameters, a goal that applies a `Prop` operator, a

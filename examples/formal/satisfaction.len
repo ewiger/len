@@ -4,10 +4,12 @@
 // rules, and `horn` computes it.
 //
 // The language is that of set theory: one symbol, membership. The two
-// structures share three elements and differ in one. `Founded` is the first
-// three von Neumann numbers, 0 = {}, 1 = {0}, 2 = {0, 1}. `Looped` has an
-// element that is its own only member, which the axiom of foundation
-// forbids and the other axioms do not.
+// structures have three elements each, share two, and differ in the third.
+// `WellFounded` is the first three von Neumann numbers, 0 = {}, 1 = {0},
+// 2 = {0, 1}. It is well-founded: no set in it is a member of itself.
+// `NonWellFounded` has `Quine` in place of 2, a set that is its own only
+// member (a Quine atom). The axiom of foundation forbids such a set and the
+// other axioms do not.
 //
 // The connectives of the sentences (`∧`, `∨`, `some`) are data of this
 // module. They are not LEN's `and`, `or` and `exists`: those state the
@@ -25,8 +27,8 @@ type Structure
 type Element
 type Sentence
 
-const Founded, Looped: Structure
-const Zero, One, Two, Omega: Element
+const WellFounded, NonWellFounded: Structure
+const Zero, One, Two, Quine: Element
 
 rel element(m: Structure, x: Element) {
     form of: x is in m
@@ -36,36 +38,36 @@ rel member(m: Structure, x: Element, y: Element) {
 }
 
 // The diagram of each structure: every membership that holds in it.
-fact Zero is in Founded
-fact One is in Founded
-fact Two is in Founded
-fact Founded has Zero ∈ One
-fact Founded has Zero ∈ Two
-fact Founded has One ∈ Two
+fact Zero is in WellFounded
+fact One is in WellFounded
+fact Two is in WellFounded
+fact WellFounded has Zero ∈ One
+fact WellFounded has Zero ∈ Two
+fact WellFounded has One ∈ Two
 
-fact Zero is in Looped
-fact One is in Looped
-fact Omega is in Looped
-fact Looped has Zero ∈ One
-fact Looped has Omega ∈ Omega
+fact Zero is in NonWellFounded
+fact One is in NonWellFounded
+fact Quine is in NonWellFounded
+fact NonWellFounded has Zero ∈ One
+fact NonWellFounded has Quine ∈ Quine
 
 // The sentences, by their shape.
 rel atomic(s: Sentence, x: Element, y: Element) {
-    form says: s = x ε y
+    form atom: s = x ε y
 }
 rel conjunction(s: Sentence, a: Sentence, b: Sentence) {
-    form says: s = a ∧ b
+    form both: s = a ∧ b
 }
 rel disjunction(s: Sentence, a: Sentence, b: Sentence) {
-    form says: s = a ∨ b
+    form either: s = a ∨ b
 }
 /// `s` says that some element satisfies it, and at `x` it says `body`.
 rel instance(s: Sentence, x: Element, body: Sentence) {
-    form says: s at x says body
+    form at: s at x says body
 }
 
 rel satisfies(m: Structure, s: Sentence) {
-    form turnstile: m ⊨ s
+    form models: m ⊨ s
 }
 
 /// Tarski's definition, one rule for each shape.
@@ -97,27 +99,27 @@ rule Witness {
 }
 
 // "Some set is a member of itself."
-const SelfMember, ZeroInZero, OneInOne, TwoInTwo, OmegaInOmega: Sentence
+const SelfMember, ZeroInZero, OneInOne, TwoInTwo, QuineInQuine: Sentence
 fact ZeroInZero = Zero ε Zero
 fact OneInOne = One ε One
 fact TwoInTwo = Two ε Two
-fact OmegaInOmega = Omega ε Omega
+fact QuineInQuine = Quine ε Quine
 fact SelfMember at Zero says ZeroInZero
 fact SelfMember at One says OneInOne
 fact SelfMember at Two says TwoInTwo
-fact SelfMember at Omega says OmegaInOmega
+fact SelfMember at Quine says QuineInQuine
 
 // "Zero and One have a pair: some set has both as members."
-const Paired, PairAtTwo, PairAtOmega: Sentence
-const ZeroInTwo, OneInTwo, ZeroInOmega, OneInOmega: Sentence
+const Paired, PairAtTwo, PairAtQuine: Sentence
+const ZeroInTwo, OneInTwo, ZeroInQuine, OneInQuine: Sentence
 fact ZeroInTwo = Zero ε Two
 fact OneInTwo = One ε Two
-fact ZeroInOmega = Zero ε Omega
-fact OneInOmega = One ε Omega
+fact ZeroInQuine = Zero ε Quine
+fact OneInQuine = One ε Quine
 fact PairAtTwo = ZeroInTwo ∧ OneInTwo
-fact PairAtOmega = ZeroInOmega ∧ OneInOmega
+fact PairAtQuine = ZeroInQuine ∧ OneInQuine
 fact Paired at Two says PairAtTwo
-fact Paired at Omega says PairAtOmega
+fact Paired at Quine says PairAtQuine
 
 // "Some set is a member of itself, or Zero and One have a pair."
 const Either: Sentence
@@ -140,23 +142,23 @@ fact r.uses_rule(Tarski, Witness)
 
 // Whether a structure is a model of a sentence. The derivation names the
 // witness.
-goal LoopedHasSelfMember { Looped ⊨ SelfMember }
-// Not derived: no element of `Founded` is its own member.
-goal FoundedHasSelfMember { Founded ⊨ SelfMember }
+goal NonWellFoundedHasSelfMember { NonWellFounded ⊨ SelfMember }
+// Not derived: no element of `WellFounded` is its own member.
+goal WellFoundedHasSelfMember { WellFounded ⊨ SelfMember }
 // The models of a sentence, among the structures declared.
 goal ModelsOfPairing(m: Structure) { m ⊨ Paired }
 // A sentence both structures satisfy, each for its own reason.
 goal ModelsOfEither(m: Structure) { m ⊨ Either }
 // The theory of a structure: every sentence here that it satisfies.
-goal TheoryOfFounded(s: Sentence) { Founded ⊨ s }
+goal TheoryOfWellFounded(s: Sentence) { WellFounded ⊨ s }
 // What tells the two structures apart: satisfied by one, with the witness.
 goal Witnesses(x: Element, body: Sentence) {
-    (SelfMember at x says body) and Looped ⊨ body
+    (SelfMember at x says body) and NonWellFounded ⊨ body
 }
 
-fact r.resolves_with(LoopedHasSelfMember, Tarski)
-fact r.resolves_with(FoundedHasSelfMember, Tarski)
+fact r.resolves_with(NonWellFoundedHasSelfMember, Tarski)
+fact r.resolves_with(WellFoundedHasSelfMember, Tarski)
 fact r.resolves_with(ModelsOfPairing, Tarski)
 fact r.resolves_with(ModelsOfEither, Tarski)
-fact r.resolves_with(TheoryOfFounded, Tarski)
+fact r.resolves_with(TheoryOfWellFounded, Tarski)
 fact r.resolves_with(Witnesses, Tarski)

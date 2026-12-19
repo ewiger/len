@@ -1,0 +1,9 @@
+// `import` binds the module's name and brings no notation. The form is
+// taken by its identity: `from ontology.membership import member.english`
+// (LEN-0022).
+
+module reject.import_no_notation
+
+import ontology.membership
+
+fact membership.Bob belongs_to membership.CERN

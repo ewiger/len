@@ -1,0 +1,9 @@
+// Two imported forms with one pattern cannot both be taken. Both relations
+// have a form `english` that reads `person belongs_to organization`, so the
+// second import is the error: take another form of one of them, or leave
+// one out (LEN-0022).
+
+module reject.import_form_clash
+
+from ontology.membership import member.english
+from modules.membership import member.english

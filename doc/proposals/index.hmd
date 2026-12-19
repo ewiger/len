@@ -95,6 +95,7 @@ flowchart BT
     P19[LEN-0019<br/>universal L1]
     P20[LEN-0020<br/>cross-context truth]
     P21[LEN-0021<br/>solvers as extensions]
+    P22[LEN-0022<br/>imports name their forms]
     P2 --> P1
     P3 --> P2
     P4 --> P3
@@ -124,6 +125,8 @@ flowchart BT
     P20 --> P19
     P21 --> P18
     P21 --> P19
+    P22 --> P16
+    P22 --> P19
 ```
 
 ## Index
@@ -151,3 +154,4 @@ flowchart BT
 | [LEN-0019](LEN-0019/index.hmd) | implemented in part | Universal L1: the ontology defines the syntax |
 | [LEN-0020](LEN-0020/index.hmd) | drafted | Cross-context truth: the evidence square |
 | [LEN-0021](LEN-0021/index.hmd) | drafted | Solvers as extensions: first-order provers and SMT |
+| [LEN-0022](LEN-0022/index.hmd) | implemented | An import names the forms it takes |

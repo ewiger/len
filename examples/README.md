@@ -25,7 +25,7 @@ The ontology and formal examples use the relational grammar:
 | `formal/modality.len` | `possibly` and `necessarily` declared by a module as relations over propositions, bound in the `modal` extension and proved by `lean` |
 | `formal/interval-algebra.len` | Forms on functions: `a ∩ b` and `a ⊔ b` as terms, nested in parentheses, one proposition however it is spelled |
 | `formal/satisfaction.len` | Model theory that runs: two small structures of set theory, sentences as named objects, Tarski's satisfaction as five rules, and `horn` computing which structures are models of a sentence and which sentences a structure satisfies |
-| `formal/typing-judgment.len` | A type system as an ontology: the turnstile as a form, the application rule as a `rule`, and `horn` as the type checker |
+| `formal/typing-judgment.len` | A type system as an ontology: the typing judgment as a form, the application rule as a `rule`, and `horn` as the type checker |
 | `formal/contexts.len` | Ancestry rules a resolver selects, scoped forms and three configured resolvers: satisfied, unsatisfied and unavailable |
 | `formal/knowledge-transfer.len` | A transfer policy as a rule; explicit checking and faithfulness premises required for contextual transfer |
 | `formal/ancestry.len` | Two selected rules and a universal claim beyond ground Horn execution, for a `lean` resolver with an extension |

@@ -54,7 +54,7 @@ then the archive.
 | todo    | 3      |
 | doing   | 1      |
 | done    | 0      |
-| archive | 2      |
+| archive | 3      |
 <!-- /hql:output -->
 
 ## Board
@@ -117,8 +117,9 @@ issues
 | format(as = Markdown)
 ```
 <!-- hql:output hash=b0018109fe7b status=ok -->
-| id   | title                                            |
-| ---- | ------------------------------------------------ |
-| 0003 | The example corpus runs under `cargo test`       |
-| 0002 | `len check` parses and checks the ontology level |
+| id   | title                                                          |
+| ---- | -------------------------------------------------------------- |
+| 0026 | A form has an identity, and a place of type `FormRef` holds it |
+| 0003 | The example corpus runs under `cargo test`                     |
+| 0002 | `len check` parses and checks the ontology level               |
 <!-- /hql:output -->

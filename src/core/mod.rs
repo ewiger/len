@@ -21,6 +21,8 @@ pub enum Type {
     TypeRef,
     GoalRef,
     RelationRef,
+    /// Identity of a form declaration, not a use of its notation.
+    FormRef,
     String,
     Integer,
     Boolean,
@@ -42,6 +44,7 @@ impl fmt::Display for Type {
             Type::TypeRef => f.write_str("TypeRef"),
             Type::GoalRef => f.write_str("GoalRef"),
             Type::RelationRef => f.write_str("RelationRef"),
+            Type::FormRef => f.write_str("FormRef"),
             Type::String => f.write_str("String"),
             Type::Integer => f.write_str("Integer"),
             Type::Boolean => f.write_str("Boolean"),
@@ -123,8 +126,9 @@ fn shape_of(pieces: &[Piece]) -> Vec<Option<&str>> {
 }
 
 impl Form {
-    /// `relation.form`, the name a diagnostic uses. A composite form has
-    /// one name.
+    /// `relation.form`, the identity of the form: what a diagnostic names
+    /// and what a place of type `FormRef` holds. A composite form has one
+    /// name.
     pub fn qualified(&self) -> String {
         match self.kind {
             FormKind::Composite => self.relation.clone(),
