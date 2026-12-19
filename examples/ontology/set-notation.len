@@ -1,0 +1,45 @@
+// One relation, four ways to write it. The compiler knows none of `∈`, `⊆`,
+// `is in` or `members_of`: each is a form the ontology declares, and every
+// form of a relation is the same atom. The four queries after the rule ask
+// one question and get one answer.
+
+module ontology.set_notation
+
+type Thing
+type Collection
+
+const Ada, Bo, Cy: Thing
+const Engineers, Staff, Everyone: Collection
+
+rel member(x: Thing, s: Collection) {
+    form symbol: x ∈ s
+    form english: x is in s
+    form listed: members_of(s) { x }
+}
+rel included(a: Collection, b: Collection) {
+    form symbol: a ⊆ b
+    form english: every a is b
+}
+
+// Each fact in a different notation.
+fact Ada ∈ Engineers
+fact Bo is in Staff
+fact members_of(Everyone) { Cy }
+fact Engineers ⊆ Staff
+fact every Staff is Everyone
+
+/// A member of a collection is a member of every collection that includes it.
+rule Inclusion {
+    forall x: Thing, a, b: Collection { x ∈ a and a ⊆ b implies x ∈ b }
+}
+
+// The same question four times: three forms and the relation itself.
+?- Ada ∈ Everyone
+?- Ada is in Everyone
+?- members_of(Everyone) { Ada }
+?- member(Ada, Everyone)
+
+// A variable goes wherever a name goes, in any form.
+?- who: Thing ∈ Staff
+?- members_of(Staff) { who: Thing }
+?- Cy is in where: Collection

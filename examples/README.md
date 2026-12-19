@@ -16,6 +16,10 @@ The ontology and formal examples use the relational grammar:
 | --- | --- |
 | `ontology/membership.len` | The ontology-level baseline: a relation with two forms, a fact and two queries asked of it |
 | `ontology/ancestry-queries.len` | Two rules and four queries, `?-` and named, answered by `len check` with no resolver and no goal |
+| `ontology/set-notation.len` | One relation in four notations, symbolic, English and scoped; the same query in each gets the same answer |
+| `ontology/state-machine.len` | A transition notation and a table notation declared as forms; reachability rules and queries written in them |
+| `ontology/graph-patterns.len` | A typed graph in the manner of Ladybug's Cypher dialect: the schema as types and relations, edge and path patterns as forms, four graph queries answered; `reject/graph-edge-wrong-type.len` is the edge the schema refuses (`LEN-TYPE-001`) |
+| `formal/typing-judgment.len` | A type system as an ontology: the turnstile as a form, the application rule as a `rule`, and `horn` as the type checker |
 | `formal/contexts.len` | Ancestry rules a resolver selects, scoped forms and three configured resolvers: satisfied, unsatisfied and unavailable |
 | `formal/knowledge-transfer.len` | A transfer policy as a rule; explicit checking and faithfulness premises required for contextual transfer |
 | `formal/ancestry.len` | Two selected rules and a universal claim beyond ground Horn execution, for a `lean` resolver with an extension |

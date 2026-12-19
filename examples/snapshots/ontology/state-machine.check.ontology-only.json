@@ -1,0 +1,107 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Approve": "Event",
+      "Archived": "State",
+      "Draft": "State",
+      "Published": "State",
+      "Reject": "Event",
+      "Retire": "Event",
+      "Review": "State",
+      "Submit": "Event"
+    },
+    "docs": {
+      "More": "A step and then a path reaches.",
+      "One": "One step reaches."
+    },
+    "facts": [
+      "step(Draft, Submit, Review)",
+      "step(Review, Approve, Published)",
+      "step(Review, Reject, Draft)",
+      "step(Published, Retire, Archived)"
+    ],
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "arrow": "source - [ event ] - > target",
+          "table": "on ( event ) { source = > target }"
+        },
+        "relation": "step(source: State, event: Event, target: State)"
+      },
+      {
+        "forms": {
+          "arrow": "a - > * b"
+        },
+        "relation": "reaches(a: State, b: State)"
+      }
+    ],
+    "rules": {
+      "More": "forall a: State, b: State, c: State, e: Event { (step(a, e, b) and reaches(b, c)) implies reaches(a, c) }",
+      "One": "forall a: State, b: State, e: Event { step(a, e, b) implies reaches(a, b) }"
+    },
+    "types": [
+      "State",
+      "Event"
+    ]
+  },
+  "module": "ontology.state_machine",
+  "path": "ontology/state-machine.len",
+  "queries": [
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 39,
+      "name": "?1",
+      "query": "reaches(Draft, Archived)"
+    },
+    {
+      "answers": [],
+      "holds": false,
+      "line": 41,
+      "name": "?2",
+      "query": "reaches(Archived, Draft)"
+    },
+    {
+      "answers": [
+        {
+          "where": "Archived"
+        },
+        {
+          "where": "Draft"
+        },
+        {
+          "where": "Published"
+        },
+        {
+          "where": "Review"
+        }
+      ],
+      "holds": true,
+      "line": 43,
+      "name": "?3",
+      "query": "reaches(Review, where)"
+    },
+    {
+      "answers": [
+        {
+          "next": "Published",
+          "what": "Approve"
+        },
+        {
+          "next": "Draft",
+          "what": "Reject"
+        }
+      ],
+      "holds": true,
+      "line": 45,
+      "name": "?4",
+      "query": "step(Review, what, next)"
+    }
+  ],
+  "status": "ok"
+}

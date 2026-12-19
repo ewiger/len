@@ -1,0 +1,18 @@
+// A typed graph refuses an edge between the wrong kinds of node, as a rel
+// table `FROM Person TO City` does in a typed Cypher dialect. The edge
+// pattern is a form, and the check is the relation's signature.
+
+module reject.graph_edge_wrong_type
+
+type Person
+type City
+
+const Ada, Bo: Person
+const Minsk: City
+
+rel lives_in(person: Person, city: City) {
+    form edge: person -[:LIVES_IN]-> city
+}
+
+fact Ada -[:LIVES_IN]-> Minsk
+fact Ada -[:LIVES_IN]-> Bo

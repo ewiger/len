@@ -1,0 +1,78 @@
+// A type system as an ontology. The turnstile, the arrow and application are
+// forms of three relations, the typing rule for application is a `rule`
+// written in them, and claims and goals state judgments the way a paper
+// does. `horn` is the type checker: the resolver selects the rule and the
+// three relations as its premises.
+//
+// A form's slots take names, so a function type and an application are named
+// (`NatToNat = Nat → Nat`). Forms on functions are proposed in LEN-0019.
+module formal.typing_judgment
+import std.knowledge as k
+import std.resolution as r
+
+type Term
+type Ty
+type Env
+
+const Empty: Env
+const Nat, Flag, NatToNat, NatToFlag: Ty
+const Zero, Succ, IsZero, One, OneIsZero, Nonsense: Term
+
+rel has_type(env: Env, term: Term, ty: Ty) {
+    form judgment: env ⊢ term :: ty
+}
+rel function_type(ty: Ty, domain: Ty, codomain: Ty) {
+    form arrow: ty = domain → codomain
+}
+rel application(term: Term, function: Term, argument: Term) {
+    form juxtaposed: term = function · argument
+}
+
+fact NatToNat = Nat → Nat
+fact NatToFlag = Nat → Flag
+fact One = Succ · Zero
+fact OneIsZero = IsZero · One
+// `Succ` applied to a function: no rule gives this a type.
+fact Nonsense = Succ · IsZero
+
+fact Empty ⊢ Zero :: Nat
+fact Empty ⊢ Succ :: NatToNat
+fact Empty ⊢ IsZero :: NatToFlag
+
+/// A function applied to an argument of its domain has its codomain.
+rule Application {
+    forall g: Env, e, f, x: Term, t, a, b: Ty {
+        e = f · x and t = a → b and g ⊢ f :: t and g ⊢ x :: a
+            implies g ⊢ e :: b
+    }
+}
+
+// Inference, checking and search are one query with the variable moved.
+?- Empty ⊢ OneIsZero :: what: Ty
+?- Empty ⊢ Nonsense :: what: Ty
+?- Empty ⊢ which: Term :: Flag
+
+claim OneIsANumber { Empty ⊢ One :: Nat }
+/// Every application has a type. False here: `Nonsense` has none.
+claim ApplicationsAreTyped {
+    forall e, f, x: Term {
+        e = f · x implies exists t: Ty { Empty ⊢ e :: t }
+    }
+}
+
+decl Horn: r.Backend { name: "horn" }
+decl Calculus: k.Context { description: "A calculus of numbers and tests on them" }
+decl Checker: r.Resolver { backend: Horn context: Calculus }
+fact r.premises(Checker, has_type)
+fact r.premises(Checker, function_type)
+fact r.premises(Checker, application)
+fact r.uses_rule(Checker, Application)
+
+goal CheckOne { OneIsANumber }
+goal CheckTest { Empty ⊢ OneIsZero :: Flag }
+goal CheckNonsense { Empty ⊢ Nonsense :: Nat }
+goal CheckAll { ApplicationsAreTyped }
+fact r.resolves_with(CheckOne, Checker)
+fact r.resolves_with(CheckTest, Checker)
+fact r.resolves_with(CheckNonsense, Checker)
+fact r.resolves_with(CheckAll, Checker)
