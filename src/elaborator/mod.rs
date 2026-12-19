@@ -8,8 +8,8 @@ mod relational;
 use std::collections::HashMap;
 
 use crate::core::{
-    Atom, Claim, Diagnostic, Form, FormKind, Function, Level, Module, Object, Piece, Pos, Query,
-    Record, Relation, Rule, Type, Value,
+    Atom, Claim, Composite, Diagnostic, Form, FormKind, Function, Level, Module, Object, Piece,
+    Pos, Query, Record, Relation, Rule, Type, Value,
 };
 use crate::syntax::{Binds, FormDecl, Import, Item, Name, Param, Token, TokenKind, TypeRef};
 
@@ -161,6 +161,9 @@ fn check_module(
         imported_forms: Vec::new(),
         relations: HashMap::new(),
         functions: HashMap::new(),
+        composites: HashMap::new(),
+        unread_forms: HashMap::new(),
+        expanding: Vec::new(),
         in_goal: false,
         settling: false,
         blocked: false,
@@ -205,6 +208,8 @@ enum Entity {
     /// A named query. It names a question, not a value.
     Query,
     Goal,
+    /// A composite form: notation, not a value.
+    Form(Composite),
 }
 
 /// A declaration of another module, as an import binds it.
@@ -267,6 +272,7 @@ impl Entity {
             Entity::Rule => "a rule",
             Entity::Query => "a query",
             Entity::Goal => "a goal",
+            Entity::Form(_) => "a form",
         }
     }
 }
@@ -284,6 +290,14 @@ struct Elaborator {
     relations: HashMap<String, Relation>,
     /// The functions forms belong to, by identity.
     functions: HashMap<String, Function>,
+    /// The composite forms in scope, by identity.
+    composites: HashMap<String, Composite>,
+    /// The bodies of the module's own composite forms that are not read
+    /// yet. One is read when it is first needed, so that a form may use
+    /// another whichever is written first.
+    unread_forms: HashMap<String, (Vec<crate::syntax::Prop>, Pos, bool)>,
+    /// The composite forms whose bodies are being read, outermost first.
+    expanding: Vec<String>,
     /// Whether the proposition being read is a goal's.
     in_goal: bool,
     /// Set when a body names, as a proposition, a claim of this module
@@ -548,6 +562,19 @@ impl Elaborator {
             }
         }
         for item in &syntax.items {
+            if let Item::Form {
+                pos,
+                name,
+                params,
+                pattern,
+                body,
+                private,
+            } = item
+            {
+                self.composite(*pos, name, params, pattern, body, *private);
+            }
+        }
+        for item in &syntax.items {
             if let Item::Goal { name, .. } = item {
                 self.bind(name, Entity::Goal);
             }
@@ -571,6 +598,13 @@ impl Elaborator {
                     name: Some(name), ..
                 } if self.bind(name, Entity::Query) => claims.push(name.pos),
                 _ => {}
+            }
+        }
+        // Every composite form has its body read, used or not, before
+        // anything is written with it.
+        for item in &syntax.items {
+            if let Item::Form { name, .. } = item {
+                self.composite_body(&name.text, name.pos);
             }
         }
         // A body may name another claim of the module as a proposition, at
@@ -699,6 +733,7 @@ impl Elaborator {
                 | Item::Object { name, .. }
                 | Item::Rel { name, .. }
                 | Item::Fn { name, .. }
+                | Item::Form { name, .. }
                 | Item::Claim { name, .. }
                 | Item::Rule { name, .. }
                 | Item::Query {
@@ -938,6 +973,11 @@ impl Elaborator {
                 self.functions
                     .insert(function.name.clone(), function.clone());
                 &function.forms
+            }
+            Entity::Form(composite) => {
+                self.composites
+                    .insert(composite.name.clone(), composite.clone());
+                std::slice::from_ref(&composite.form)
             }
             _ => return,
         };
@@ -1218,7 +1258,10 @@ impl Elaborator {
         kind: FormKind,
         declared: &[Form],
     ) -> Option<Form> {
-        let qualified = format!("{target}.{}", decl.name.text);
+        let qualified = match kind {
+            FormKind::Composite => target.to_string(),
+            _ => format!("{target}.{}", decl.name.text),
+        };
         if declared.iter().any(|f| f.name == decl.name.text) {
             let message = format!("form `{qualified}` is declared twice");
             self.error("LEN-NAME-002", decl.name.pos, message);
@@ -1266,6 +1309,142 @@ impl Elaborator {
             private: decl.private,
             kind,
         })
+    }
+
+    /// Declares a composite form: its parameters and its pattern. Its body is
+    /// read later, when every form of the module is declared.
+    fn composite(
+        &mut self,
+        pos: Pos,
+        name: &Name,
+        params: &[Param],
+        pattern: &[Token],
+        body: &[crate::syntax::Prop],
+        private: bool,
+    ) {
+        if !private {
+            self.hidden_types(params, "form", &name.text);
+        }
+        let Some(params) = self.params(params) else {
+            return;
+        };
+        let decl = FormDecl {
+            pos,
+            name: name.clone(),
+            pattern: pattern.to_vec(),
+            scope: Vec::new(),
+            private,
+        };
+        let Some(form) = self.form(&name.text, &params, &decl, FormKind::Composite, &[]) else {
+            return;
+        };
+        let composite = Composite {
+            name: name.text.clone(),
+            params,
+            form: form.clone(),
+            body: None,
+            private,
+        };
+        // The form is known by its parameters while its pattern is compared
+        // with the others.
+        if !self.bind(name, Entity::Form(composite.clone())) {
+            return;
+        }
+        self.composites.insert(name.text.clone(), composite.clone());
+        if !self.add_form(form, pos) {
+            self.composites.remove(&name.text);
+            return;
+        }
+        self.unread_forms
+            .insert(name.text.clone(), (body.to_vec(), name.pos, private));
+        self.module.composites.push(composite);
+    }
+
+    /// The expansion of a composite form, over its parameters. The body of
+    /// one of the module's own is read the first time it is needed, here or
+    /// by another form that uses it.
+    fn composite_body(&mut self, id: &str, pos: Pos) -> Option<crate::core::Prop> {
+        if self.expanding.iter().any(|name| name == id) {
+            let mut cycle = self.expanding.clone();
+            cycle.push(id.to_string());
+            let message = format!(
+                "form `{id}` expands into itself: `{}`",
+                cycle.join("` uses `")
+            );
+            self.error("LEN-FORM-006", pos, message);
+            self.field("name", id);
+            self.field("cycle", &cycle.join(" -> "));
+            return None;
+        }
+        let Some((body, at, private)) = self.unread_forms.remove(id) else {
+            return self.composites.get(id).and_then(|c| c.body.clone());
+        };
+        let params = self.composites.get(id)?.params.clone();
+        if let Some(second) = body.get(1) {
+            let message =
+                format!("the body of form `{id}` is one proposition: join its parts with `and`");
+            self.error("LEN-FORM-007", second.pos(), message);
+            self.field("name", id);
+            return None;
+        }
+        self.expanding.push(id.to_string());
+        let prop = self.proposition(body.first()?, &params, false);
+        self.expanding.pop();
+        let prop = prop?;
+        let hidden = (!private)
+            .then(|| {
+                prop.relations().into_iter().find(|relation| {
+                    self.module
+                        .relations
+                        .iter()
+                        .any(|r| r.name == *relation && r.private)
+                })
+            })
+            .flatten();
+        if let Some(relation) = hidden {
+            let message = format!(
+                "the public form `{id}` expands to the private relation `{relation}`, which an \
+                 importer cannot name: mark the form `private`, or make the relation public"
+            );
+            self.error("LEN-VIS-002", at, message);
+            self.field("form", id);
+            self.field("relation", &relation);
+        }
+        if let Some(composite) = self.composites.get_mut(id) {
+            composite.body = Some(prop.clone());
+        }
+        if let Some(composite) = self.module.composites.iter_mut().find(|c| c.name == id) {
+            composite.body = Some(prop.clone());
+        }
+        if let Some(Entity::Form(composite)) = self.scope.own.get_mut(id) {
+            composite.body = Some(prop.clone());
+        }
+        Some(prop)
+    }
+
+    /// What a composite form spells for these captures: its body with the
+    /// arguments in place.
+    fn expansion(
+        &mut self,
+        form: &Form,
+        args: &[Vec<Token>],
+        params: &[(String, Type)],
+        pos: Pos,
+    ) -> Option<crate::core::Prop> {
+        let declared = self.composites.get(&form.relation)?.params.clone();
+        let body = self.composite_body(&form.relation, pos);
+        let mut map = std::collections::BTreeMap::new();
+        let mut complete = true;
+        for ((name, ty), arg) in declared.iter().zip(args) {
+            match self.term(arg, ty, params, relational::Slot::Capture) {
+                Some(term) => {
+                    map.insert(name.clone(), term);
+                }
+                None => complete = false,
+            }
+        }
+        let body = body?;
+        complete.then(|| body.substitute(&map))
     }
 
     fn register_fact(&mut self, pos: Pos, atom: Atom) {
@@ -1350,11 +1529,14 @@ impl Elaborator {
             Some(crate::core::Prop::Atom(app)) => app.atom(),
             _ => None,
         };
-        let compound = body.first().is_some_and(|p| p.leaf().is_none());
+        let scope = body
+            .first()
+            .and_then(|p| p.leaf())
+            .is_some_and(|expr| expr.rows.is_some());
         let several = prop
             .as_ref()
             .is_some_and(|p| matches!(p.shape(), crate::core::Shape::And(_)));
-        if several && !compound {
+        if several && scope {
             // A scope in a claim spells several atoms.
             let message = format!(
                 "the body of claim `{}` spells several atoms: join them with `and`",
@@ -1480,12 +1662,13 @@ impl Elaborator {
         }
     }
 
-    /// Elaborates the tokens of an atom to its canonical application.
+    /// Elaborates the tokens of an atom to its canonical application, or to
+    /// the expansion of the composite form they are written with.
     fn application(
         &mut self,
         tokens: &[Token],
         params: &[(String, Type)],
-    ) -> Option<crate::core::Application> {
+    ) -> Option<crate::core::Prop> {
         use relational::Slot;
         let first = tokens.first()?;
         let (relation, args, slot) = match split_canonical(tokens) {
@@ -1500,7 +1683,14 @@ impl Elaborator {
                     text: name.clone(),
                     pos: first.pos,
                 };
-                if !self.unbound(&written) {
+                if let Some(Entity::Form(composite)) = self.scope.get(&name).cloned() {
+                    let message = format!(
+                        "`{name}` is a form, which is written with its pattern: `{}`",
+                        composite.form.text(&composite.params)
+                    );
+                    self.error("LEN-NAME-001", first.pos, message);
+                    self.field("name", &name);
+                } else if !self.unbound(&written) {
                     self.error(
                         "LEN-NAME-001",
                         first.pos,
@@ -1512,6 +1702,9 @@ impl Elaborator {
             }
             _ => {
                 let (form, args) = self.formed(tokens, false)?;
+                if form.kind == FormKind::Composite {
+                    return self.expansion(&form, &args, params, first.pos);
+                }
                 let relation = self.relations.get(&form.relation).cloned()?;
                 (relation, args, Slot::Capture)
             }
@@ -1544,9 +1737,11 @@ impl Elaborator {
                 None => complete = false,
             }
         }
-        complete.then(|| crate::core::Application {
-            relation: relation.name.clone(),
-            args: terms,
+        complete.then(|| {
+            crate::core::Prop::Atom(crate::core::Application {
+                relation: relation.name.clone(),
+                args: terms,
+            })
         })
     }
 
@@ -1583,6 +1778,12 @@ impl Elaborator {
                 }
                 Some((id, Entity::Type(_))) => (id, Type::TypeRef),
                 Some((id, Entity::Goal)) => (id, Type::GoalRef),
+                Some((_, Entity::Form(_))) => {
+                    let message = format!("`{name}` is a form, which names a notation");
+                    self.error("LEN-NAME-001", first.pos, message);
+                    self.field("name", &name);
+                    return None;
+                }
                 None => {
                     let written = Name {
                         text: name.clone(),
@@ -1719,6 +1920,27 @@ fn exports_of(module: &Module) -> Vec<(String, Bound)> {
                         ..form.clone()
                     })
                     .collect(),
+                private: false,
+            }),
+        );
+    }
+    for composite in module.composites.iter().filter(|c| !c.private) {
+        let id = identity(path, &composite.name);
+        offer(
+            &composite.name,
+            Entity::Form(Composite {
+                name: id.clone(),
+                params: composite
+                    .params
+                    .iter()
+                    .map(|(name, ty)| (name.clone(), identity_of_type(path, ty)))
+                    .collect(),
+                form: Form {
+                    relation: id,
+                    ..composite.form.clone()
+                },
+                // The names of the body resolved where the form is declared.
+                body: composite.body.as_ref().map(|body| body.qualified(path)),
                 private: false,
             }),
         );

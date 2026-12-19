@@ -369,6 +369,175 @@ fn every_level_of_a_nested_scope_must_be_written() {
     );
 }
 
+const KIN: &str = "type Person\nconst Ann, Bob: Person\n\
+    rel parent(a: Person, b: Person) { form of: a parent_of b }\n\
+    rel happy(x: Person)\n\
+    form sibling(x: Person, y: Person): x ~ y {\n\
+    exists p: Person { (p parent_of x) and (p parent_of y) }\n}\n";
+
+fn text(module: &Module, name: &str) -> String {
+    claim(module, name).to_string()
+}
+
+#[test]
+fn a_composite_form_is_its_body_with_the_arguments_in_place() {
+    let m = checked(&format!(
+        "{KIN}claim Formed {{ Ann ~ Bob }}\n\
+         claim Written {{ exists p: Person {{ (p parent_of Ann) and (p parent_of Bob) }} }}\n"
+    ));
+    assert_eq!(claim(&m, "Formed"), claim(&m, "Written"));
+    // The form introduces no relation: the proposition names only `parent`.
+    assert_eq!(claim(&m, "Formed").relations(), ["parent"]);
+    assert!(m.relations.iter().all(|r| r.name != "sibling"));
+    let form = &m.composites[0];
+    assert_eq!(form.name, "sibling");
+    assert_eq!(form.form.text(&form.params), "x ~ y");
+}
+
+#[test]
+fn an_expansion_renames_what_it_binds_away_from_an_argument() {
+    let m = checked(&format!(
+        "{KIN}claim C {{ forall p: Person {{ (p ~ Bob) implies happy(p) }} }}\n"
+    ));
+    assert_eq!(
+        text(&m, "C"),
+        "forall p: Person { exists p_1: Person { parent(p_1, p) and parent(p_1, Bob) } \
+         implies happy(p) }"
+    );
+}
+
+#[test]
+fn a_composite_form_takes_propositions_and_uses_other_forms_in_any_order() {
+    let m = checked(&format!(
+        "{KIN}form grand(x: Person, z: Person): x >>> z {{ exists y: Person {{ x via y to z }} }}\n\
+         form chain(x: Person, y: Person, z: Person): x via y to z {{\n\
+         (x parent_of y) and (y parent_of z)\n}}\n\
+         form unless(a: Prop, b: Prop): a unless b {{ (not b) implies a }}\n\
+         claim G {{ Ann >>> Bob }}\n\
+         claim U {{ happy(Ann) unless (Ann ~ Bob) }}\n"
+    ));
+    assert_eq!(
+        text(&m, "G"),
+        "exists y: Person { parent(Ann, y) and parent(y, Bob) }"
+    );
+    assert_eq!(
+        text(&m, "U"),
+        "not exists p: Person { parent(p, Ann) and parent(p, Bob) } implies happy(Ann)"
+    );
+}
+
+#[test]
+fn a_fact_asserts_each_atom_of_an_expansion_and_nothing_else() {
+    let pair = "form pair(x: Person, y: Person): x & y { happy(x) and happy(y) }\n";
+    let m = checked(&format!("{KIN}{pair}fact Ann & Bob\n"));
+    let facts: Vec<String> = m.facts.iter().map(ToString::to_string).collect();
+    assert_eq!(facts, ["happy(Ann)", "happy(Bob)"]);
+    // An expansion that is not a conjunction of atoms over names is no fact.
+    assert_eq!(rules(&format!("{KIN}fact Ann ~ Bob\n")), ["LEN-SPEC-001"]);
+    let either = "form either(a: Prop, b: Prop): either a otherwise b { a or b }\n";
+    assert_eq!(
+        rules(&format!(
+            "{KIN}{either}fact either happy(Ann) otherwise happy(Bob)\n"
+        )),
+        ["LEN-SPEC-001"]
+    );
+    // A query asks a conjunction of atoms, so the same limit holds there.
+    assert_eq!(
+        rules(&format!("{KIN}?- Ann ~ who: Person\n")),
+        ["LEN-QUERY-001"]
+    );
+    let m = checked(&format!(
+        "{KIN}{pair}fact Ann & Bob\n?- who: Person & Bob\n"
+    ));
+    let asked: Vec<String> = m.queries[0].atoms.iter().map(ToString::to_string).collect();
+    assert_eq!(asked, ["happy(who)", "happy(Bob)"]);
+}
+
+#[test]
+fn a_composite_form_is_checked_where_it_is_declared() {
+    // A name the body leaves free.
+    assert_eq!(
+        rules(&format!(
+            "{KIN}form free(x: Person): free x {{ parent(x, y) }}\n"
+        )),
+        ["LEN-NAME-001"]
+    );
+    // Two forms that expand into each other.
+    assert_eq!(
+        rules(&format!(
+            "{KIN}form a(x: Person): loopa x {{ loopb x }}\n\
+             form b(x: Person): loopb x {{ loopa x }}\n"
+        )),
+        ["LEN-FORM-006"]
+    );
+    // A body of two propositions.
+    assert_eq!(
+        rules(&format!(
+            "{KIN}form two(x: Person): two x {{\n  happy(x)\n  happy(x)\n}}\n"
+        )),
+        ["LEN-FORM-007"]
+    );
+    // A parameter the pattern does not mention, and an argument of another type.
+    assert_eq!(
+        rules(&format!(
+            "{KIN}form lost(x: Person, y: Person): lost x {{ happy(x) }}\n"
+        )),
+        ["LEN-FORM-001"]
+    );
+    assert_eq!(
+        rules(&format!(
+            "{KIN}type City\nconst Rome: City\nclaim C {{ Ann ~ Rome }}\n"
+        )),
+        ["LEN-TYPE-001"]
+    );
+    // A form is notation: it is written with its pattern, never called.
+    assert_eq!(
+        rules(&format!("{KIN}claim C {{ sibling(Ann, Bob) }}\n")),
+        ["LEN-NAME-001"]
+    );
+    // A public form cannot expand to a relation an importer cannot name.
+    assert_eq!(
+        rules(&format!(
+            "{KIN}private rel secret(x: Person)\nform leak(x: Person): leak x {{ secret(x) }}\n"
+        )),
+        ["LEN-VIS-002"]
+    );
+    checked(&format!(
+        "{KIN}private rel secret(x: Person)\n\
+         private form kept(x: Person): kept x {{ secret(x) }}\n"
+    ));
+}
+
+#[test]
+fn an_importer_gets_the_form_with_the_meaning_it_was_declared_with() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("universal-composite");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("kin")).expect("a directory");
+    fs::write(dir.join("kin/mod.len"), format!("module kin\n{KIN}")).expect("a module");
+    // The importer has a relation of its own called `parent`, and does not
+    // import the library's: the form still means the library's.
+    fs::write(
+        dir.join("kin/use.len"),
+        "module kin.use\nfrom kin import Person, sibling\n\
+         rel parent(x: Person)\nconst Cy: Person\n\
+         claim C { Cy ~ Cy }\n",
+    )
+    .expect("a module");
+    let result = envelope(&dir, &["--modules", ".", "check", "kin/use.len"]);
+    let file = &result["files"][0];
+    assert_eq!(file["diagnostics"], serde_json::json!([]), "{file}");
+    assert_eq!(
+        file["elaborated"]["claims"]["C"],
+        "exists p: kin.Person { kin.parent(p, Cy) and kin.parent(p, Cy) }"
+    );
+    let library = envelope(&dir, &["--modules", ".", "check", "kin/mod.len"]);
+    assert_eq!(
+        library["files"][0]["elaborated"]["forms"]["sibling"],
+        serde_json::json!({ "pattern": "x ~ y",
+            "expands": "exists p: Person { parent(p, x) and parent(p, y) }" })
+    );
+}
+
 fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to).expect("a directory");
     for entry in fs::read_dir(from).expect("a readable directory") {

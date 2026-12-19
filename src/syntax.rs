@@ -272,6 +272,17 @@ pub enum Item {
         forms: Vec<FormDecl>,
         private: bool,
     },
+    /// A composite form (LEN-0019): notation a module declares for a
+    /// proposition over its own typed parameters.
+    Form {
+        pos: Pos,
+        name: Name,
+        params: Vec<Param>,
+        pattern: Vec<Token>,
+        /// One proposition; more than one is reported by the elaborator.
+        body: Vec<Prop>,
+        private: bool,
+    },
     /// The tokens of the atom, to be read after name resolution, because the
     /// forms in scope decide the parse.
     Fact {
@@ -665,6 +676,7 @@ impl Parser {
             "decl" => self.object_decl(private),
             "rel" => self.rel(private),
             "fn" => self.function(private),
+            "form" => self.composite(private),
             "fact" => {
                 if private {
                     // LEN-0016 leaves open whether a fact may be private.
@@ -997,6 +1009,45 @@ impl Parser {
             params,
             result,
             forms,
+            private,
+        })
+    }
+
+    /// `form Name(params): pattern { proposition }`, at module level. The
+    /// pattern is every token up to the brace that opens the body.
+    fn composite(&mut self, private: bool) -> Option<Item> {
+        let pos = self.here();
+        self.at += 1;
+        let name = self.declared_name("a form")?;
+        let params = self.params()?;
+        if !self.expect(":") {
+            return None;
+        }
+        let mut pattern: Vec<Token> = Vec::new();
+        while let Some(t) = self.peek() {
+            // A declaration that starts a line ends a pattern with no body.
+            let starts_line = pattern
+                .last()
+                .is_some_and(|last| last.pos.line != t.pos.line);
+            let keyword = ONTOLOGY_KEYWORDS.contains(&t.text.as_str())
+                || FORMAL_KEYWORDS.contains(&t.text.as_str());
+            if t.is("{") || t.is("}") || (starts_line && t.kind == TokenKind::Ident && keyword) {
+                break;
+            }
+            pattern.push(t.clone());
+            self.at += 1;
+        }
+        if pattern.is_empty() {
+            self.syntax("expected the pattern of the form");
+            return None;
+        }
+        let body = self.propositions("form")?;
+        Some(Item::Form {
+            pos,
+            name,
+            params,
+            pattern,
+            body,
             private,
         })
     }

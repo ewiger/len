@@ -1,0 +1,11 @@
+check:
+  status: error
+  diagnostics:
+    - rule: LEN-NAME-001
+      line: 10
+      column: 17
+      name: middle
+    - rule: LEN-NAME-001
+      line: 10
+      column: 36
+      name: middle

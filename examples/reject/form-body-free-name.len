@@ -1,0 +1,11 @@
+// The body of a composite form speaks only of the form's parameters: a name
+// it leaves free has no argument to stand for it.
+
+module reject.form_body_free_name
+
+type Person
+rel parent(elder: Person, child: Person)
+
+form grandparent(top: Person, bottom: Person): top over bottom {
+    parent(top, middle) and parent(middle, bottom)
+}

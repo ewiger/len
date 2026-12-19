@@ -1,0 +1,51 @@
+// Notation for a proposition. A form declared at module level has its own
+// typed parameters and a body, and using it is writing the body with the
+// arguments in place. It introduces no relation: every fact, rule and query
+// below is about `parent` and `sibling`, whichever way it is spelled.
+//
+// A form of a relation says one atom. A composite form says several at once,
+// or shares an argument across them, which no form of one relation can.
+
+module ontology.kinship
+
+type Person
+
+const Ada, Ben, Cleo, Dov, Eli: Person
+
+rel parent(elder: Person, child: Person) {
+    form of: elder is a parent of child
+}
+rel sibling(a: Person, b: Person)
+
+// Two atoms that share the elder.
+form raised(elder: Person, first: Person, second: Person):
+    elder raised first and_also second
+{
+    (elder is a parent of first) and (elder is a parent of second)
+}
+// A form may use another, whichever is written first.
+form line(top: Person, middle: Person, bottom: Person):
+    top > middle > bottom
+{
+    link(top, middle) and link(middle, bottom)
+}
+form step(elder: Person, child: Person): link(elder, child) {
+    elder is a parent of child
+}
+
+// In a fact every atom of the expansion is asserted: four atoms here.
+fact Ada raised Ben and_also Cleo
+fact Ben > Dov > Eli
+
+// In a rule the expansion is the body: two atoms that share `p`.
+rule SharedParent {
+    forall p, x, y: Person { (p raised x and_also y) implies sibling(x, y) }
+}
+
+// The form and its expansion ask the same question.
+?- Ada raised Ben and_also Cleo
+?- parent(Ada, Ben) and parent(Ada, Cleo)
+// Whose grandparent is Ada, and through whom.
+?- Ada > through: Person > grandchild: Person
+// Who is a sibling of Ben.
+?- sibling(Ben, who: Person)

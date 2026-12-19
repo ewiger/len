@@ -1,0 +1,101 @@
+{
+  "diagnostics": [],
+  "elaborated": {
+    "claims": {},
+    "constants": {
+      "Ada": "Person",
+      "Ben": "Person",
+      "Cleo": "Person",
+      "Dov": "Person",
+      "Eli": "Person"
+    },
+    "facts": [
+      "parent(Ada, Ben)",
+      "parent(Ada, Cleo)",
+      "parent(Ben, Dov)",
+      "parent(Dov, Eli)"
+    ],
+    "forms": {
+      "line": {
+        "expands": "parent(top, middle) and parent(middle, bottom)",
+        "pattern": "top > middle > bottom"
+      },
+      "raised": {
+        "expands": "parent(elder, first) and parent(elder, second)",
+        "pattern": "elder raised first and_also second"
+      },
+      "step": {
+        "expands": "parent(elder, child)",
+        "pattern": "link ( elder , child )"
+      }
+    },
+    "goals": [],
+    "relations": [
+      {
+        "forms": {
+          "of": "elder is a parent of child"
+        },
+        "relation": "parent(elder: Person, child: Person)"
+      },
+      {
+        "forms": {},
+        "relation": "sibling(a: Person, b: Person)"
+      }
+    ],
+    "rules": {
+      "SharedParent": "forall p: Person, x: Person, y: Person { (parent(p, x) and parent(p, y)) implies sibling(x, y) }"
+    },
+    "types": [
+      "Person"
+    ]
+  },
+  "module": "ontology.kinship",
+  "path": "ontology/kinship.len",
+  "queries": [
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 46,
+      "name": "?1",
+      "query": "parent(Ada, Ben) and parent(Ada, Cleo)"
+    },
+    {
+      "answers": [
+        {}
+      ],
+      "holds": true,
+      "line": 47,
+      "name": "?2",
+      "query": "parent(Ada, Ben) and parent(Ada, Cleo)"
+    },
+    {
+      "answers": [
+        {
+          "grandchild": "Dov",
+          "through": "Ben"
+        }
+      ],
+      "holds": true,
+      "line": 49,
+      "name": "?3",
+      "query": "parent(Ada, through) and parent(through, grandchild)"
+    },
+    {
+      "answers": [
+        {
+          "who": "Ben"
+        },
+        {
+          "who": "Cleo"
+        }
+      ],
+      "holds": true,
+      "line": 51,
+      "name": "?4",
+      "query": "sibling(Ben, who)"
+    }
+  ],
+  "status": "ok"
+}

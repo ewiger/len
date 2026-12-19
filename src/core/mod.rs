@@ -498,6 +498,78 @@ impl Prop {
         }
     }
 
+    /// The proposition with terms in place of variables: the expansion of a
+    /// composite form for its arguments. A variable the body binds is
+    /// renamed when an argument mentions one of the same name.
+    pub fn substitute(&self, map: &std::collections::BTreeMap<String, Term>) -> Prop {
+        fn names_of_term(term: &Term, out: &mut Vec<String>) {
+            match term {
+                Term::Var(name) => out.push(name.clone()),
+                Term::Const(_) => {}
+                Term::Apply(_, args) => args.iter().for_each(|a| names_of_term(a, out)),
+                Term::Prop(prop) => names(prop, out),
+            }
+        }
+        fn names(prop: &Prop, out: &mut Vec<String>) {
+            match prop {
+                Prop::Atom(app) => app.args.iter().for_each(|a| names_of_term(a, out)),
+                Prop::Var(name) => out.push(name.clone()),
+                Prop::Bind(vars, body) => {
+                    out.extend(vars.iter().map(|(name, _)| name.clone()));
+                    names(body, out);
+                }
+            }
+        }
+        fn term(t: &Term, map: &std::collections::BTreeMap<String, Term>) -> Term {
+            match t {
+                Term::Var(name) => map.get(name).cloned().unwrap_or_else(|| t.clone()),
+                Term::Const(_) => t.clone(),
+                Term::Apply(f, args) => {
+                    Term::Apply(f.clone(), args.iter().map(|a| term(a, map)).collect())
+                }
+                Term::Prop(prop) => Term::Prop(Box::new(prop.substitute(map))),
+            }
+        }
+        match self {
+            Prop::Atom(app) => Prop::Atom(Application {
+                relation: app.relation.clone(),
+                args: app.args.iter().map(|a| term(a, map)).collect(),
+            }),
+            Prop::Var(name) => match map.get(name) {
+                Some(Term::Prop(prop)) => prop.as_ref().clone(),
+                Some(Term::Var(other)) => Prop::Var(other.clone()),
+                _ => self.clone(),
+            },
+            Prop::Bind(vars, body) => {
+                let mut inner = map.clone();
+                for (name, _) in vars {
+                    inner.remove(name);
+                }
+                let mut taken = Vec::new();
+                inner.values().for_each(|t| names_of_term(t, &mut taken));
+                let arriving = taken.clone();
+                names(body, &mut taken);
+                let mut bound = Vec::new();
+                for (name, ty) in vars {
+                    if !arriving.contains(name) {
+                        bound.push((name.clone(), ty.clone()));
+                        continue;
+                    }
+                    let mut index = 1;
+                    let mut fresh = format!("{name}_{index}");
+                    while taken.contains(&fresh) {
+                        index += 1;
+                        fresh = format!("{name}_{index}");
+                    }
+                    taken.push(fresh.clone());
+                    inner.insert(name.clone(), Term::Var(fresh.clone()));
+                    bound.push((fresh, ty.clone()));
+                }
+                Prop::Bind(bound, Box::new(body.substitute(&inner)))
+            }
+        }
+    }
+
     /// Whether a function is applied anywhere in the proposition.
     pub fn applies_function(&self) -> bool {
         let mut found = false;
@@ -672,6 +744,20 @@ pub struct Function {
     pub private: bool,
 }
 
+/// A composite form (LEN-0019): notation for a proposition over the form's
+/// own parameters. Using it is writing its body with the arguments in place;
+/// it introduces no relation and has no identity in a proposition.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Composite {
+    pub name: String,
+    pub params: Vec<(String, Type)>,
+    pub form: Form,
+    /// The expansion, over the parameters as variables. `None` when it did
+    /// not elaborate.
+    pub body: Option<Prop>,
+    pub private: bool,
+}
+
 /// Optional contents of a nominal type, shared by inline and configured objects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Record {
@@ -716,6 +802,7 @@ pub struct Module {
     pub objects: Vec<Object>,
     pub relations: Vec<Relation>,
     pub functions: Vec<Function>,
+    pub composites: Vec<Composite>,
     pub facts: Vec<Atom>,
     pub claims: Vec<Claim>,
     pub rules: Vec<Rule>,

@@ -17,12 +17,13 @@ pub(super) enum Slot {
 type Captured = Vec<(usize, Vec<Token>)>;
 
 impl Elaborator {
-    /// The parameters of what a form applies: a relation or a function.
+    /// The parameters of what a form applies: a relation, a function, or the
+    /// composite form itself.
     pub(super) fn form_params(&self, form: &Form) -> Option<&[(String, Type)]> {
         match form.kind {
             FormKind::Relation => self.relations.get(&form.relation).map(|r| &r.params[..]),
             FormKind::Function => self.functions.get(&form.relation).map(|f| &f.params[..]),
-            FormKind::Composite => None,
+            FormKind::Composite => self.composites.get(&form.relation).map(|c| &c.params[..]),
         }
     }
 
@@ -244,7 +245,7 @@ impl Elaborator {
                 return Some(Prop::Var(name.text.clone()));
             }
         }
-        self.application(&expr.tokens, params).map(Prop::Atom)
+        self.application(&expr.tokens, params)
     }
 
     /// The atoms of an expression that may only name declarations: a fact.
@@ -259,14 +260,17 @@ impl Elaborator {
         }
         let pos = expr.tokens.first().map(|t| t.pos).unwrap_or_default();
         let message = if prop.applies_function() {
-            "function application is part of a proposition; a fact applies a relation to names"
+            "function application is part of a proposition, and a fact applies a relation to names"
         } else if prop.mentions_proposition() {
-            "a proposition as an argument is part of a proposition; a fact applies a relation \
-             to names"
+            "a proposition as an argument is part of a proposition, and a fact applies a \
+             relation to names"
         } else {
-            "a fact asserts atoms: this is not a conjunction of atoms over names"
+            "a fact asserts atoms"
         };
-        self.error("LEN-SPEC-001", pos, message.into());
+        let message = format!(
+            "{message}: this says `{prop}`, which is not a conjunction of atoms over names"
+        );
+        self.error("LEN-SPEC-001", pos, message);
         None
     }
 
@@ -440,7 +444,10 @@ impl Elaborator {
                     return None;
                 }
             };
-            let prop = self.proposition(&written, params, true)?;
+            // A claim's name stands for its proposition, except in the body
+            // of a form, which is read before any claim is.
+            let claims = self.expanding.is_empty();
+            let prop = self.proposition(&written, params, claims)?;
             return Some(Term::Prop(Box::new(prop)));
         }
         if let Some(inner) = parenthesised(arg) {

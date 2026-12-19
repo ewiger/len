@@ -447,6 +447,19 @@ fn report(
             })
             .collect::<Vec<_>>());
     }
+    if !module.composites.is_empty() {
+        let forms: Map<String, Value> = module
+            .composites
+            .iter()
+            .map(|composite| {
+                let expands = composite.body.as_ref().map(ToString::to_string);
+                let entry = json!({ "pattern": composite.form.text(&composite.params),
+                    "expands": expands });
+                (composite.name.clone(), entry)
+            })
+            .collect();
+        result["elaborated"]["forms"] = Value::Object(forms);
+    }
     if !module.docs.is_empty() {
         result["elaborated"]["docs"] = json!(module.docs);
     }

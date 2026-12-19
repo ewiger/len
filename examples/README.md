@@ -20,6 +20,7 @@ The ontology and formal examples use the relational grammar:
 | `ontology/state-machine.len` | A transition notation and a table notation declared as forms; reachability rules and queries written in them |
 | `ontology/graph-patterns.len` | A typed graph in the manner of Ladybug's Cypher dialect: the schema as types and relations, `(a)-[:LABEL]->(b)` and path patterns as forms, four graph queries answered; `reject/graph-edge-wrong-type.len` is the edge the schema refuses (`LEN-TYPE-001`) |
 | `ontology/timetable.len` | A scope within a scope: one form declares a line, its departures and their stops; a fact asserts one atom per innermost row |
+| `ontology/kinship.len` | Composite forms: notation a module declares for a proposition over its own parameters, expanded where it is used; a fact asserts each atom of the expansion, and a rule and a query are written with it |
 | `formal/modality.len` | `possibly` and `necessarily` declared by a module as relations over propositions, bound in the `modal` extension and proved by `lean` |
 | `formal/interval-algebra.len` | Forms on functions: `a ∩ b` and `a ⊔ b` as terms, nested in parentheses, one proposition however it is spelled |
 | `formal/typing-judgment.len` | A type system as an ontology: the turnstile as a form, the application rule as a `rule`, and `horn` as the type checker |
