@@ -1,19 +1,14 @@
 # Coverage
 
-Which issues carry which proposals. An issue names the proposals it carries on
-its `Proposals:` line ([[issues|the board's convention]]); this page reads those
-lines across the board and the archive, and lists, for every proposal, the
+Which issues carry which proposals. An issue names the proposals it carries in
+the `proposals` field of its frontmatter ([[issues|the board's convention]]);
+this page reads that field across the board and the archive, and lists, for every proposal, the
 issues that carry it. A proposal with no issue is a decision nobody is working
 towards yet.
 
 ```hql#eval id=links hidden
 import regex
-
-// The proposal identifiers on an issue's `Proposals:` line.
-fn carried(body: String) : List<String> =
-    regex.find(body, "(?m)^Proposals:[^\\n]*")
-    | map(line => regex.find_all(line, "LEN-[0-9]{4}"))
-    | unwrap_or([])
+from len.kanban import carried
 
 // One issue and the proposals it carries.
 type Carrier { issue : String, proposals : List<String> }
@@ -23,7 +18,7 @@ cards
     and not c.path.ends_with(".prompt.md"))
 | map(c => Carrier(
     issue = regex.find(c.path, "[0-9]{4}").unwrap_or(c.name),
-    proposals = carried(c.body),
+    proposals = carried(c),
   ))
 ```
 
@@ -46,7 +41,7 @@ cards
 | Table(columns = ["adr", "issues"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=0f486d390cdd status=ok -->
+<!-- hql:output hash=80d036f65fea status=ok -->
 | adr          | issues                                                     |
 | ------------ | ---------------------------------------------------------- |
 | [[LEN-0001]] | 0013, 0016                                                 |
@@ -70,6 +65,7 @@ cards
 | [[LEN-0019]] | 0026                                                       |
 | [[LEN-0020]] |                                                            |
 | [[LEN-0021]] | 0025                                                       |
+| [[LEN-0022]] |                                                            |
 <!-- /hql:output -->
 
 ## Proposals no issue carries
@@ -86,10 +82,11 @@ cards
 | Table(columns = ["adr"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=9a0113c97fdb status=ok -->
+<!-- hql:output hash=1d7fdc40ef62 status=ok -->
 | adr          |
 | ------------ |
 | [[LEN-0017]] |
 | [[LEN-0018]] |
 | [[LEN-0020]] |
+| [[LEN-0022]] |
 <!-- /hql:output -->

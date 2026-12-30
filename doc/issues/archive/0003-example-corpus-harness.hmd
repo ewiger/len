@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: done
+proposals: [LEN-0011]
+related: >-
+  `examples/`, `crates/len-cli/tests/examples.rs`
+---
 # 0003 — The example corpus runs under `cargo test`
-
-Status: done
-Proposals: [[LEN-0011]]
-Related: `examples/`, `crates/len-cli/tests/examples.rs`
 
 `examples/` holds the fixtures of the design notes, and nothing runs them.
 

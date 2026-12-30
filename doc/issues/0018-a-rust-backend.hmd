@@ -1,10 +1,13 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0013, LEN-0006]
+related: >-
+  `crates/len-backend`, `crates/len-backend-rust`,
+  `examples/fixtures/sort.rs`, `examples/fixtures/order.rs`,
+  `examples/fixtures/sort-cases.csv`
+---
 # 0018 — A Rust backend builds a program, runs it and collects the results
-
-Status: backlog
-Proposals: [[LEN-0013]], [[LEN-0006]]
-Related: `crates/len-backend`, `crates/len-backend-rust`,
-`examples/fixtures/sort.rs`, `examples/fixtures/order.rs`,
-`examples/fixtures/sort-cases.csv`
 
 The examples name two methods, a build and a run, whose `implementation` is an
 adapter that does not exist. Both steps were done by hand: `rustc` on the

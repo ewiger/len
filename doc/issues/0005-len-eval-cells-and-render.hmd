@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0004]
+related: >-
+  `crates/len-hmd`, `examples/hmd/`
+---
 # 0005 — `len#eval` cells: the card module and `len render`
-
-Status: backlog
-Proposals: [[LEN-0004]]
-Related: `crates/len-hmd`, `examples/hmd/`
 
 The ontology level is meant to be written mostly in cards, mixed with prose,
 and `len` reads only `.len` files.

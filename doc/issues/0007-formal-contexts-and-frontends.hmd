@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0005]
+related: >-
+  `crates/len-formal`, `crates/len-formal-fol`, `crates/len-formal-horn`,
+  `examples/formal/ancestry.len`
+---
 # 0007 — Formal contexts, and the `fol` and `horn` frontends
-
-Status: backlog
-Proposals: [[LEN-0005]]
-Related: `crates/len-formal`, `crates/len-formal-fol`, `crates/len-formal-horn`,
-`examples/formal/ancestry.len`
 
 ## Expected
 

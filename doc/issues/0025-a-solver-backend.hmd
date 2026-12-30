@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0021]
+related: >-
+  `src/horn/`, `src/lean/`, `src/extensions.rs`,
+  `examples/formal/satisfaction.len`
+---
 # 0025 — A solver backend sends a goal to the solver an extension names, and records a proof or a countermodel
-
-Status: backlog
-Proposals: [[LEN-0021]]
-Related: `src/horn/`, `src/lean/`, `src/extensions.rs`,
-`examples/formal/satisfaction.len`
 
 No backend evaluates a first-order proposition. `horn` answers ground atoms
 and has no negation, and `lean` checks a proof somebody supplies and never

@@ -1,10 +1,13 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-29
+source: >-
+  [formal contexts and representations](../../notes/len-design/03-formal-contexts.md)
+depends_on: [LEN-0003]
+superseded_in_part_by: [LEN-0017]
+---
 # LEN-0005: Formal contexts and embedded object languages
-
-**Status**: implemented in part
-**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
-**Created**: 2026-11-29
-**Source**: [formal contexts and representations](../../notes/len-design/03-formal-contexts.md)
-**Depends on**: [[LEN-0003]]
 
 ## Abstract
 

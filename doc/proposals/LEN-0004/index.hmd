@@ -1,12 +1,15 @@
+---
+type: LenAdrCard
+status: drafted
+created: 2026-11-29
+source: >-
+  [HMD notebook integration](../../notes/len-design/07-inquiry-cycles.md);
+  design discussion of 2026-11-29: the ontology level is mostly written inside
+  HyperMarkdown cards, mixed with natural language, in `len#eval` cells like
+  `hql#eval`
+depends_on: [LEN-0003]
+---
 # LEN-0004: LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card
-
-**Status**: drafted
-**Created**: 2026-11-29
-**Source**: [HMD notebook integration](../../notes/len-design/07-inquiry-cycles.md);
-design discussion of 2026-11-29: the ontology level is mostly written inside
-HyperMarkdown cards, mixed with natural language, in `len#eval` cells like
-`hql#eval`
-**Depends on**: [[LEN-0003]]
 
 ## Abstract
 

@@ -1,10 +1,13 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-29
+source: >-
+  [persistent knowledge state](../../notes/len-design/05-knowledge-state.md)
+depends_on: [LEN-0006]
+extended_by: [LEN-0013]
+---
 # LEN-0007: The knowledge state: an event ledger, an artifact store and Git
-
-**Status**: implemented in part
-**Created**: 2026-11-29
-**Source**: [persistent knowledge state](../../notes/len-design/05-knowledge-state.md)
-**Depends on**: [[LEN-0006]]
-**Extended by**: [[LEN-0013]]
 
 !!! warning "Overtaken in part by LEN-0013"
     The rewrite of [[LEN-0013]] on 2026-11-30 removed the event ledger as the

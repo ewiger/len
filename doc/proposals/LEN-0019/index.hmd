@@ -1,11 +1,14 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-12-06
+source: >-
+  [the Universal L1 discussion notes](../../notes/universal-l1/README.md),
+  [the cross-context truth discussion notes](../../notes/cross-context-truth/README.md)
+depends_on: [LEN-0017, LEN-0018]
+extended_by: [LEN-0020]
+---
 # LEN-0019: Universal L1: the ontology defines the syntax
-
-**Status**: implemented in part
-**Created**: 2026-12-06
-**Source**: [the Universal L1 discussion notes](../../notes/universal-l1/README.md),
-[the cross-context truth discussion notes](../../notes/cross-context-truth/README.md)
-**Depends on**: [[LEN-0017]], [[LEN-0018]]
-**Extended by**: [[LEN-0020]]
 
 Companion cards:
 [[decisions-in-force|the decisions in force]],

@@ -1,0 +1,7 @@
+# The HQL project of doc/, beside the vault it reads (.hmd/config.toml).
+#
+# lib/len/ is the HQL of LEN's own documentation. lib/len/adr/mod.hql is the
+# module `len.adr`, the type of the proposals under doc/proposals/, and the
+# status pages under doc/status/ import it.
+[modules]
+roots = [".hql/lib"]

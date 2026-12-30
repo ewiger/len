@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0015]
+related: >-
+  `crates/len-lint`, `examples/`
+---
 # 0015 — `len lint` warns about sources that are valid but suspect
-
-Status: backlog
-Proposals: [[LEN-0015]]
-Related: `crates/len-lint`, `examples/`
 
 [[LEN-0015]] specifies lints and no issue carries it, so nothing tests a source
 beyond whether it checks.

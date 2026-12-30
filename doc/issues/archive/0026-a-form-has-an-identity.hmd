@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: done
+proposals: [LEN-0019]
+related: >-
+  `src/core/mod.rs`, `src/elaborator/mod.rs`, `tests/relational.rs`,
+  `examples/formal/satisfaction.len`
+---
 # 0026 — A form has an identity, and a place of type `FormRef` holds it
-
-Status: done
-Proposals: [[LEN-0019]]
-Related: `src/core/mod.rs`, `src/elaborator/mod.rs`, `tests/relational.rs`,
-`examples/formal/satisfaction.len`
 
 A form had a name that nothing could use. `form says: s = a ∧ b` named the
 form `says`, the checker printed `conjunction.says` in a diagnostic, and no

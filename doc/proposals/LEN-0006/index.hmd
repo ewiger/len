@@ -1,12 +1,15 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-29
+source: >-
+  [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md);
+  design discussion of 2026-11-29 on verbs for work and nouns for declarations
+depends_on: [LEN-0005]
+extended_by: [LEN-0012]
+superseded_in_part_by: [LEN-0017]
+---
 # LEN-0006: Inquiry: goals, evidence, methods and justification
-
-**Status**: implemented in part
-**Superseded in part by**: [[LEN-0017]] (relational L1 grammar and goal resolution)
-**Created**: 2026-11-29
-**Source**: [epistemic goals and evidence](../../notes/len-design/04-inquiry-language.md);
-design discussion of 2026-11-29 on verbs for work and nouns for declarations
-**Depends on**: [[LEN-0005]]
-**Extended by**: [[LEN-0012]]
 
 ## Abstract
 

@@ -1,10 +1,13 @@
+---
+type: LenAdrCard
+status: drafted
+created: 2026-11-29
+source: >-
+  [design notes](../../notes/len-design/README.md), in particular
+  [architecture and language levels](../../notes/len-design/01-architecture.md)
+extended_by: [LEN-0002]
+---
 # LEN-0001: LEN is a language for reasoning
-
-**Status**: drafted
-**Created**: 2026-11-29
-**Source**: [design notes](../../notes/len-design/README.md), in particular
-[architecture and language levels](../../notes/len-design/01-architecture.md)
-**Extended by**: [[LEN-0002]]
 
 > We can formulate claims not only about the world, but also about our models
 > of the world.

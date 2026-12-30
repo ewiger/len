@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0001, LEN-0002]
+related: >-
+  `README.md`
+---
 # 0013 — The root README states the reasoning vision
-
-Status: backlog
-Proposals: [[LEN-0001]], [[LEN-0002]]
-Related: `README.md`
 
 The root `README.md` is a one-paragraph placeholder that still describes the
 layer model of the archived design (L0, L1, L2).

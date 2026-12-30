@@ -8,6 +8,7 @@ proposals nearest to a decision are visible at a glance.
 
 ```hql#eval
 import regex
+from len.adr import status_of
 
 // The text of the proposal's Open Questions section, up to the next `## `.
 fn open_section(body: String) : String =
@@ -21,12 +22,6 @@ fn open_section(body: String) : String =
 fn bullets(section: String) : Int =
     regex.find_all(section, "(?m)^- ") | size
 
-// The text after `**Status**:` on the folder note's status line.
-fn status_of(body: String) : String =
-    regex.find(body, "\\*\\*Status\\*\\*:[^\\n]*")
-    | map(s => regex.replace_first(s, "^\\*\\*Status\\*\\*: *", ""))
-    | unwrap_or("unknown")
-
 // A proposal and how many open questions it has.
 type Gate { adr : String, title : String, status : String, open : Int }
 
@@ -35,18 +30,19 @@ cards
 | map(c => Gate(
     adr = "[[" + regex.find(c.path, "LEN-[0-9]+").unwrap_or(c.name) + "]]",
     title = regex.replace_first(c.title, "^LEN-[0-9]+: *", ""),
-    status = status_of(c.body),
+    status = status_of(c),
     open = bullets(open_section(c.body)),
   ))
 | sort(by = g => g.open)
 | Table(columns = ["adr", "title", "status", "open"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=85893d3a38a5 status=ok -->
+<!-- hql:output hash=f10b40628586 status=ok -->
 | adr          | title                                                                                                 | status              | open |
 | ------------ | ----------------------------------------------------------------------------------------------------- | ------------------- | ---- |
 | [[LEN-0017]] | Relational L1: forms, typed rules and configured goals                                                | implemented in part | 0    |
 | [[LEN-0018]] | Extensions, compound propositions, rules and queries                                                  | implemented in part | 0    |
+| [[LEN-0022]] | An import names the forms it takes                                                                    | implemented         | 0    |
 | [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted             | 2    |
 | [[LEN-0014]] | The command-line interface                                                                            | implemented in part | 2    |
 | [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | implemented in part | 3    |

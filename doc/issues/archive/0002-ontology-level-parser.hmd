@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: done
+proposals: [LEN-0002, LEN-0003]
+related: >-
+  `crates/len-syntax`, `crates/len-core`, `crates/len-elaborator`,
+  `examples/ontology/`
+---
 # 0002 — `len check` parses and checks the ontology level
-
-Status: done
-Proposals: [[LEN-0002]], [[LEN-0003]]
-Related: `crates/len-syntax`, `crates/len-core`, `crates/len-elaborator`,
-`examples/ontology/`
 
 The seven ontology-level declarations of [[LEN-0003]] have a sketch grammar and
 no parser.

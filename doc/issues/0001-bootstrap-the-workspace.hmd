@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: doing
+proposals: [LEN-0010, LEN-0014]
+related: >-
+  `Cargo.toml`, `crates/len-cli`, `crates/len-syntax`, `crates/len-core`,
+  `crates/len-elaborator`
+---
 # 0001 — A Cargo workspace that builds the `len` executable
-
-Status: doing
-Proposals: [[LEN-0010]], [[LEN-0014]]
-Related: `Cargo.toml`, `crates/len-cli`, `crates/len-syntax`, `crates/len-core`,
-`crates/len-elaborator`
 
 The repository holds documentation only. There is nothing to build, so no other
 issue can land code.

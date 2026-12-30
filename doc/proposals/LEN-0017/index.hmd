@@ -1,10 +1,12 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-30
+depends_on: [LEN-0003, LEN-0013, LEN-0016]
+supersedes_in_part: [LEN-0002, LEN-0003, LEN-0005, LEN-0006, LEN-0012, LEN-0013]
+superseded_in_part_by: [LEN-0018]
+---
 # LEN-0017: Relational L1: forms, typed rules and configured goals
-
-**Status**: implemented in part
-**Created**: 2026-11-30
-**Depends on**: [[LEN-0003]], [[LEN-0013]], [[LEN-0016]]
-**Supersedes in part**: [[LEN-0002]], [[LEN-0003]], [[LEN-0005]], [[LEN-0006]], [[LEN-0012]], [[LEN-0013]]
-**Superseded in part by**: [[LEN-0018]]
 
 > [[LEN-0018]] removes `r.program`, `r.query` and the `method` field of a
 > resolver: native code lives in extensions, and a resolver names a

@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0013, LEN-0014]
+related: >-
+  `crates/len-sync`
+---
 # 0009 — `len plan` and `len apply` against an `hmd` target
-
-Status: backlog
-Proposals: [[LEN-0013]], [[LEN-0014]]
-Related: `crates/len-sync`
 
 ## Expected
 

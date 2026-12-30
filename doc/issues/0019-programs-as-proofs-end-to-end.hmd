@@ -1,10 +1,13 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0013, LEN-0006, LEN-0008]
+related: >-
+  `crates/len-runtime`, `crates/len-sync`, `crates/len-backend-rust`,
+  `crates/len-backend-lean`, `examples/formal/sorting-program.len`,
+  `examples/formal/order-states.len`
+---
 # 0019 — The programs-as-proofs examples run through `len plan` and `len apply`, with nothing done by hand
-
-Status: backlog
-Proposals: [[LEN-0013]], [[LEN-0006]], [[LEN-0008]]
-Related: `crates/len-runtime`, `crates/len-sync`, `crates/len-backend-rust`,
-`crates/len-backend-lean`, `examples/formal/sorting-program.len`,
-`examples/formal/order-states.len`
 
 Every result the research on programs as proofs ([[programs-as-proofs]])
 reports was produced outside LEN, and none of it is recorded.

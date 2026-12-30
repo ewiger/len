@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0013, LEN-0007]
+related: >-
+  `crates/len-state`
+---
 # 0008 — The local state: a deletable cache, and the artifact store
-
-Status: backlog
-Proposals: [[LEN-0013]], [[LEN-0007]]
-Related: `crates/len-state`
 
 The first draft of this issue built a ledger and a changeset lifecycle. The
 rewrite of [[LEN-0013]] removed both.

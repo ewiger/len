@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0005, LEN-0006, LEN-0012]
+related: >-
+  `doc/models/research/tau.hmd`
+---
 # 0022 — A parity table says where LEN stands on each idea of Tau
-
-Status: backlog
-Proposals: [[LEN-0005]], [[LEN-0006]], [[LEN-0012]]
-Related: `doc/models/research/tau.hmd`
 
 The research on Tau ([[tau]]) compares LEN with Ohad Asor's monograph on
 Boolean algebras in prose, and ends in questions. It does not say, idea by

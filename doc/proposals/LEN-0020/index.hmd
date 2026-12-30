@@ -1,10 +1,13 @@
+---
+type: LenAdrCard
+status: drafted
+created: 2026-12-06
+source: >-
+  [the cross-context truth discussion notes](../../notes/cross-context-truth/README.md),
+  [goals, truth and knowledge feedback](../../notes/universal-l1/04-goals-and-truth.md)
+depends_on: [LEN-0018, LEN-0019]
+---
 # LEN-0020: Cross-context truth: the evidence square
-
-**Status**: drafted
-**Created**: 2026-12-06
-**Source**: [the cross-context truth discussion notes](../../notes/cross-context-truth/README.md),
-[goals, truth and knowledge feedback](../../notes/universal-l1/04-goals-and-truth.md)
-**Depends on**: [[LEN-0018]], [[LEN-0019]]
 
 Companion cards:
 [[the-evidence-square|the evidence square]],

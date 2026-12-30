@@ -38,19 +38,22 @@ board:
 ```
 
 Each card carries `id`, `title`, and `file`; the `id` is quoted so leading zeros
-survive. A card's column mirrors the `Status:` line inside its issue file.
-An issue that carries a proposal names it in a `Proposals:` line under
-`Status:`. An issue scheduled for a release says so in a `Target:` line, naming
-the version: `Target: 0.1.0`.
+survive. A card's column in `kanban.yaml` mirrors the `column` field in the
+frontmatter of its issue file.
 
 ## An issue card
 
-```markdown
-# 0001 — Title as a statement of the outcome
+An issue's header is its frontmatter, and no line of the body repeats it.
 
-Status: todo
-Proposals: [[LEN-0010]]
-Related: `crates/len-cli`
+```markdown
+---
+type: LenKanbanCard
+column: todo
+proposals: [LEN-0010]
+related: >-
+  `src/cli/`
+---
+# 0001 — Title as a statement of the outcome
 
 What is wrong or missing, in a paragraph.
 
@@ -62,6 +65,17 @@ What is true when this is done.
 
 - [ ] a checkable condition
 ```
+
+| Field | Holds |
+| --- | --- |
+| `type` | `LenKanbanCard`, which names the type the card has to meet |
+| `column` | the column of the board the issue is in |
+| `proposals` | the identifiers of the proposals the issue carries |
+| `related` | the sources and cards the work touches |
+| `target` | the release the issue is scheduled for, such as `0.1.0` |
+
+The fields and their rules are the `LenKanbanCard` type of the HQL module
+`len.kanban`, under `doc/.hql/lib/len/kanban/`.
 
 ## Columns
 
@@ -75,8 +89,8 @@ Top to bottom is the flow of work:
 ## Archiving
 
 When an issue is **done**, move its file, and its `.prompt.md` if it has one, to
-`doc/issues/archive/`, and delete its card from `kanban.yaml`. Its `Status:`
-line stays `done`, and its number is not reused. Links to it from elsewhere
+`doc/issues/archive/`, and delete its card from `kanban.yaml`. Its `column`
+field stays `done`, and its number is not reused. Links to it from elsewhere
 follow it into `archive/`.
 
 The archive is a lane of its own in [[kanban-status|the Kanban status]]:

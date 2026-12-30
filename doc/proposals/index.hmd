@@ -17,8 +17,8 @@ Where the two disagree, the proposal wins, and the disagreement is a finding for
 
 ## Status
 
-A proposal's `**Status**` line holds exactly one of these values and nothing
-else:
+A proposal's header is its frontmatter, and no line of the body repeats it.
+The `status` field holds exactly one of these values and nothing else:
 
 | Status | Meaning |
 | --- | --- |
@@ -53,18 +53,41 @@ Building any part of a proposal accepts it and moves it to
 replaced proposal that was implemented, even in part, is `superseded`; one that
 never was is `outdated`.
 
-Details go in their own header fields, never on the status line:
+Details go in their own fields, never in `status`. A field that names other
+proposals holds a list of their identifiers:
 
-- `**Superseded by**:` names the replacing proposal of a `superseded` or
-  `outdated` one.
-- `**Superseded in part by**:` names a proposal that replaces some rules of
-  one that keeps its status.
-- `**Extended by**:` names proposals that build on one without replacing it.
-- `**Depends on**:` names proposals whose decisions this one assumes.
-- `**Issues**:` names the issues that carry the implementation.
+| Field | Holds |
+| --- | --- |
+| `type` | `LenAdrCard`, which names the type the card has to meet |
+| `status` | one value of the table above |
+| `created` | the date the proposal was drafted |
+| `source` | the note, discussion or card the proposal was derived from |
+| `depends_on` | proposals whose decisions this one assumes |
+| `extended_by` | proposals that build on this one without replacing it |
+| `supersedes_in_part` | proposals some of whose rules this one replaces |
+| `superseded_in_part_by` | proposals that replace some rules of this one, which keeps its status |
+| `superseded_by` | the replacing proposal of a `superseded` or `outdated` one |
+| `issues` | the issue cards that carry the implementation |
 
-[[ADR-status|ADR status]] reads every status line and flags a value outside
-this list. [[open-questions|Open questions]] counts what each proposal still
+```yaml
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-30
+source: >-
+  design discussion of 2026-11-30 on modules
+depends_on: [LEN-0003, LEN-0004]
+extended_by: [LEN-0022]
+---
+```
+
+The fields and their rules are the `LenAdrCard` type of the HQL module
+`len.adr`, under `doc/.hql/lib/len/adr/`. A card that names the type and does
+not meet it shows as `broken` on [[ADR-status|ADR status]]. A `superseded` or
+`outdated` proposal without `superseded_by` is one such card.
+
+[[ADR-status|ADR status]] reads the frontmatter of every proposal and flags a
+status outside this list. [[open-questions|Open questions]] counts what each proposal still
 has to settle before it can be accepted.
 
 ## Map

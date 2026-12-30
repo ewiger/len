@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: todo
+proposals: [LEN-0003, LEN-0004]
+related: >-
+  [ontological language](../notes/len-design/02-l0-ontology.md),
+  [blocking design questions](../notes/len-design/08-roadmap.md)
+---
 # 0004 — Settle the ontology level: constants, facts, claim instances, rules
-
-Status: todo
-Proposals: [[LEN-0003]], [[LEN-0004]]
-Related: [ontological language](../notes/len-design/02-l0-ontology.md),
-[blocking design questions](../notes/len-design/08-roadmap.md)
 
 [[LEN-0003]] cannot be accepted while its open questions stand, and the parser
 of [[0002-ontology-level-parser]] needs the answers on constants and on

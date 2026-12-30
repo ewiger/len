@@ -1,10 +1,13 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-29
+source: >-
+  [complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);
+  design discussion of 2026-11-29 on an examples folder with tests
+depends_on: [LEN-0002, LEN-0004]
+---
 # LEN-0011: Examples are tests: the example corpus and its expectations
-
-**Status**: implemented in part
-**Created**: 2026-11-29
-**Source**: [complete inquiry cycles](../../notes/len-design/07-inquiry-cycles.md);
-design discussion of 2026-11-29 on an examples folder with tests
-**Depends on**: [[LEN-0002]], [[LEN-0004]]
 
 ## Abstract
 

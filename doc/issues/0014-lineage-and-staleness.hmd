@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0008]
+related: >-
+  `crates/len-state`, `crates/len-runtime`
+---
 # 0014 — Lineage, fingerprints and staleness
-
-Status: backlog
-Proposals: [[LEN-0008]]
-Related: `crates/len-state`, `crates/len-runtime`
 
 ## Expected
 

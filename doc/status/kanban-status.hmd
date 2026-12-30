@@ -1,26 +1,15 @@
 # Kanban status
 
-Every issue under [`doc/issues/`](../issues/index.hmd), read from its file:
-the lane its `Status:` line names, or `archive` for a file under
-[`doc/issues/archive/`](../issues/archive/). `in progress` reads as `doing`,
-and a status with a trailing note reads as its first word. Within a lane,
-issues run newest first; the priority order lives only in
+Every issue under [`doc/issues/`](../issues/index.hmd), read from the
+frontmatter of its file: the lane its `column` field names, or `archive` for a
+file under [`doc/issues/archive/`](../issues/archive/). Within a lane, issues
+run newest first; the priority order lives only in
 [`kanban.yaml`](../issues/kanban.yaml), which a document outside
 `doc/issues/` cannot read.
 
 ```hql#eval id=issues hidden
 import regex
-
-// The text after `Status:` on the issue's status line.
-fn status_of(body: String) : String =
-    regex.find(body, "(?m)^Status:[^\\n]*")
-    | map(s => regex.replace_first(s, "^Status: *", ""))
-    | unwrap_or("unknown")
-
-// The lane a status names: its first word, with `in progress` as `doing`.
-fn lane_of(status: String) : String =
-    "doing" given status.starts_with("in progress")
-    otherwise regex.find(status, "^[a-z]+").unwrap_or("unknown")
+from len.kanban import column_of
 
 // An issue as the board shows it: its number, its title and its lane.
 type Issue { id : String, title : String, lane : String }
@@ -32,7 +21,7 @@ cards
 | map(c => Issue(
     id = regex.find(c.path, "[0-9]{4}").unwrap_or(c.name),
     title = regex.replace_first(c.title, "^[0-9]{4} — *", ""),
-    lane = "archive" given c.path.contains("issues/archive/") otherwise lane_of(status_of(c.body)),
+    lane = "archive" given c.path.contains("issues/archive/") otherwise column_of(c),
   ))
 ```
 
@@ -47,7 +36,7 @@ then the archive.
 | Table(columns = ["lane", "issues"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=e7b6bed1f529 status=ok -->
+<!-- hql:output hash=ebcf4736c9f3 status=ok -->
 | lane    | issues |
 | ------- | ------ |
 | backlog | 19     |
@@ -81,7 +70,7 @@ range(0, depth)
 | Table(columns = ["backlog", "todo", "doing", "done"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=fc2c6467e9c1 status=ok -->
+<!-- hql:output hash=9abe0ffd8743 status=ok -->
 | backlog                                                                                                    | todo                                                                                         | doing                                                   | done |
 | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---- |
 | 0025 A solver backend sends a goal to the solver an extension names, and records a proof or a countermodel | 0023 Modules as in HQL: roots, `mod.len`, what `import` binds, ambiguity, cycles, visibility | 0001 A Cargo workspace that builds the `len` executable |      |
@@ -116,7 +105,7 @@ issues
 | Table(columns = ["id", "title"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=b0018109fe7b status=ok -->
+<!-- hql:output hash=4e67bc1999e9 status=ok -->
 | id   | title                                                          |
 | ---- | -------------------------------------------------------------- |
 | 0026 | A form has an identity, and a place of type `FormRef` holds it |

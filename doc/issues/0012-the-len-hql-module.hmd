@@ -1,8 +1,11 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0009, LEN-0013]
+related: >-
+  `crates/len-query`, the HQL extension mechanism and package registry
+---
 # 0012 — The `len` HQL module reads the records in the knowledge base
-
-Status: backlog
-Proposals: [[LEN-0009]], [[LEN-0013]]
-Related: `crates/len-query`, the HQL extension mechanism and package registry
 
 ## Expected
 

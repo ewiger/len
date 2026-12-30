@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0005]
+related: >-
+  `crates/len-syntax`, `examples/formal/sorting-program.len`,
+  `examples/fixtures/Sort.lean`
+---
 # 0017 — A formal-level body reaches its backend exactly as written
-
-Status: backlog
-Proposals: [[LEN-0005]]
-Related: `crates/len-syntax`, `examples/formal/sorting-program.len`,
-`examples/fixtures/Sort.lean`
 
 The parser skips a formal-level construct by counting braces and parentheses,
 discards its tokens, and keeps only the keyword. Nothing downstream can receive

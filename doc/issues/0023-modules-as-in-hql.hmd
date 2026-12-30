@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: todo
+proposals: [LEN-0016]
+related: >-
+  `crates/len-syntax`, `crates/len-elaborator`, `crates/len-cli`,
+  `examples/modules/`
+---
 # 0023 — Modules as in HQL: roots, `mod.len`, what `import` binds, ambiguity, cycles, visibility
-
-Status: todo
-Proposals: [[LEN-0016]]
-Related: `crates/len-syntax`, `crates/len-elaborator`, `crates/len-cli`,
-`examples/modules/`
 
 ## Expected
 

@@ -1,10 +1,13 @@
+---
+type: LenAdrCard
+status: implemented in part
+created: 2026-11-29
+source: >-
+  design discussion of 2026-11-29; the commands named in
+  [[LEN-0002]], [[LEN-0004]], [[LEN-0007]] and [[LEN-0013]]
+depends_on: [LEN-0002, LEN-0013]
+---
 # LEN-0014: The command-line interface
-
-**Status**: implemented in part
-**Created**: 2026-11-29
-**Source**: design discussion of 2026-11-29; the commands named in
-[[LEN-0002]], [[LEN-0004]], [[LEN-0007]] and [[LEN-0013]]
-**Depends on**: [[LEN-0002]], [[LEN-0013]]
 
 ## Abstract
 

@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0004]
+related: >-
+  the cells section of the HyperMarkdown language specification, in the
+  `hypermarkdown` repository
+---
 # 0006 — HyperMarkdown knows `len#eval` as a cell kind
-
-Status: backlog
-Proposals: [[LEN-0004]]
-Related: the cells section of the HyperMarkdown language specification, in the
-`hypermarkdown` repository
 
 HyperMarkdown defines its cell kinds per version (`hql#eval`, `hql#query`,
 `d2#show`, `mermaid#show`). A `len#eval` fence is an ordinary fenced block to

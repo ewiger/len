@@ -1,14 +1,24 @@
+---
+type: LenAdrCard
+status: drafted
+created: YYYY-MM-DD
+source: >-
+  [document this record was derived from](<path>)
+depends_on: [LEN-NNNN]
+---
 # LEN-NNNN: <Title>
-
-**Status**: drafted
-**Created**: YYYY-MM-DD
-**Source**: [document this record was derived from](<path>)
-**Depends on**: [[LEN-NNNN]]
 
 <!--
 ADR-style proposal skeleton. Copy to doc/proposals/LEN-NNNN/index.hmd and
 reserve the ID in doc/proposals/index.hmd. Fill each section; delete the guidance
 comments and any section that genuinely does not apply. House rules:
+  - The header is the frontmatter and nothing else: no status, date, source or
+    relation to another proposal is written as a line of the body. The fields
+    and their rules are the `LenAdrCard` type of doc/.hql/lib/len/adr/mod.hql,
+    and doc/proposals/index.hmd says what each means.
+  - LEN source in a `len` fence is LEN that checks: a `fact`, a `claim`, a
+    `rule` or another declaration, written in the forms of its relations.
+    Never a bare atom.
   - Normative statements use RFC 2119 keywords in CAPS: MUST, MUST NOT, SHOULD, MAY.
     Reserve them for real requirements; use plain prose for rationale.
   - State a rule, then justify it in the next sentence.

@@ -1,70 +1,54 @@
 # ADR status
 
-Every proposal under [`doc/proposals/`](../proposals/index.hmd), read from its
-folder note: the number, the title, the status, and how far it is implemented:
-`yes` for `implemented` and `superseded`, `partially` for `implemented in part`,
-`no` for `drafted`, `accepted`, `rejected` and `outdated`. A status outside
-[[proposals#status|the list]] shows as `invalid`.
+Every proposal under [`doc/proposals/`](../proposals/index.hmd), read from the
+frontmatter of its folder note: the number, the title, the status, and how far
+it is implemented: `yes` for `implemented` and `superseded`, `partially` for
+`implemented in part`, `no` for `drafted`, `accepted`, `rejected` and
+`outdated`. A status outside [[proposals#status|the list]] shows as `invalid`.
+The last column is what the `LenAdrCard` type of the `len.adr` module says of
+the card: `yes`, `broken` for a card that names the type and does not meet it,
+or `no` for a card that does not name it.
 
 ```hql#eval
 import regex
-
-// The text after `**Status**:` on the folder note's status line.
-fn status_of(body: String) : String =
-    regex.find(body, "\\*\\*Status\\*\\*:[^\\n]*")
-    | map(s => regex.replace_first(s, "^\\*\\*Status\\*\\*: *", ""))
-    | unwrap_or("unknown")
-
-// How far a status says the proposal is implemented, or `invalid` for a
-// value outside the list in the proposals index.
-fn implemented_of(status: String) : String =
-    "partially" given status == "implemented in part"
-    otherwise ("yes" given status == "implemented"
-    otherwise ("yes" given status == "superseded"
-    otherwise ("no" given status == "drafted"
-    otherwise ("no" given status == "accepted"
-    otherwise ("no" given status == "rejected"
-    otherwise ("no" given status == "outdated"
-    otherwise "invalid"))))))
-
-// A wikilink to the proposal, which its folder note answers to.
-fn adr_link(id: String) : String =
-    "[[" + id + "]]"
+from len.adr import status_of, implemented_of, verdict
 
 cards
 | filter(c => c.path.contains("proposals/LEN-") and c.path.ends_with("/index.hmd"))
 | sort(by = c => c.path)
 | map(c => {
-    adr: adr_link(regex.find(c.path, "LEN-[0-9]+").unwrap_or(c.name)),
+    adr: "[[" + regex.find(c.path, "LEN-[0-9]+").unwrap_or(c.name) + "]]",
     title: regex.replace_first(c.title, "^LEN-[0-9]+: *", ""),
-    status: status_of(c.body),
-    implemented: implemented_of(status_of(c.body))
+    status: status_of(c),
+    implemented: implemented_of(status_of(c)),
+    card: verdict(c)
   })
-| Table(columns = ["adr", "title", "status", "implemented"])
+| Table(columns = ["adr", "title", "status", "implemented", "card"])
 | format(as = Markdown)
 ```
-<!-- hql:output hash=910797619cca status=ok -->
-| adr          | title                                                                                                 | status              | implemented |
-| ------------ | ----------------------------------------------------------------------------------------------------- | ------------------- | ----------- |
-| [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted             | no          |
-| [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | implemented in part | partially   |
-| [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | partially   |
-| [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | no          |
-| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | partially   |
-| [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | partially   |
-| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | implemented in part | partially   |
-| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | implemented in part | partially   |
-| [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted             | no          |
-| [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | implemented in part | partially   |
-| [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | implemented in part | partially   |
-| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | implemented in part | partially   |
-| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | implemented in part | partially   |
-| [[LEN-0014]] | The command-line interface                                                                            | implemented in part | partially   |
-| [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | no          |
-| [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | partially   |
-| [[LEN-0017]] | Relational L1: forms, typed rules and configured goals                                                | implemented in part | partially   |
-| [[LEN-0018]] | Extensions, compound propositions, rules and queries                                                  | implemented in part | partially   |
-| [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | implemented in part | partially   |
-| [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | no          |
-| [[LEN-0021]] | Solvers as extensions: first-order provers and SMT                                                    | drafted             | no          |
+<!-- hql:output hash=94bad96568c1 status=ok -->
+| adr          | title                                                                                                 | status              | implemented | card |
+| ------------ | ----------------------------------------------------------------------------------------------------- | ------------------- | ----------- | ---- |
+| [[LEN-0001]] | LEN is a language for reasoning                                                                       | drafted             | no          | yes  |
+| [[LEN-0002]] | Two levels, one executable: the ontology level and the formal level                                   | implemented in part | partially   | yes  |
+| [[LEN-0003]] | The ontology level: types, constants, relations, forms, facts and claims                              | implemented in part | partially   | yes  |
+| [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | no          | yes  |
+| [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | partially   | yes  |
+| [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | partially   | yes  |
+| [[LEN-0007]] | The knowledge state: an event ledger, an artifact store and Git                                       | implemented in part | partially   | yes  |
+| [[LEN-0008]] | Lineage, freshness and maintenance policies                                                           | implemented in part | partially   | yes  |
+| [[LEN-0009]] | HQL integration: the `len` module and methods implemented in HQL                                      | drafted             | no          | yes  |
+| [[LEN-0010]] | The Rust workspace: crates and their boundaries                                                       | implemented in part | partially   | yes  |
+| [[LEN-0011]] | Examples are tests: the example corpus and its expectations                                           | implemented in part | partially   | yes  |
+| [[LEN-0012]] | Reflection: `conclude`, `challenge`, `review` and `revise`                                            | implemented in part | partially   | yes  |
+| [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | implemented in part | partially   | yes  |
+| [[LEN-0014]] | The command-line interface                                                                            | implemented in part | partially   | yes  |
+| [[LEN-0015]] | Lint: warnings about sources that are valid but suspect                                               | drafted             | no          | yes  |
+| [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | partially   | yes  |
+| [[LEN-0017]] | Relational L1: forms, typed rules and configured goals                                                | implemented in part | partially   | yes  |
+| [[LEN-0018]] | Extensions, compound propositions, rules and queries                                                  | implemented in part | partially   | yes  |
+| [[LEN-0019]] | Universal L1: the ontology defines the syntax                                                         | implemented in part | partially   | yes  |
+| [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | no          | yes  |
+| [[LEN-0021]] | Solvers as extensions: first-order provers and SMT                                                    | drafted             | no          | yes  |
+| [[LEN-0022]] | An import names the forms it takes                                                                    | implemented         | yes         | yes  |
 <!-- /hql:output -->

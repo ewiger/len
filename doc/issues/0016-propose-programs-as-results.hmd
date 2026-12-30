@@ -1,9 +1,12 @@
+---
+type: LenKanbanCard
+column: backlog
+proposals: [LEN-0001, LEN-0005, LEN-0006, LEN-0013]
+related: >-
+  `doc/models/research/programs-as-proofs.hmd`,
+  `examples/formal/sorting-program.len`, `examples/formal/order-states.len`
+---
 # 0016 — A proposal decides code contexts, `witnessed`, `implement`, and when a program is built and run
-
-Status: backlog
-Proposals: [[LEN-0001]], [[LEN-0005]], [[LEN-0006]], [[LEN-0013]]
-Related: `doc/models/research/programs-as-proofs.hmd`,
-`examples/formal/sorting-program.len`, `examples/formal/order-states.len`
 
 The research on programs as proofs ([[programs-as-proofs]]) uses three words
 no proposal specifies, and the examples that use them were carried out by hand:

@@ -1,11 +1,14 @@
+---
+type: LenAdrCard
+status: drafted
+created: 2026-12-19
+source: >-
+  [the satisfaction example](../../../examples/formal/satisfaction.len),
+  whose header says what `horn` cannot state
+depends_on: [LEN-0018, LEN-0019]
+issues: ["0025-a-solver-backend"]
+---
 # LEN-0021: Solvers as extensions: first-order provers and SMT
-
-**Status**: drafted
-**Created**: 2026-12-19
-**Source**: [the satisfaction example](../../../examples/formal/satisfaction.len),
-whose header says what `horn` cannot state
-**Depends on**: [[LEN-0018]], [[LEN-0019]]
-**Issues**: [[0025-a-solver-backend]]
 
 Companion cards:
 [[a-worked-translation|a worked translation]].
