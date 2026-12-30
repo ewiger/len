@@ -5,7 +5,7 @@ created: 2026-11-30
 source: >-
   [the extension discussion of the relational L1 experiment](../../notes/knowledge-ontology/relational-l1.md)
 depends_on: [LEN-0013, LEN-0016, LEN-0017]
-extended_by: [LEN-0019, LEN-0020, LEN-0021]
+extended_by: [LEN-0019, LEN-0020, LEN-0021, LEN-0023]
 supersedes_in_part: [LEN-0017]
 ---
 # LEN-0018: Extensions, compound propositions, rules and queries

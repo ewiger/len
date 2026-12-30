@@ -51,4 +51,5 @@ cards
 | [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | no          | yes  |
 | [[LEN-0021]] | Solvers as extensions: first-order provers and SMT                                                    | drafted             | no          | yes  |
 | [[LEN-0022]] | An import names the forms it takes                                                                    | implemented         | yes         | yes  |
+| [[LEN-0023]] | Library ontologies for pipelines and knowledge bases: a gate is where a claim becomes due             | drafted             | no          | yes  |
 <!-- /hql:output -->

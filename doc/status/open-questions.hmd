@@ -59,6 +59,7 @@ cards
 | [[LEN-0004]] | LEN in HyperMarkdown: `len#eval` cells, cards as constants, and one module per card                   | drafted             | 10   |
 | [[LEN-0020]] | Cross-context truth: the evidence square                                                              | drafted             | 10   |
 | [[LEN-0005]] | Formal contexts and embedded object languages                                                         | implemented in part | 11   |
+| [[LEN-0023]] | Library ontologies for pipelines and knowledge bases: a gate is where a claim becomes due             | drafted             | 12   |
 | [[LEN-0006]] | Inquiry: goals, evidence, methods and justification                                                   | implemented in part | 13   |
 | [[LEN-0013]] | Knowledge management: declarations, a disposable state, and the knowledge base through plan and apply | implemented in part | 16   |
 | [[LEN-0016]] | Modules: files and cards under a module root, imports and visibility, as in HQL                       | implemented in part | 16   |

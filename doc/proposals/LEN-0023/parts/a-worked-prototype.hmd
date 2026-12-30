@@ -1,0 +1,564 @@
+# A worked prototype
+
+A companion card of [[LEN-0023]]: the six library modules the proposal
+describes, written out and run through the checker of `len` 0.3.0 on
+2026-12-30, with two modules that use them. The modules were bundled in a
+copy of the repository for the run and are in no release and on no branch.
+Every answer below is what `len check` printed.
+
+The prototype shows two things the proposal relies on. The vocabulary can be
+written in the language as it is, and the rules of an imported library module
+answer a query at the ontology level with no resolver.
+
+## A knowledge base read from prose
+
+An agent reads one passage and proposes two entries. A person accepts the
+first and an agent accepts the second. Two more entries are imported, one
+from a store the context declares authoritative.
+
+```len
+// A knowledge base read from prose. An agent reads one passage of a card
+// and proposes two entries. A person accepts the first and an agent accepts
+// the second. Every entry is claimed; only the first is established, because
+// `std.kb.ByDecision` asks for a person.
+//
+// The facts below are written by hand. A reader and a vault would supply
+// them; nothing here runs one.
+
+module ontology.knowledge_base
+
+import std.hmd as h
+import std.hql as hql
+import std.kb as kb
+import std.kb.structuring as s
+import std.knowledge as k
+import std.team as t
+
+decl Notes: h.Card { path: "people/Alice.hmd" }
+decl Opening: h.Passage { card: Notes anchor: "employment" }
+decl Shared: k.Context { description: "what the project takes as settled" }
+
+decl Ada: t.Member { name: "ada" }
+decl Scribe: t.Member { name: "scribe" }
+fact t.person(Ada)
+fact t.agent(Scribe)
+
+decl Model: s.Reader { name: "scribe-reader" version: "1" }
+const FirstPass: s.Reading
+const WorksAtCern, Since2019: kb.Entry
+
+decl WorksAtCernAtom: k.Representation { language: "len" source: "Alice belongs_to CERN" }
+decl Since2019Atom: k.Representation { language: "len" source: "Alice joined CERN in Y2019" }
+
+fact s.reads(FirstPass, Opening)
+fact s.read_with(FirstPass, Model)
+fact s.run_by(FirstPass, Scribe)
+fact s.yields(FirstPass, WorksAtCern)
+fact s.yields(FirstPass, Since2019)
+fact kb.structured_as(WorksAtCern, WorksAtCernAtom)
+fact kb.structured_as(Since2019, Since2019Atom)
+
+const Confirmed, Seconded: t.Event
+fact t.written_by(Confirmed, Ada)
+fact t.of_kind(Confirmed, t.Decision)
+fact kb.accepts(Confirmed, WorksAtCern, Shared)
+fact t.written_by(Seconded, Scribe)
+fact kb.accepts(Seconded, Since2019, Shared)
+
+// Claimed, and by whom: both entries, by the agent that ran the reading.
+?- kb.claimed(entry: kb.Entry, by: t.Member)
+// Established: the entry a person accepted, and not the one an agent did.
+?- kb.established(entry: kb.Entry, Shared)
+// Where an established entry came from, and how it reads in LEN.
+?- kb.established(entry: kb.Entry, Shared) and kb.grounded_in(entry, passage: h.Passage) and kb.structured_as(entry, written: k.Representation)
+
+// Two entries imported from stores outside the vault. The register is a
+// store the shared context declares authoritative; the wiki dump is not.
+decl Register: k.Resource { uri: "bolt://graph.example/personnel" format: "neo4j" }
+decl WikiDump: k.Resource { uri: "fixtures/wiki.csv" format: "csv" }
+const BobAtCern, CarolAtEth: kb.Entry
+fact kb.imported(BobAtCern, Register, Scribe)
+fact kb.imported(CarolAtEth, WikiDump, Scribe)
+fact kb.authoritative(Register, Shared)
+
+?- kb.established(entry: kb.Entry, Shared) and kb.imported(entry, store: k.Resource, by: t.Member)
+
+// A card qualified by an HQL contract: the claim is the author's, and the
+// verdict is what HQL answered.
+decl Issue: hql.Contract { module: "tab.kanban" name: "TabKanbanCard" }
+decl Open: hql.Query { source: "cards | filter(c => c.header.column == \"todo\")" }
+decl Ticket: h.Card { path: "issues/0001-first.hmd" }
+decl Draft: h.Card { path: "issues/0002-second.hmd" }
+fact hql.names_contract(Ticket, Issue)
+fact hql.verdict(Ticket, Issue, hql.Yes)
+fact hql.names_contract(Draft, Issue)
+fact hql.verdict(Draft, Issue, hql.Broken)
+fact hql.selects(Open, Ticket)
+
+?- hql.conforms(card: h.Card, Issue)
+```
+
+`len check --ontology-only` answered the five queries, in the order written:
+
+```text
+std.kb.claimed(entry, by): entry = BobAtCern, by = Scribe
+std.kb.claimed(entry, by): entry = CarolAtEth, by = Scribe
+std.kb.claimed(entry, by): entry = Since2019, by = Scribe
+std.kb.claimed(entry, by): entry = WorksAtCern, by = Scribe
+std.kb.established(entry, Shared): entry = BobAtCern
+std.kb.established(entry, Shared): entry = WorksAtCern
+std.kb.established(entry, Shared) and std.kb.grounded_in(entry, passage) and std.kb.structured_as(entry, written): entry = WorksAtCern, passage = Opening, written = WorksAtCernAtom
+std.kb.established(entry, Shared) and std.kb.imported(entry, store, by): entry = BobAtCern, store = Register, by = Scribe
+std.hql.conforms(card, Issue): card = Ticket
+```
+
+- All four entries are claimed, by the agent that read or imported them.
+- `Since2019` is not established: an agent accepted it, and `ByDecision`
+  asks for a person.
+- `CarolAtEth` is not established: no fact makes its store authoritative.
+- `Draft` names the contract and does not conform: its verdict is `Broken`.
+
+## A Kanban board as a pipeline
+
+Four stages, three steps and two gates. The gate into `done` asks a claim.
+
+```len
+// A Kanban board as a pipeline. Four stages, three steps, and two gates.
+// The gate into `done` asks a claim, so an issue in `doing` makes that claim
+// due: this is where the board stops and LEN is handed work.
+//
+// Two issues are in `doing`. The tests of one were reported by an agent that
+// may settle that check, and the review of it rests on an entry a person
+// accepted. The other has a report from an agent that may not settle it.
+
+module formal.pipeline
+
+import std.kb as kb
+import std.knowledge as k
+import std.pipeline as p
+import std.team as t
+
+const Board: p.Pipeline
+const Backlog, Todo, Doing, Done: p.Stage
+const Pick, Start, Finish: p.Step
+const Planned, Reviewed: p.Check
+
+fact p.starts_at(Board, Backlog)
+fact p.ends_at(Board, Done)
+fact p.moves(Pick, Backlog, Todo)
+fact p.moves(Start, Todo, Doing)
+fact p.moves(Finish, Doing, Done)
+fact p.free(Pick)
+fact p.gate(Start, Planned)
+fact p.gate(Finish, Reviewed)
+
+type Change
+rel correct(change: Change)
+/// What the gate into `done` asks of an issue.
+claim ChangeIsCorrect(change: Change) { correct(change) }
+fact p.asks(Reviewed, ChangeIsCorrect)
+
+decl Ada: t.Member { name: "ada" }
+decl Builder: t.Member { name: "builder" }
+decl Scribe: t.Member { name: "scribe" }
+fact t.person(Ada)
+fact t.agent(Builder)
+fact t.agent(Scribe)
+decl Shared: k.Context { description: "what the project takes as settled" }
+
+const Export, Import, Search: p.Item
+fact p.at(Export, Doing)
+fact p.at(Import, Doing)
+fact p.at(Search, Backlog)
+
+// Export: an entry says its review found nothing, and a person accepted it.
+const ExportReviewClean: kb.Entry
+const AdaAccepts: t.Event
+fact p.rests_on(Reviewed, Export, ExportReviewClean, Shared)
+fact kb.claimed(ExportReviewClean, Scribe)
+fact kb.accepts(AdaAccepts, ExportReviewClean, Shared)
+fact t.written_by(AdaAccepts, Ada)
+
+// Import: an agent that may not settle the check says it is reviewed.
+const ScribeSaysSo: t.Event
+fact p.reports(ScribeSaysSo, Import, Reviewed)
+fact t.written_by(ScribeSaysSo, Scribe)
+
+// Which claims are due, and for which issue: the review of both.
+?- p.due(item: p.Item, question: ClaimRef)
+// Which issues may move, and where: Export to done, Search to todo.
+?- p.next(item: p.Item, stage: p.Stage)
+// Import passed nothing: a report from a member who may not settle it.
+?- p.passed(Import, Reviewed)
+```
+
+`len check` answered the three queries:
+
+```text
+std.pipeline.due(item, question): item = Export, question = ChangeIsCorrect
+std.pipeline.due(item, question): item = Import, question = ChangeIsCorrect
+std.pipeline.next(item, stage): item = Export, stage = Done
+std.pipeline.next(item, stage): item = Search, stage = Todo
+std.pipeline.passed(Import, Reviewed): not derived
+```
+
+- The claim is due for both issues in `doing`. It stays due for `Export`
+  after its gate is passed, because nothing here derives "not passed".
+- `Export` may move to `done`: its check rests on an entry a person accepted.
+- `Search` may move to `todo` through a step with no gate.
+- `Import` passed nothing: its report is from a member who may not settle
+  the check.
+
+## What the prototype does not show
+
+- No vault was read and no HQL was run. Every fact about a card, a verdict
+  or a selection was written by hand.
+- No reader was run. The reading and what it yields are facts written by
+  hand.
+- No goal was planned for the due claim. `ChangeIsCorrect` has a parameter,
+  and nothing applies it to an item.
+- No move was made. `next` says where an item may go; nothing changes `at`.
+
+## The modules
+
+### `std.hmd`
+
+```len
+/// A HyperMarkDown knowledge base, in HyperMarkDown's own terms: a vault
+/// stores a namespace of cards, and a card links to cards.
+///
+/// The declarations describe a vault. Nothing here reads one: a host that
+/// does supplies the facts.
+module std.hmd
+
+/// The directory where a namespace is stored.
+type Vault { root: String }
+/// One individually addressable document. `path` is relative to the
+/// namespace root, which is how HQL addresses a card.
+type Card { path: String }
+/// A stretch of a card's prose, addressed by a block anchor of the card.
+type Passage { card: Card anchor: String }
+/// An executable or visualizable fenced block of a card.
+type Cell { card: Card kind: String }
+type Tag { name: String }
+
+rel stored_in(card: Card, vault: Vault)
+rel passage_of(passage: Passage, card: Card)
+rel cell_of(cell: Cell, card: Card)
+/// A wikilink in `source` resolves to `target`.
+rel links(source: Card, target: Card)
+/// An embed in `source` resolves to `target`.
+rel embeds(source: Card, target: Card)
+rel tagged(card: Card, tag: Tag)
+```
+
+### `std.hql`
+
+```len
+/// What HQL says about cards: a query selects them and a data contract
+/// qualifies their frontmatter.
+///
+/// A query and a contract are named here and run by HQL. `selects` and
+/// `verdict` are the relations a host fills from what HQL returned.
+module std.hql
+import std.hmd as h
+
+/// An HQL program whose value is a sequence of cards.
+type Query { source: String }
+/// A `DataContract` type of an HQL module, such as `tab.kanban` and
+/// `TabKanbanCard`.
+type Contract { module: String name: String }
+/// What a contract says of one card.
+type Verdict
+
+/// The card names the contract and meets it.
+const Yes: Verdict
+/// The card names the contract and does not meet it.
+const Broken: Verdict
+/// The card does not name the contract.
+const No: Verdict
+
+/// The card is in the value of the query.
+rel selects(program: Query, card: h.Card)
+/// The card's frontmatter names the contract as its type. This is the
+/// author's word and no more.
+rel names_contract(card: h.Card, contract: Contract)
+rel verdict(card: h.Card, contract: Contract, answer: Verdict)
+
+/// A card that meets a contract it names is of that contract.
+rule Conforms {
+    forall c: h.Card, t: Contract {
+        names_contract(c, t) and verdict(c, t, Yes) implies conforms(c, t)
+    }
+}
+rel conforms(card: h.Card, contract: Contract)
+```
+
+### `std.team`
+
+```len
+/// People and agents working on one project, and the record of what they
+/// said to one another.
+module std.team
+import std.hmd as h
+
+type Organization { slug: String }
+type Project { slug: String }
+/// An identity that takes part in a project. Whether it is a person or an
+/// agent is stated by `person` or `agent`, and survives a change of the
+/// program that runs an agent.
+type Member { name: String }
+type Role
+/// A conversation about one subject, kept as files in the vault.
+type Discussion
+/// One entry of a discussion.
+type Event
+type EventKind
+
+const Decision, Correction, Approval, Question, Note: EventKind
+
+rel person(member: Member)
+rel agent(member: Member)
+rel owns(organization: Organization, project: Project)
+rel belongs_to(member: Member, organization: Organization)
+rel works_on(member: Member, project: Project)
+rel has_role(member: Member, project: Project, role: Role)
+rel keeps(project: Project, vault: h.Vault)
+
+rel held_in(discussion: Discussion, vault: h.Vault)
+rel takes_part(member: Member, discussion: Discussion)
+rel entered_in(event: Event, discussion: Discussion)
+rel written_by(event: Event, member: Member)
+rel of_kind(event: Event, kind: EventKind)
+rel answers(event: Event, earlier: Event)
+rel recorded_in(event: Event, card: h.Card)
+```
+
+### `std.kb`
+
+```len
+/// The entries of a knowledge base, and their standing.
+///
+/// Every entry is a claim: somebody stated it. An entry is a fact in a
+/// context when it is established there, and establishing is a rule a
+/// resolver selects. Declaring these relations settles nothing.
+module std.kb
+import std.hmd as h
+import std.knowledge as k
+import std.team as t
+
+/// One statement a knowledge base holds.
+type Entry
+/// Where an entry came from. It is a record and confers nothing.
+type Origin
+
+rel entry_of(entry: Entry, card: h.Card)
+/// The prose the entry was read from.
+rel grounded_in(entry: Entry, passage: h.Passage)
+/// The entry in a formal language: for LEN, the atom it states.
+rel structured_as(entry: Entry, written: k.Representation)
+/// The entry has been written as this claim of a module.
+rel declared_as(entry: Entry, declared: ClaimRef)
+rel entry_origin(entry: Entry, origin: Origin)
+
+/// Somebody stated the entry. Every entry is at least this.
+rel claimed(entry: Entry, by: t.Member)
+/// The event takes the entry as settled in the context.
+rel accepts(event: t.Event, entry: Entry, ctx: k.Context)
+/// The event refuses the entry in the context.
+rel rejects(event: t.Event, entry: Entry, ctx: k.Context)
+/// The entry is a fact of the context.
+rel established(entry: Entry, ctx: k.Context)
+/// The entry was refused in the context. It is not thereby false.
+rel refused(entry: Entry, ctx: k.Context)
+/// The member took the entry from a store outside the vault: a graph
+/// database, a table, another knowledge base.
+rel imported(entry: Entry, store: k.Resource, by: t.Member)
+/// The context takes what this store holds as settled.
+rel authoritative(store: k.Resource, ctx: k.Context)
+/// The entry says what `earlier` said, more exactly. Both are kept.
+rel refines(entry: Entry, earlier: Entry)
+/// The entry takes the place of `earlier`.
+rel replaces(entry: Entry, earlier: Entry)
+/// The event asks whether the entry holds in the context. It settles
+/// nothing and marks the entry as under review.
+rel challenges(event: t.Event, entry: Entry, ctx: k.Context)
+rel conflicts(a: Entry, b: Entry, ctx: k.Context)
+
+/// A person's acceptance establishes an entry. An agent's does not: the
+/// rule asks for `person`, so an agent's event derives nothing.
+rule ByDecision {
+    forall e: Entry, ev: t.Event, m: t.Member, ctx: k.Context {
+        accepts(ev, e, ctx) and t.written_by(ev, m) and t.person(m)
+            implies established(e, ctx)
+    }
+}
+/// As `ByDecision`, for a refusal.
+rule ByRefusal {
+    forall e: Entry, ev: t.Event, m: t.Member, ctx: k.Context {
+        rejects(ev, e, ctx) and t.written_by(ev, m) and t.person(m)
+            implies refused(e, ctx)
+    }
+}
+/// What is established under fewer assumptions is established under more.
+rule Carried {
+    forall e: Entry, narrow, wide: k.Context {
+        established(e, wide) and k.narrows(narrow, wide)
+            implies established(e, narrow)
+    }
+}
+/// Whoever imported an entry claims it.
+rule Imported {
+    forall e: Entry, s: k.Resource, m: t.Member {
+        imported(e, s, m) implies claimed(e, m)
+    }
+}
+/// An entry from a store the context declares authoritative is established
+/// there. No store is authoritative unless a fact says so.
+rule ByStore {
+    forall e: Entry, s: k.Resource, m: t.Member, ctx: k.Context {
+        imported(e, s, m) and authoritative(s, ctx) implies established(e, ctx)
+    }
+}
+```
+
+### `std.kb.structuring`
+
+```len
+/// Structuring: from a passage of prose to entries in a formal language.
+///
+/// A reading is one attempt on one passage. What it yields is proposed and
+/// has the standing of a claim by the member who ran it, whoever that is.
+module std.kb.structuring
+import std.hmd as h
+import std.kb as kb
+import std.knowledge as k
+import std.team as t
+
+/// A way of reading prose: a model with its prompt, a parser, a person.
+type Reader { name: String version: String }
+/// One run of a reader on one passage.
+type Reading
+
+rel reads(reading: Reading, passage: h.Passage)
+rel read_with(reading: Reading, reader: Reader)
+rel run_by(reading: Reading, member: t.Member)
+/// The vocabulary the reading was allowed to state entries in.
+rel reads_into(reading: Reading, vocabulary: k.Theory)
+rel yields(reading: Reading, entry: kb.Entry)
+/// The reading found nothing it could state.
+rel empty(reading: Reading)
+rel rereads(reading: Reading, earlier: Reading)
+
+/// An entry is grounded in the passage its reading read.
+rule Grounded {
+    forall r: Reading, e: kb.Entry, p: h.Passage {
+        yields(r, e) and reads(r, p) implies kb.grounded_in(e, p)
+    }
+}
+/// Whoever ran the reading claims what it yields.
+rule Claimed {
+    forall r: Reading, e: kb.Entry, m: t.Member {
+        yields(r, e) and run_by(r, m) implies kb.claimed(e, m)
+    }
+}
+```
+
+### `std.pipeline`
+
+```len
+/// A pipeline: items move through stages, and a step from one stage to the
+/// next is taken when its gate is passed. A Kanban board, a build and
+/// release line and a review process are pipelines with different stages.
+///
+/// A gate is where a pipeline stops computing and starts asking. Its check
+/// either is reported by a member allowed to settle it, or rests on an entry
+/// of the knowledge base, or asks a claim, which is work for a goal.
+module std.pipeline
+import std.hmd as h
+import std.kb as kb
+import std.knowledge as k
+import std.team as t
+
+type Pipeline
+type Stage
+/// A move from one stage to another.
+type Step
+/// What moves: an issue, a change, a build, a document.
+type Item
+/// A condition on an item. It guards a step as that step's gate.
+type Check
+
+rel stage_of(stage: Stage, pipeline: Pipeline)
+rel starts_at(pipeline: Pipeline, stage: Stage)
+rel ends_at(pipeline: Pipeline, stage: Stage)
+rel moves(step: Step, source: Stage, target: Stage)
+rel gate(step: Step, check: Check)
+/// The step has no gate: an item at its source is ready for it.
+rel free(step: Step)
+
+rel at(item: Item, stage: Stage)
+rel written_in(item: Item, card: h.Card)
+rel assigned(item: Item, member: t.Member)
+
+/// The check is the question this claim states. A claim with parameters is
+/// asked of each item.
+rel asks(check: Check, question: ClaimRef)
+/// The member's report settles the check. Without this a report is a
+/// message and passes nothing.
+rel may_settle(member: t.Member, check: Check)
+/// The event says the item meets the check.
+rel reports(event: t.Event, item: Item, check: Check)
+/// The entry, once established in the context, is what the check needs of
+/// the item.
+rel rests_on(check: Check, item: Item, entry: kb.Entry, ctx: k.Context)
+
+rel passed(item: Item, check: Check)
+/// The item stands before a step that this check guards.
+rel faces(item: Item, check: Check)
+/// The item stands before a gate that asks this claim: the claim is due.
+rel due(item: Item, question: ClaimRef)
+rel ready(item: Item, step: Step)
+/// A stage the item may be moved to now.
+rel next(item: Item, stage: Stage)
+
+rule Faces {
+    forall i: Item, s, target: Stage, st: Step, c: Check {
+        at(i, s) and moves(st, s, target) and gate(st, c) implies faces(i, c)
+    }
+}
+rule Due {
+    forall i: Item, c: Check, q: ClaimRef {
+        faces(i, c) and asks(c, q) implies due(i, q)
+    }
+}
+/// A report passes a check when its author may settle that check.
+rule ByReport {
+    forall i: Item, c: Check, ev: t.Event, m: t.Member {
+        reports(ev, i, c) and t.written_by(ev, m) and may_settle(m, c)
+            implies passed(i, c)
+    }
+}
+/// An established entry passes the check that rests on it.
+rule ByEntry {
+    forall i: Item, c: Check, e: kb.Entry, ctx: k.Context {
+        rests_on(c, i, e, ctx) and kb.established(e, ctx) implies passed(i, c)
+    }
+}
+rule Ready {
+    forall i: Item, s, target: Stage, st: Step, c: Check {
+        at(i, s) and moves(st, s, target) and gate(st, c) and passed(i, c)
+            implies ready(i, st)
+    }
+}
+rule ReadyFree {
+    forall i: Item, s, target: Stage, st: Step {
+        at(i, s) and moves(st, s, target) and free(st) implies ready(i, st)
+    }
+}
+rule Next {
+    forall i: Item, s, target: Stage, st: Step {
+        ready(i, st) and moves(st, s, target) implies next(i, target)
+    }
+}
+```

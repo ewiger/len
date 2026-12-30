@@ -119,6 +119,7 @@ flowchart BT
     P20[LEN-0020<br/>cross-context truth]
     P21[LEN-0021<br/>solvers as extensions]
     P22[LEN-0022<br/>imports name their forms]
+    P23[LEN-0023<br/>pipelines and knowledge bases]
     P2 --> P1
     P3 --> P2
     P4 --> P3
@@ -150,6 +151,10 @@ flowchart BT
     P21 --> P19
     P22 --> P16
     P22 --> P19
+    P23 --> P3
+    P23 --> P16
+    P23 --> P18
+    P23 --> P19
 ```
 
 ## Index
@@ -178,3 +183,4 @@ flowchart BT
 | [LEN-0020](LEN-0020/index.hmd) | drafted | Cross-context truth: the evidence square |
 | [LEN-0021](LEN-0021/index.hmd) | drafted | Solvers as extensions: first-order provers and SMT |
 | [LEN-0022](LEN-0022/index.hmd) | implemented | An import names the forms it takes |
+| [LEN-0023](LEN-0023/index.hmd) | drafted | Library ontologies for pipelines and knowledge bases: a gate is where a claim becomes due |

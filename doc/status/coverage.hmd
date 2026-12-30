@@ -66,6 +66,7 @@ cards
 | [[LEN-0020]] |                                                            |
 | [[LEN-0021]] | 0025                                                       |
 | [[LEN-0022]] |                                                            |
+| [[LEN-0023]] |                                                            |
 <!-- /hql:output -->
 
 ## Proposals no issue carries
@@ -89,4 +90,5 @@ cards
 | [[LEN-0018]] |
 | [[LEN-0020]] |
 | [[LEN-0022]] |
+| [[LEN-0023]] |
 <!-- /hql:output -->

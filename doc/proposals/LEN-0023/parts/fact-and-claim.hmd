@@ -1,0 +1,159 @@
+# Fact and claim
+
+A companion card of [[LEN-0023]]. The proposal decides that every entry of a
+knowledge base is a claim, and that being a fact is a standing an entry has
+in a context. This card gives the reasoning, says how the decision meets the
+keywords `fact` and `claim`, and holds what is still open about it. Nothing
+here is settled until the proposal is accepted.
+
+## The position
+
+A knowledge base does not store facts as a kind of thing. It stores
+statements, each with a record of who stated it. Whether a statement counts
+as a fact is a separate judgment, made in a context by a rule that somebody
+wrote, and it can be given, withheld or withdrawn.
+
+A card about Alice says "Alice has worked at CERN since 2019". The project's
+vocabulary has two relations, each with the notation the project reads them
+in:
+
+```len
+rel member(person: Person, organization: Organization) {
+    form english: person belongs_to organization
+}
+rel joined(person: Person, organization: Organization, year: Year) {
+    form english: person joined organization in year
+}
+```
+
+An agent reads the passage and proposes two entries. Written as LEN, both
+are claims: the agent says so, on the strength of one sentence.
+
+```len
+claim AliceIsMember { Alice belongs_to CERN }
+claim AliceJoinedIn2019 { Alice joined CERN in Y2019 }
+```
+
+A person then accepts the first. It is now a fact in the project's shared
+context and may be written as one, and the second is still only a claim:
+
+```len
+fact Alice belongs_to CERN
+claim AliceJoinedIn2019 { Alice joined CERN in Y2019 }
+```
+
+Neither entry changed. One of them acquired a standing. Both listings check
+with `len` 0.3.0.
+
+[[a-worked-prototype|The worked prototype]] runs this case.
+
+## Why an entry is not stored as a fact or as a claim
+
+- **One statement is a fact in one place and a claim in another.** The
+  personnel register treats Bob's membership as settled; the review that
+  holds his termination letter does not. Were "fact" a property of the
+  entry, one of the two would have to be wrong. As a standing in a context,
+  both are recorded.
+- **Where a statement came from proves nothing.** An entry a model
+  extracted, an entry imported from a graph database and an entry a person
+  typed arrive the same way: somebody states it. If importing produced
+  facts, the knowledge base would trust whatever the store held without
+  anyone having said so.
+- **A fact can lose its standing without the history being rewritten.**
+  When an entry is challenged or refined it stays, and what changes is its
+  standing. With two kinds of entry, a fact would be deleted and a claim
+  created, and the link between them lost.
+- **The neighbours already say this.** HQL's knowledge model says a
+  projection must not turn an assertion into a truth, and that conflicting
+  claims are kept and not merged. Tab says an agent's entry in a discussion
+  is a message, and a decision comes from a person.
+
+## What makes a claim a fact
+
+A rule, and never the absence of an objection. The proposal ships three:
+
+| Rule | An entry is established in a context when |
+| --- | --- |
+| `ByDecision` | a person accepted it there |
+| `ByStore` | it was imported from a store that context declares authoritative |
+| `Carried` | it is established in a wider context that this one narrows |
+
+A project adds its own, for example that an entry is established when a
+goal about it was satisfied. Because the rule is a declaration, "on what
+grounds is this a fact?" always has an answer: the rule, and the facts that
+matched it.
+
+## How this meets the keywords
+
+LEN has `fact` and `claim` already, and they keep their meaning. `fact` is a
+premise the author asserts. `claim` is a proposition that is open and that
+work can settle. The entry vocabulary sits one step before them: it
+describes statements before anyone has decided which keyword they deserve.
+
+```mermaid#show
+flowchart LR
+    P[a passage of prose] -->|a reading| E[an entry: claimed]
+    X[a store outside the vault] -->|an import| E
+    E -->|a rule of the context| F[established in that context]
+    E -->|refused by a person| R[refused in that context]
+    F -->|may be written as| KF["fact Alice belongs_to CERN"]
+    E -->|may be written as| KC["claim AliceIsMember { ... }"]
+    KC -->|a goal settles it| F
+```
+
+- An established entry is one that MAY be written as `fact` in a module of
+  that context.
+- A claimed entry is written as `claim`, and `declared_as` records which
+  claim it became.
+- A satisfied goal about that claim is a ground for establishing the entry.
+  This is the edge the language cannot yet draw; see the open questions.
+
+## The word "claim" in Tab
+
+Tab uses the word for three things. The proposal keeps it for one.
+
+| In Tab today | What it is | Name in the library |
+| --- | --- | --- |
+| `type: TabKanbanCard` is "the author's claim" | a card naming the contract it means to meet | `names_contract` |
+| an agent "claims" file paths in a discussion | a reservation of paths | none: it is not a statement |
+| "decisions, claims, evidence" of canonical knowledge | a statement the knowledge base holds | an entry, `claimed` |
+
+Renaming the first two in Tab is Tab's change to make. The library only
+avoids repeating the ambiguity.
+
+## What it costs
+
+"What are the facts?" needs a context: facts according to whom. A project
+with one shared context has one default, and the argument is still written
+everywhere.
+
+## Open questions
+
+- Is an entry that is established in no context "only a claim", and how is
+  that asked? The Horn evaluator has no negation, so "claimed and not
+  established" is not derivable today. The candidates are the solver backend
+  with a closed relation ([[LEN-0021]]), a stratified negation in queries,
+  and an HQL query over the answers.
+- May an entry be both established and refused in one context? The rules
+  allow it when one person accepts and another refuses. Is that a conflict
+  to report, a four-valued conclusion in the sense of [[LEN-0012]], or
+  forbidden?
+- Does a later refusal withdraw an earlier acceptance? Facts in a module are
+  unordered, so "later" has no meaning until events carry an order or
+  `replaces` is used for decisions as it is for entries.
+- Is a person's acceptance always enough? A project may want two people, a
+  role, or a person who is not the one who claimed the entry.
+- Should an established entry be written as `fact` automatically, by
+  `len apply`, or only ever by an author?
+- A fact has no name, so nothing can refer to one as `ClaimRef` refers to a
+  claim. Does the language need a reference to a fact, or is the entry that
+  reference?
+- When a satisfied goal establishes an entry, which context is it
+  established in: the resolver's, or one the project names?
+- Is `Carried` right in the direction given? It says what holds under fewer
+  assumptions holds under more, which is sound for a monotone logic and not
+  for a context that weighs evidence.
+- Does an entry that `refines` an established one inherit its standing, or
+  start as a claim?
+- Is the standing of an entry part of the knowledge state that `len apply`
+  records ([[LEN-0013]]), or always derived from sources when asked?

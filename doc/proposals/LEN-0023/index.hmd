@@ -1,0 +1,471 @@
+---
+type: LenAdrCard
+status: drafted
+created: 2026-12-30
+source: >-
+  design discussion of 2026-12-30 on what LEN gives Tab and
+  TabHub; [Tab's first proposal](https://github.com/ewiger/tab), which
+  separates what happened from what the project knows; HQL's knowledge model,
+  which says a projection must not turn an assertion into a truth
+depends_on: [LEN-0003, LEN-0016, LEN-0018, LEN-0019]
+---
+# LEN-0023: Library ontologies for pipelines and knowledge bases: a gate is where a claim becomes due
+
+Companion cards:
+[[fact-and-claim|fact and claim]],
+[[a-worked-prototype|a worked prototype]].
+
+## Abstract
+
+The standard library gains six modules that describe work done by people
+and agents over a knowledge base. `std.pipeline` describes any process in
+which items move through stages: a step from one stage to the next is taken
+when its gate is passed, and a Kanban board is one such pipeline. A gate's
+check is passed by a report from a member allowed to settle it, by an entry
+of the knowledge base that is established, or by a claim the check asks. An
+item standing before a gate makes that claim **due**, and the due claims are
+the work LEN is handed. `std.kb` describes the entries of a knowledge base:
+every entry is a claim, and it is a fact in a context when a stated rule
+establishes it there. `std.kb.structuring` describes reading prose into
+entries, `std.hmd` and `std.hql` describe cards and what HQL says of them,
+and `std.team` describes the members whose word the rules weigh. The
+modules are vocabulary and rules. Reading a vault, running HQL, running a
+reader and moving an item are a host's, and this proposal says what each
+must supply.
+
+## Motivation
+
+LEN can state and settle a claim. Nothing says when a claim should be
+stated, or what its settlement lets happen next.
+
+- **Tab and TabHub run processes with no model of them.** A board has
+  columns, a discussion has roles, a hosted project has members with
+  rights. Each is a set of states and of rules for leaving them, written in
+  code and in prose. Agents advance the state, and what lets them is not
+  stated anywhere a tool can check.
+- **Nothing models a fact, a claim or evidence in either product.** Tab's
+  first proposal names "decisions, claims, evidence" as canonical knowledge
+  and describes a memory agent that extracts them from conversations. None
+  of it has a type. HQL declares `Proposition` and `Evidence` as names with
+  no fields.
+- **The only typed claim in Tab is about a card's shape.** `type:
+  TabKanbanCard` in frontmatter is called the author's claim, and an HQL
+  data contract answers `yes`, `broken` or `no`. That qualifies the card. It
+  says nothing about whether what the card states is true, and the same
+  word is used for both.
+- **An agent's output arrives with no standing.** An extraction, an import
+  from a graph database and a person's note all become cards. Whether the
+  project may rely on one is decided by whoever reads it next.
+- **LEN has no moment to act.** A goal is written by an author who already
+  knows a claim needs work. In a pipeline the need arises from the state:
+  an item has reached a point where something must be true of it.
+
+## Goals
+
+- A process over a knowledge base is described once, as stages, steps and
+  gates, and a board, a release line and a review are instances of it.
+- "Which claims are due now, and for which item" is a query with an answer.
+- An entry's standing as a fact always rests on a rule that can be named.
+- An agent's report passes a gate only where a fact says that agent may
+  settle that check.
+- What a reader or an import brings into a knowledge base arrives as a
+  claim, with its origin kept.
+- A card is qualified in HQL's terms, by a data contract over its
+  frontmatter.
+
+## Non-goals
+
+- A workflow engine. LEN answers what may happen and what is due. It moves
+  no item and schedules no agent.
+- Vocabulary of one product. Tab's columns, roles and contracts are Tab's
+  to declare, in Tab's repository, as it declares its HQL module.
+- A reader. The proposal says what a reading is and what it yields, and
+  names no model and no prompt.
+- A connector to any store. An import is described; nothing here speaks to
+  a graph database.
+- New syntax. Every declaration below is written in the language as it is.
+- A truth value for an entry. Established is a standing in a context, not
+  `true` ([[LEN-0020]]).
+
+## Specification
+
+### The modules
+
+Six modules are added to the bundled library, each importable with no
+configuration, as the existing ones are.
+
+| Import | Responsibility |
+| --- | --- |
+| `std.hmd` | A vault, its cards, passages and cells, and the links between cards |
+| `std.hql` | A query that selects cards, a data contract, and the verdict of a contract on a card |
+| `std.team` | Members, who is a person and who an agent, projects, discussions and their events |
+| `std.kb` | Entries, who claimed them, and their standing in a context |
+| `std.kb.structuring` | Readers, readings of a passage, and the entries a reading yields |
+| `std.pipeline` | Pipelines, stages, steps, gates, items, and what is due, passed and ready |
+
+```mermaid#show
+flowchart BT
+    K[std.knowledge]
+    H[std.hmd]
+    Q[std.hql] --> H
+    T[std.team] --> H
+    B[std.kb] --> H
+    B --> K
+    B --> T
+    S[std.kb.structuring] --> B
+    P[std.pipeline] --> B
+    P --> T
+```
+
+- The modules MUST be LEN source checked by the ordinary checker, and MUST
+  check clean under `--ontology-only`. A claim is formal-level, so no module
+  declares one.
+- The names MUST be HyperMarkDown's and HQL's where those projects have a
+  term: vault, card, cell, contract. A second word for the same thing
+  splits the documentation of three projects.
+- A module MUST NOT name a product. `std.team` says member, person and
+  agent, which Tab and TabHub both have under those or nearer names.
+- The complete sources are on
+  [[a-worked-prototype|the worked prototype]], with the names as they
+  checked. They are the proposed text of the modules.
+
+### Rules of the library
+
+The library ships rules, and a rule concludes nothing by being imported at
+the formal level.
+
+- At the ontology level a query is answered from the facts and the rules in
+  scope, and the rules of an imported module are in scope. The prototype
+  confirms this. A module that imports `std.kb` therefore gets its rules in
+  every `?-` it asks.
+- At the formal level a rule applies only where a resolver selects it with
+  `std.resolution.uses_rule` ([[LEN-0018]]). A project that does not want
+  `ByDecision` does not select it.
+- Every rule of the library MUST be Horn-shaped, so the built-in evaluator
+  reads it. A rule that needs negation is not shipped until a backend that
+  reads it is ([[LEN-0021]]).
+
+### Pipelines
+
+A pipeline is stages, steps between them, and gates on the steps.
+
+```len
+rel moves(step: Step, source: Stage, target: Stage)
+rel gate(step: Step, check: Check)
+rel free(step: Step)
+rel at(item: Item, stage: Stage)
+```
+
+- A `Step` MUST name one source and one target stage. A choice between
+  targets is two steps.
+- A step has a gate or is `free`. A step with neither is never ready, which
+  is how a step is closed.
+- A step with two gates is ready when either is passed, because each
+  `gate` fact matches `Ready` alone. A step that needs two things MUST name
+  one check for both. Conjunction over the gates of a step is "every gate is
+  passed", which no Horn rule states.
+- `at` is a fact the host supplies from the state of the process: for a
+  board, from the `column` of each issue card. LEN MUST NOT write it.
+- A Kanban board is a pipeline whose stages are its columns. It has no
+  module of its own; the prototype declares one in twelve lines.
+
+```mermaid#show
+flowchart LR
+    B[backlog] -->|free| T[todo]
+    T -->|gate: planned| D[doing]
+    D -->|gate: reviewed<br/>asks ChangeIsCorrect| N[done]
+```
+
+### Gates
+
+A gate is where a pipeline stops computing and starts asking. A check is
+passed in one of three ways.
+
+| The check | Is passed when | Rule |
+| --- | --- | --- |
+| is reported | an event reports it of the item, and its author may settle that check | `ByReport` |
+| rests on an entry | that entry is established in the named context | `ByEntry` |
+| asks a claim | the claim is settled for the item | none yet |
+
+```len
+rel may_settle(member: t.Member, check: Check)
+rel reports(event: t.Event, item: Item, check: Check)
+rel rests_on(check: Check, item: Item, entry: kb.Entry, ctx: k.Context)
+rel asks(check: Check, question: ClaimRef)
+```
+
+- `may_settle` is the whole of an agent's authority over a pipeline. A
+  report from a member with no such fact is a message, as an agent's entry
+  in a Tab discussion is. An agent that runs the tests is given the check
+  for the tests and no other.
+- `ByReport` does not ask whether the member is a person. A project that
+  wants a person at a gate gives `may_settle` to people only, or rests the
+  check on an entry, which `ByDecision` then guards.
+- `rests_on` names the item, so one check rests on a different entry for
+  each item.
+- The third row has no rule because the language cannot yet state it; see
+  "Where LEN steps in".
+
+### Where LEN steps in
+
+An item that stands before a gate makes the gate's claim due.
+
+```len
+rule Faces {
+    forall i: Item, s, target: Stage, st: Step, c: Check {
+        at(i, s) and moves(st, s, target) and gate(st, c) implies faces(i, c)
+    }
+}
+rule Due {
+    forall i: Item, c: Check, q: ClaimRef {
+        faces(i, c) and asks(c, q) implies due(i, q)
+    }
+}
+```
+
+```mermaid#show
+sequenceDiagram
+    participant H as host (Tab, a factory)
+    participant L as len
+    participant B as a backend
+    H->>L: facts: where each item is, what was reported
+    L-->>H: due(item, claim), next(item, stage)
+    H->>L: plan and apply the due claims
+    L->>B: one run for each claim and item
+    B-->>L: satisfied, unsatisfied, inconclusive
+    L-->>H: records beside the cards
+    H->>H: move the items that are ready
+```
+
+- `due(item, claim)` is the handover. A host asks for it after every change
+  of state, and its answers are the claims to plan. The host decides when
+  to ask; LEN has no clock and watches nothing.
+- A claim is due from the moment the item enters the stage, not when
+  someone tries to move it. Work on a claim can therefore start while the
+  item is still being worked on.
+- A check MAY ask a claim with parameters. The claim is then asked of each
+  item, and how an item becomes the claim's arguments is open.
+- `due` holds for an item whose check is already passed, because "not
+  passed" is not derivable by a Horn rule. A host MUST subtract the passed
+  checks itself until a backend with negation answers the query.
+- A settled claim MUST pass the gate that asked it, and nothing does that
+  yet. The lifecycle stage "relied on", in which a result becomes a premise
+  of later work, is not designed. Until it is, a host records the outcome
+  as an entry, and the check rests on that entry.
+
+### Entries and their standing
+
+Every entry is a claim, and an entry is a fact in a context when a rule
+establishes it there. The reasoning and what is open about it are on the
+card [[fact-and-claim|fact and claim]].
+
+```len
+rel claimed(entry: Entry, by: t.Member)
+rel accepts(event: t.Event, entry: Entry, ctx: k.Context)
+rel rejects(event: t.Event, entry: Entry, ctx: k.Context)
+rel established(entry: Entry, ctx: k.Context)
+rel refused(entry: Entry, ctx: k.Context)
+```
+
+- An entry MUST be claimed by a member. An entry nobody claims has no
+  origin to ask about.
+- `established` MUST be derived and SHOULD NOT be asserted. An author who
+  writes `fact kb.established(E, C)` has made a fact with no ground, which
+  the vocabulary exists to prevent; [[LEN-0015]] is where a warning for it
+  belongs.
+- `ByDecision` establishes an entry a person accepted. The rule asks for
+  `t.person`, so an agent's acceptance derives nothing.
+- `ByStore` establishes an entry imported from a store the context declares
+  `authoritative`. No store is authoritative by default.
+- `Carried` establishes in a narrower context what is established in a
+  wider one, using `std.knowledge.narrows` ([[LEN-0020]]).
+- `refused` is not false. A refused entry was turned down in that context
+  and may be established in another.
+
+### Extracting, importing and refining
+
+Facts reach a knowledge base as entries, by a reading, an import or a
+refinement, and each arrives as a claim.
+
+```len
+rel reads(reading: Reading, passage: h.Passage)
+rel read_with(reading: Reading, reader: Reader)
+rel run_by(reading: Reading, member: t.Member)
+rel reads_into(reading: Reading, vocabulary: k.Theory)
+rel yields(reading: Reading, entry: kb.Entry)
+```
+
+- A **reading** is one run of a reader on one passage. What it yields is
+  claimed by the member who ran it (`Claimed`) and grounded in the passage
+  it read (`Grounded`). The reader and its version are kept with the
+  reading, because HQL's knowledge model requires that the rule used be
+  retained with the result.
+- A reader MUST state its entries in the vocabulary the reading names with
+  `reads_into`. The host MUST check each candidate with the ordinary
+  checker and MUST discard one that does not check, with its diagnostic.
+  The checker is the filter between prose and the knowledge base: a reader
+  cannot introduce a relation, a type or a constant.
+- A reading MUST NOT yield an established entry and MUST NOT write `fact`.
+  It proposes.
+- An **import** takes an entry from a store outside the vault. `imported`
+  records the store and the member; `Imported` makes that member its
+  claimant. A graph database, a table and another knowledge base are
+  stores, described by `std.knowledge.Resource`.
+- A **refinement** is a new entry that says what an earlier one said, more
+  exactly. `refines` keeps both. `replaces` takes the earlier one's place.
+  `challenges` records that an event asks whether an entry holds, and
+  settles nothing.
+- `structured_as` gives an entry in a formal language. For LEN the source
+  is a proposition in the forms the vocabulary declares, such as
+  `Alice belongs_to CERN`, so that it reads as the project writes.
+
+### Cards and HQL
+
+A card is qualified by a data contract over its frontmatter.
+
+```len
+type Query { source: String }
+type Contract { module: String name: String }
+rel selects(program: Query, card: h.Card)
+rel names_contract(card: h.Card, contract: Contract)
+rel verdict(card: h.Card, contract: Contract, answer: Verdict)
+```
+
+- A `Contract` names a `DataContract` type of an HQL module. HQL refuses a
+  program's own subtype of `Card`, and a contract over the frontmatter is
+  the way it gives to say what a card is.
+- A card that names a contract in its frontmatter has made no statement
+  about its content. The relation is `names_contract`, and the word claim
+  is kept for entries.
+- `verdict` has three answers, as Tab's contracts have: `Yes`, `Broken` for
+  a card that names the contract and does not meet it, and `No`.
+  `conforms` is derived for `Yes`.
+- A `Query` is an HQL program whose value is a sequence of cards. `selects`
+  holds of each card in that value.
+- The facts of `selects`, `names_contract` and `verdict` are supplied by a
+  host that ran HQL. LEN MUST NOT evaluate a `Query`. How the host runs is
+  the business of [[LEN-0009]], which this proposal gives a second purpose:
+  HQL supplying facts to LEN, beside HQL reading LEN's records.
+- A card meeting its contract is a structural result. It MUST NOT establish
+  an entry: HQL's knowledge documentation says evidence can satisfy a
+  structural requirement without proving its claim.
+
+### What a host supplies
+
+The modules describe; a host reads the world and writes the facts.
+
+| Facts of | Come from | Built |
+| --- | --- | --- |
+| `at`, `written_in` | the state of the process: a card's `column`, a table | no |
+| `reports`, `accepts`, `rejects`, `written_by` | the events of a discussion | no |
+| `selects`, `names_contract`, `verdict` | HQL, run over the vault | no |
+| `reads`, `yields`, `structured_as` | a reader, run on a passage | no |
+| `imported` | a connector to a store | no |
+| `person`, `agent`, `may_settle`, `authoritative` | an author, in a module | yes, as any fact |
+
+- A host MUST supply facts as declarations of a module, so that what LEN
+  answered can be reproduced from sources.
+- Nothing in the first five rows exists. The proposal is not implemented by
+  bundling the modules; it is implemented when one row is filled and one
+  claim is carried from `due` to a passed gate.
+
+## Alternatives considered
+
+- **`fact` and `claim` as two kinds of entry.** Rejected: one statement is
+  settled in one context and open in another, and a fact that is challenged
+  would have to be deleted and made again. The card
+  [[fact-and-claim|fact and claim]] gives the case.
+- **A module for Kanban.** Rejected: a board is twelve lines of facts
+  over `std.pipeline`. A module for it would be the first of one for every
+  process.
+- **`std.tab` and `std.tabhub`.** Rejected: a release of LEN would carry
+  the columns of one product, and Tab already keeps its HQL types in its
+  own repository. The library holds what the two products share.
+- **A state machine with events and guards as keywords.** Rejected: the
+  state-machine example already declares transitions as an ordinary
+  relation with its own notation, and a gate is a relation too.
+- **A person required at every gate.** Rejected: a factory that runs tests
+  by an agent would stop at each. Authority is a fact for each check, so a
+  project that wants a person says so.
+- **Importing as establishing.** Rejected: the knowledge base would rely on
+  a store without anyone having declared that it may.
+- **LEN moving the item.** Rejected: the state of a process belongs to the
+  host that shows it. LEN changes the knowledge base through plan and apply
+  ([[LEN-0013]]) and nothing else.
+- **A reader that writes `fact` lines into a card.** Rejected: it would be
+  an agent asserting premises, which Tab's rule on authority forbids.
+
+## Reference Implementation
+
+The stages are ordered so that each ends in something that runs.
+
+1. **The library.** The six sources under `lib/std/`, listed in
+   `src/library.rs`; `lib/README.md` gains their rows.
+2. **Examples.** The two modules of the worked prototype under
+   `examples/`, with snapshots.
+3. **Relying on a result.** A design, in its own proposal, for a satisfied
+   goal to become a premise. It closes the third row of the gate table.
+4. **A claim asked of an item.** How an item becomes the arguments of a
+   claim with parameters, so that a due claim can be planned.
+5. **HQL as a source of facts.** A host that runs an HQL query and a
+   contract over a vault and writes `selects` and `verdict`, with
+   [[LEN-0009]] revised to cover it.
+6. **A reader.** An extension kind that names a program, as the solver
+   extension does ([[LEN-0021]]), and the check of what it yields.
+
+Stages 1 and 2 need no change to the language. Stage 3 is the one the rest
+of the proposal waits on.
+
+## Test Plan
+
+- Every bundled module compiles as ontology-only, by the existing test of
+  `src/library.rs`.
+- The knowledge-base example answers its five queries as recorded on the
+  worked prototype: four entries claimed, two established, one by a
+  person's decision and one from an authoritative store.
+- The pipeline example answers its three queries as recorded: the claim due
+  for both items in `doing`, two items with a next stage, and a report from
+  a member who may not settle the check passing nothing.
+- A test for each rule removes one premise and expects no derivation:
+  `ByDecision` without `person`, `ByStore` without `authoritative`,
+  `ByReport` without `may_settle`, `Ready` without `passed`.
+- A formal-level test selects `ByDecision` with `uses_rule` in one resolver
+  and not in another, and expects the entry established in the first only.
+- Rejections: `std.kb` cannot be replaced by a project module of that name,
+  as for every `std` module.
+
+## Open Questions
+
+Questions about fact and claim are on the card
+[[fact-and-claim|fact and claim]]. These are about the rest.
+
+- How does a satisfied goal pass the gate that asked its claim? This needs
+  a result to be relied on, which no proposal designs.
+- How does an item become the arguments of a claim with parameters, when
+  nothing applies a claim?
+- Is `due` right to hold for an item whose check is passed, with the host
+  subtracting, or should the query wait for a backend with negation?
+- Should a step need every one of its gates, and if so how is that stated
+  without a universal over facts?
+- Who supplies `at`: a module the host generates from the vault before each
+  check, or a relation bound to an HQL query?
+- Is a pipeline's history part of the ontology: that an item was at a
+  stage, and which event moved it?
+- Does a stage have work of its own, such as an agent assigned on entry, or
+  is a stage only where an item waits?
+- Is `std.team` the right place for `Discussion` and `Event`, or do they
+  belong to a module of their own that a project without discussions does
+  not see?
+- Should `std.hmd` and LEN's own reading of cards ([[LEN-0004]]) share one
+  `Card`, so that a card that is a constant is also an `h.Card`?
+- Is a reader an extension with its own backend name, or a method in the
+  sense of [[LEN-0006]]?
+- What does a reader receive as "the vocabulary": the declarations of a
+  module, a `Theory`, or the forms of the relations so that it can write in
+  the project's notation?
+- Does one proposal carry all of this, or should pipelines and the
+  knowledge-base entry be decided separately once the first is accepted?
+
+## Changelog
+
+- 2026-12-30: drafted
